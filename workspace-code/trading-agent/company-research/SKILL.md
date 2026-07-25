@@ -235,7 +235,8 @@ records what is happening.* A dossier with only a ledger will always be
 explaining the last move rather than anticipating the next one.
 
 **Where it lives:** the **"Indicator Panel"** tab of the First Squawk Live Log
-workbook, alongside `Sheet1` (squawk log) and `Dossier Feed`. Long format — one
+workbook, alongside `Dossier Feed` (`Sheet1` is a retired archive — see
+"Retired: the squawk feed" in [[twitter-research]]). Long format — one
 row per metric per observation, appended over time. Wide format (dates as
 columns) reads nicely and breaks the moment two metrics have different
 cadences.
@@ -397,8 +398,8 @@ interesting and not ledger-grade.
 3. **Fintwit (via [[twitter-research]]):** the X feeds are a *discovery* layer —
    fast, but every item must be traced to a primary/secondary source before it
    enters the ledger as more than a rumor. The standing **NVDA/AMD dossier
-   roster** (**7 accounts, confirmed 2026-07-22**; see "Standing setup 2"
-   in the twitter-research skill): @WallStEngine (D1/D3), @jukan05 (D2
+   roster** (**7 accounts, confirmed 2026-07-22**; see "Standing setup — NVDA/AMD
+   dossier feed" in the twitter-research skill): @WallStEngine (D1/D3), @jukan05 (D2
    HBM/Korea), @dnystedt (D2/D4 TSMC/Taiwan), @TheTranscript_ (D1/D5 earnings
    quotes), @firstadopter (D1/D3 NVDA), @dylan522p (D2/D3/D5), @SKundojjala (D3
    share data). Scraped posts land in the **"Dossier Feed" tab** of the First
@@ -419,6 +420,17 @@ interesting and not ledger-grade.
    about the world — say so when a run comes back uniformly positive, and hunt
    disconfirming evidence deliberately via search rather than waiting for the
    feed to supply it.
+
+   **This is now a required step, not a caveat (2026-07-25).** The broad
+   tech-sector squawk feed (`Sheet1`) that used to sit outside the roster was
+   retired, so **no feed watches for anything off-thesis**. Every run therefore
+   owes an explicit **off-thesis sweep** via WebSearch, covering: (a) macro or
+   policy shocks with a tech hook that no driver would catch (export controls,
+   antitrust, tariffs, rates-into-capex), (b) bearish/short-side arguments on the
+   covered names, and (c) any **candidate new ticker** the dossiers don't cover
+   yet. Report it in the run report even when it comes back empty — "off-thesis
+   sweep: nothing new" is the honest null. Skipping it silently recreates the
+   blind spot the retirement was meant to expose.
 
 ## Standing dossier: Nvidia (NVDA) — seeded 2026-07-19
 

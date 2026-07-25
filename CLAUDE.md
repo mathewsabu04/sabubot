@@ -107,9 +107,11 @@ maintained.
 ## Where state lives (outside the repo)
 
 - **Google Sheet — "First Squawk Live Log"** (id
-  `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`): three tabs — `Sheet1` (squawk
-  log), `Dossier Feed` (the NVDA/AMD roster feed), `Indicator Panel` (~22
-  recurring leading metrics). Driven from the browser during a run.
+  `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`): two live tabs —
+  `Dossier Feed` (the NVDA/AMD roster feed) and `Indicator Panel` (~22
+  recurring leading metrics). Driven from the browser during a run. A third tab,
+  `Sheet1`, is the **retired squawk log** (feed retired 2026-07-25) — read-only
+  archive, never write to it.
 - **Project memory** (`~/.claude/projects/…/memory/`): the standing setup that
   can't be re-derived from the repo — the account roster, per-account scrape
   watermarks, sheet gids, panel-roster governance, and per-run deltas. Re-read
