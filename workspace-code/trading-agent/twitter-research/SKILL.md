@@ -6,7 +6,7 @@ description: >-
   into a structured, source-aware, triaged update, optionally logged to a Google
   Sheet. Use this whenever the user wants to watch or track what an account or
   search on X is posting over time — including phrases like "monitor @X on
-  Twitter", "tell me every time @FirstSquawk posts", "watch $NVDA on X", "keep an
+  Twitter", "tell me every time this account posts", "watch $NVDA on X", "keep an
   eye on ... on X for my trading", or a recurring fintwit digest. Trigger it even
   when the user says "Twitter" loosely or doesn't say the word "monitor". This
   skill gathers and summarizes information only; it never gives buy/sell/financial
@@ -52,11 +52,15 @@ These aren't legal boilerplate; they're what keeps this skill useful and safe.
 
 ## What a run does (default flow)
 
-When the user runs this skill on a monitored source (default: **@FirstSquawk** —
-their standing setup — unless they name another account/search), do both of these
-in order. **The standing setup is filtered to the tech sector** — only
-tech-sector posts are logged and reported (see "Tech-sector filter (default for
-@FirstSquawk)"); non-tech posts are read to classify them, then dropped.
+**There is one standing setup: the NVDA/AMD dossier feed** (see "Standing setup —
+NVDA/AMD dossier feed"), and it is *driver*-filtered, not sector-filtered. Start
+there unless the user names something else.
+
+The flow below is the generic pattern for a **broad news account the user names
+fresh** — seed, then go live — with an optional sector filter on top (see "Sector
+filter (optional — the tech ruleset)"). When a sector filter is active, only
+in-sector posts are logged and reported; out-of-sector posts are read to classify
+them, then dropped.
 
 1. **Seed the last 100 tech-sector posts.** Scan the account's recent posts and
    keep only the ones that pass the tech-sector filter, logging those to the
@@ -88,13 +92,16 @@ the sheet is the archive.
 
 Steps 1–6 below are the shared machinery both halves use.
 
-## Tech-sector filter (default for @FirstSquawk)
+## Sector filter (optional — the tech ruleset)
 
-The standing @FirstSquawk setup only cares about **tech-sector** news, so
-classify every post and keep only the tech ones. When the user monitors some
-other source, this filter is off unless they ask for it (or name their own
-sector). Apply the filter as part of Step 4 triage — read the post, decide
-tech vs. not, and only log/report the tech ones.
+**Off by default.** The standing dossier roster uses the *driver* filter instead.
+This ruleset is kept because it is reusable: when the user points the skill at a
+broad news account and wants only tech, classify every post and keep only the
+tech ones. Apply it as part of Step 4 triage — read the post, decide tech vs.
+not, and only log/report the tech ones.
+
+*(This was the standing filter for the @FirstSquawk / @DeItaone squawk feed until
+that setup was **retired 2026-07-25** — see "Retired: the squawk feed".)*
 
 **Counts as tech (keep):**
 
@@ -207,8 +214,9 @@ Notes:
 For every post, capture: **author + @handle**, timestamp, the actual claim/text,
 any tickers/cashtags and links, and engagement.
 
-**Apply the sector filter here.** If a sector filter is active (default for
-@FirstSquawk = tech; see "Tech-sector filter"), decide tech vs. not as part of
+**Apply the active filter here.** For the standing dossier roster that is the
+**driver** filter. If instead a *sector* filter is active (see "Sector filter
+(optional — the tech ruleset)"), decide tech vs. not as part of
 this pass and drop non-tech posts from what you log/report — but still advance the
 watermark past them. Then assign a **credibility read** to the ones you keep —
 this is the heart of the skill:
@@ -377,8 +385,8 @@ advice and hand them the organized read so they decide.
 
 Base insights **only on the posts you actually collected** — be explicit that
 it's a read of this batch/feed, not the whole market, and note the sample *and
-the filter* (e.g. "across ~100 tech-sector @FirstSquawk posts, filtered from the
-last 250 scanned"). Watch for the scam/hype posts from
+the filter* (e.g. "across ~100 driver-relevant posts from the 7-account roster,
+filtered from the last 250 scanned"). Watch for the scam/hype posts from
 Step 4 — don't let a pumped cashtag count as a real "mover."
 
 ## One-off pulls (not everything is a live loop)
@@ -488,11 +496,12 @@ account's own new posts as they drop. The pattern that works:
      run (see "What a run does") is intentional catch-up and ignores this cutoff.
 2. **Poll on an interval** with a recurring `CronCreate` job (e.g. `*/5 * * * *`).
    Each cycle: re-read the profile/search, report only posts past the watermark
-   (and within the freshness cutoff) **that pass the active sector filter**
-   (tech, by default for @FirstSquawk — drop non-tech posts), then advance the
-   watermark to the newest id seen (including any non-tech posts you skipped, so
-   they aren't re-scanned). If there's nothing new — or nothing new that's
-   tech-sector — say so in one line — don't re-report old posts.
+   (and within the freshness cutoff) **that pass the active filter**
+   (the driver filter for the standing roster; a sector filter only if one was
+   asked for), then advance the
+   watermark to the newest id seen (including any filtered-out posts you skipped, so
+   they aren't re-scanned). If there's nothing new — or nothing new that passes
+   the filter — say so in one line — don't re-report old posts.
    - **Cadence: ~5 min is the practical floor; don't go to every-minute.** The
      session **suspends between fires** (observed ~20–25 min gaps), so a `* * * * *`
      job does NOT give minute-level freshness — it just burns a full browser scrape
@@ -526,26 +535,15 @@ account's own new posts as they drop. The pattern that works:
      session-only and auto-expire after 7 days; they must be recreated next
      session. Say this plainly so they aren't surprised when it stops.
    - **Volume.** High-frequency accounts (news/squawk feeds) can post many times
-     per cycle. The default @FirstSquawk setup already narrows this to the
-     **tech sector** (see "Tech-sector filter"); for other sources, offer a
+     per cycle. The standing dossier roster already narrows this via the
+     **driver filter**; for a newly named source, offer a
      **topic/ticker filter** (only append posts matching the sectors they trade)
      so the output isn't a firehose.
 
 ### Monitoring multiple accounts in one loop
 
-The standing setup can watch **several accounts** in a single recurring job, all
-logged to the same sheet. Known sources for this user:
-
-- **@FirstSquawk** — high-volume squawk; skews **macro-data + geopolitics**, tech
-  is a minority (~6% on a war-driven day).
-- **@DeItaone** — Walter Bloomberg, similar Bloomberg-headline squawk; also
-  macro/geopolitics-heavy. (Capital **i**, not L.)
-- **@WallStEngine** — Wall St Engine (by Brillinsight); a **single-stock /
-  earnings-highlights** feed and by far the most **tech-rich** of the three
-  (semis/AI-infra/software/EV single-name news). Best tech source; use it as the
-  tech feed and treat the two squawks as the macro/geopolitics backdrop.
-
-To run several in one loop:
+One recurring job can watch **several accounts**, all logged to the same sheet.
+This is how the 7-account dossier roster runs. To run several in one loop:
 
 - **One watermark per account.** Keep a separate newest-seen id for each handle;
   filter each account's scrape against its own watermark, and advance each
@@ -553,25 +551,56 @@ To run several in one loop:
 - **Log with a Source column** (see "Logging" step 1) so rows from different
   accounts stay attributable.
 - **Handle-matching is exact and case-sensitive in the DOM path but the URL is
-  case-insensitive** — match the status-link regex case-insensitively. Watch
-  look-alikes: `@DeItaone` is spelled with a capital **i**, not an L.
+  case-insensitive** — match the status-link regex case-insensitively. Watch dead
+  handles on the live roster: the correct handle is **`@jukan05`**; the old
+  `@Jukanlosreve` is DEAD ("This account doesn't exist"). Never guess a handle
+  from a watermark key — check it against the roster table.
 - **Run accounts sequentially** in the one cron prompt (navigate handle A, scrape,
   then handle B) — the single automation tab handles them one at a time.
 
-### Standing setup 2 — NVDA/AMD dossier feed (added 2026-07-21)
+### Retired: the squawk feed (@FirstSquawk / @DeItaone → `Sheet1`) — 2026-07-25
 
-A second standing capture, feeding the [[company-research]] conviction dossiers
-(`wiki/pages/Nvidia (NVDA).md`, `wiki/pages/AMD (AMD).md`). Unlike the squawk
-setup (broad tech coverage), this one is **driver-filtered**: keep only posts
-that bear on the NVDA/AMD thesis drivers, and tag each kept post with the
-driver it feeds.
+The original standing setup scraped @FirstSquawk, @DeItaone and @WallStEngine
+through the tech-sector filter into `Sheet1`. **It is retired — do not restart it,
+and do not treat `Sheet1` as a live surface.** Why it went:
+
+- **Dormant since 2026-07-15** while the dossier loop ran continuously, so it
+  looked like coverage without providing any. Same failure mode the panel rules
+  warn about: an unmaintained surface is worse than none, because its gaps read
+  as stability.
+- **Low yield.** Measured 2026-07-15, @FirstSquawk and @DeItaone were **~6%
+  tech** — mostly macro and geopolitics.
+- **Dead-end rows.** `Sheet1` carried no driver tag and no Confidence label, so
+  nothing in it could be promoted into a dossier ledger without redoing the
+  verification work from scratch.
+- **Duplicated.** Its one genuinely tech-rich account, @WallStEngine, is already
+  on the dossier roster below (D1/D3), where it does real work.
+
+`Sheet1` is kept as a **labelled dead archive** (~143 historical rows) — read-only
+history, not an input. Don't delete the rows.
+
+**The coverage gap this leaves, stated plainly:** the dossier roster is 7 chip/AI
+specialists, so it **tilts bullish** and the driver filter **excludes macro**.
+Nothing now watches for a tech-relevant shock outside NVDA/AMD/ORCL (export
+controls, antitrust, tariffs) or surfaces a **candidate new ticker**. That is
+handled **actively, during a `company-research` run, by deliberate WebSearch for
+disconfirming and off-thesis evidence** — not by a passive feed. If a run comes
+back uniformly positive, say so and go hunting; absence of bearish evidence is a
+property of the roster, not a finding about the world.
+
+### Standing setup — NVDA/AMD dossier feed (added 2026-07-21; the only live setup)
+
+The standing capture, feeding the [[company-research]] conviction dossiers
+(`wiki/pages/Nvidia (NVDA).md`, `wiki/pages/AMD (AMD).md`). It is
+**driver-filtered**: keep only posts that bear on the NVDA/AMD thesis drivers, and
+tag each kept post with the driver it feeds.
 
 **Account roster (7) — confirmed by the user 2026-07-22.** Scrape these, in this
 order, every run:
 
 | Handle | Who | Drivers | Notes |
 |---|---|---|---|
-| @WallStEngine | Wall St Engine | D1, D3 | Single-stock/earnings feed; **highest volume by far** (~60–70 posts/day; budget the most scroll passes here); also in the squawk setup |
+| @WallStEngine | Wall St Engine | D1, D3 | Single-stock/earnings feed; **highest volume by far** (~60–70 posts/day; budget the most scroll passes here); was also on the retired squawk setup |
 | @jukan05 | "Jukan" | D2 | Korean semis/HBM aggregator (ex-@Jukanlosreve — that handle is dead; now Citrini-affiliated); high volume; treat as Reported at best |
 | @dnystedt | Dan Nystedt | D2, D4 | TSMC / Taiwan supply chain, daily. **The roster's only dedicated Taiwan source** — Taiwan export orders, TSMC monthly revenue, Taiwanese fab/ODM news reach the feed through him or not at all |
 | @TheTranscript_ | The Transcript | D1, D5 | Verbatim earnings-call quotes with numbers — ledger-grade |
@@ -604,12 +633,12 @@ Err toward inclusion when a post plausibly maps to a driver; drop it when it's
 tech-but-not-thesis (e.g. generic cybersecurity, consumer gadgets, EV news).
 Tag ticker relevance too: NVDA, AMD, or Both.
 
-**Sheet:** same spreadsheet as the squawk log (First Squawk Live Log), but a
-**separate tab: "Dossier Feed"**. Schema (**13 cols A–M**, Topic→Driver vs the
-squawk tab): `Logged At | Post Age | Post ID | Headline | Type | Driver | Views |
-Link | Comments | Source | Confidence | Price Context | Metric ID` — Driver holds
-e.g. `NVDA · D2 supply`, `Both · D3 competition`. Same paste mechanics/gotchas as
-the main tab.
+**Sheet:** the **"Dossier Feed"** tab of the First Squawk Live Log workbook (the
+workbook keeps its original name; the squawk tab it was named for is now a dead
+archive). Schema (**13 cols A–M**): `Logged At | Post Age | Post ID | Headline |
+Type | Driver | Views | Link | Comments | Source | Confidence | Price Context |
+Metric ID` — Driver holds e.g. `NVDA · D2 supply`, `Both · D3 competition`. Same
+paste mechanics/gotchas as any tab.
 
 **Columns K and L were appended 2026-07-21** (Fixes 1 and 2) deliberately at the
 *end* rather than inserted mid-table, so the original A1:J49 seed rows stay
@@ -727,7 +756,7 @@ this in their own Google account, drive Sheets in the same browser:
    **Headline** (a trimmed label) and **Comments** (the full verbatim post text) —
    users often want the complete post stored, not the truncated timeline version.
    **When one sheet logs more than one account** (see "Monitoring multiple
-   accounts"), add a **Source** column (e.g. `@FirstSquawk` / `@DeItaone`) as the
+   accounts"), add a **Source** column (e.g. `@jukan05` / `@dnystedt`) as the
    **last** column so rows stay attributable — the Link column also encodes the
    handle, but an explicit Source column is far easier to scan/filter. Put Source
    last, not in the middle, so inserting it can't shift existing columns.

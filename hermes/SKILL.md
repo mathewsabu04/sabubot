@@ -77,7 +77,9 @@ All of these are written by the producer skills; Hermes is read-only over them.
     `vs Expectation`, and any pre-committed threshold to detect **breaches**.
   - **`Dossier Feed`** (gid `1605881251`) — the roster feed, each item tagged to
     a thesis driver, for recent driver-relevant flow.
-  - `Sheet1` (squawk log) — only if a dispatch is scoped to the headline feed.
+  - `Sheet1` — the **retired** squawk log (feed retired 2026-07-25). A dead
+    archive: don't read it for a dispatch and never present its rows as current
+    flow. Its last row is from 2026-07-15.
   - Read the Sheet **cheaply, read-only** via the gviz `out:html` endpoint. A
     dispatch never writes to the Sheet and never runs `javascript_tool` in the
     Sheets tab.

@@ -30,11 +30,14 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
 - **`twitter-research`** — watches X sources through Mathew's own logged-in
   Chrome (the Claude-in-Chrome extension) and turns posts into triaged,
   source-verified rows in a Google Sheet. It is the **flow / discovery** layer.
-  Two standing setups:
-  - a tech-sector **squawk feed** (@FirstSquawk, @DeItaone, @WallStEngine) →
-    `Sheet1`;
-  - the **NVDA/AMD dossier feed** (7 specialist accounts, each post tagged to a
-    thesis driver) → the `Dossier Feed` tab.
+  **One standing setup:** the **NVDA/AMD dossier feed** (7 specialist accounts,
+  each post tagged to a thesis driver) → the `Dossier Feed` tab.
+  - The old tech-sector **squawk feed** (@FirstSquawk, @DeItaone) → `Sheet1` was
+    **retired 2026-07-25** — dormant since 07-15, ~6% tech yield, and its rows
+    carried no driver/Confidence tag so none could reach a ledger. Don't restart
+    it. The breadth it was meant to give (macro/policy shocks, candidate new
+    tickers) is now covered **actively** by deliberate off-thesis WebSearch
+    during a `company-research` run. See "Retired: the squawk feed" in the skill.
 - **`company-research`** — turns that flow into **conviction**: thesis *drivers*
   (falsifiable questions), a dated/sourced/quantified *evidence ledger*, a
   *leading-indicator panel*, and a per-run *delta report* of which drivers
@@ -65,9 +68,10 @@ Neither skill is self-contained — the parts that change every run live outside
 these files:
 
 - **Google Sheet — "First Squawk Live Log"** (id
-  `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`): tabs `Sheet1` (squawk log),
-  `Dossier Feed` (roster feed; gid `1605881251`), `Indicator Panel` (~22
-  recurring metrics). Read cheaply via the gviz `out:html` endpoint; write via
+  `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`): the two live tabs are
+  `Dossier Feed` (roster feed; gid `1605881251`) and `Indicator Panel` (~22
+  recurring metrics). `Sheet1` is a **retired archive** — never write to it.
+  Read cheaply via the gviz `out:html` endpoint; write via
   `pbcopy` → `cmd+v`. Never run `javascript_tool` in the Sheets tab.
 - **Project memory** (`~/.claude/projects/…/memory/`): the roster, per-account
   scrape **watermarks** (these change every run — re-read them at the start,
