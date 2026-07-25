@@ -1,0 +1,194 @@
+# Log
+
+Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
+
+## [2026-07-23] ingest | AMD A1 resolves; Alphabet's capex raise gets sold
+
+Full run of both skills end to end. [[twitter-research]] scraped all 7 dossier
+accounts (130 new posts past watermark, ~20h window Jul 22 21:00 UTC → Jul 23
+17:00 UTC) → **33 driver-tagged rows at `Dossier Feed!A83:M115`** (19 Confirmed
+/ 8 Reported / 1 Contested / 1 Rumor / 4 Opinion). Panel: **`GOOGL-CAPEX-Q`
+FY2026 guide appended at `Indicator Panel!A84:R84`**; nothing else was due.
+
+**AMD — A1 AI accelerator traction moved Contested → Strengthening.** The
+tiebreaker named on 07-21 (Su keynote, Jul 23) fired: **Helios in full
+production, shipments end of Q3, ramping through Q4**, on record. Narrowed, not
+closed — AMD said "MI450" and the disputed SKU is MI455X, though this ledger's
+own Feb row has Helios populated with 72× MI455X. A re-falsifier is
+pre-committed for **Aug 4**: no Q3 data-center step-up ⇒ back to Contested.
+
+**NVDA — no driver moved, but the run's finding is a price regime, not a
+thesis change.** Alphabet raised FY26 capex to **$195–205B** (from $180–190B),
+disclosed a **$514B** cloud backlog, said 2027 capex will "significantly
+increase" and that it will **rent third-party capacity in Q3** because it is
+supply-constrained — and the stock fell ~4.7%, closing today as the 5th worst
+S&P performer; Evercore took its 2027 Alphabet FCF-loss estimate from $20B to
+$50B. Tesla flagged >$25B capex and fell 13%. Logged as **open question 6**
+with a falsifier at the Jul 29–30 prints.
+
+**D2 broadened past GPUs:** Reuters has Intel *and* AMD locking 1–2yr server-CPU
+volumes with Chinese buyers on +40% YTD China pricing; TI's lead times are 13
+weeks against competitors at 52; Samsung Electro-Mechanics put MLCCs under a
+supply agreement; SEMI counts 89 fabs in concrete planning for 2026–2030.
+
+**Framing check earned its keep twice.** (1) @jukan05's "YMTC has surpassed
+Micron and SanDisk, 0.4pp behind Kioxia" is **number drift** — independent
+reporting has YMTC *tied* at 13% with both, Kioxia at 14% (~1pp); logged Rumor,
+kept out of the ledger as evidence. (2) The Ohio "denial" is narrower than it
+reads: Semafor describes an **operating partnership**, both denials addressed
+an **acquisition**, so report and denial never actually met. Also caught: the
+DeepSeek post carried the 16,000-chip number and omitted the far more
+load-bearing line from the same transcript — Huawei is "four times plus two
+years" behind (4× Huawei 950 ≈ 1 GB300).
+
+**Roster:** `ASML-BOOK-Q` re-flagged as dead (no replacement yet). One addition
+**proposed, not made** — Google Cloud backlog (quarterly, Alphabet IR, D1): the
+roster carries backlog for neoclouds but not for a hyperscaler, and Alphabet is
+now the capacity-short one. Awaiting Mathew's approval per roster governance.
+
+## [2026-07-22] ingest | Run 2 (post-close) — Alphabet discloses TPU product revenue
+
+Second feed cycle of the day, ~1h window (12:50 → 13:52 PT) covering the
+post-close prints. **30 new posts scraped across the 7-account roster; 9 rows
+appended at `Dossier Feed!A74:M82`** (7 Confirmed, 1 Reported, 1 Opinion).
+Volume was concentrated: @WallStEngine 20, @TheTranscript_ 8, @firstadopter 1,
+@dylan522p 1; @jukan05, @dnystedt and @SKundojjala posted nothing new. Panel:
+nothing due (GOOGL-CAPEX-Q was appended earlier today).
+
+**The find: Alphabet restated its Cloud segment note to split services from
+product revenue, with product "primarily from the sale of TPU systems."**
+Verified new against the Q1-26 release, which had no product-revenue line at
+all. **Framing check materially narrowed the claim:** the decision to sell TPUs
+into customers' own data centres was announced on the *Q1 call in April*, with
+the CFO guiding revenue starting 2026 and the bulk in 2027 — so this is a
+materiality/disclosure event, not a strategy reveal. Logged to D3 on that
+narrower basis. TPU hardware sales are not separately quantified and sit inside
+the segment that grew 82%.
+
+Also logged: the best `TOKEN-VOL` datapoint the panel has had (Gemini at 22B API
+tokens/minute, 950M app MAU, ~90% of the Fortune 100 on Gemini Enterprise, AI
+Mode past 1B MAU — all company-stated); a bifurcating enterprise-software read
+(IBM cut FY26 guidance and rose 3% AH — contradicted; ServiceNow beat the high
+end of every metric, +5% AH); AMD "Verano" on 2nm attached to MI500
+(SemiAnalysis, Reported); and Tesla's compute build-out, with the framing check
+noting the "new" Austin fab is Terafab, announced in March, first output not
+before mid-2028.
+
+**Process notes:** the `localStorage` accumulator worked well — scrape state now
+survives navigation, so all 7 accounts export in a single clipboard read instead
+of one per account. Two near-misses caught by verification: the browser window
+resized between runs (tab bar moved 797→777px), so a tab click silently failed
+and left the cursor on **Sheet1!A1** — the Name Box check caught it before a
+paste that would have overwritten live data. Confirms the standing rule: always
+zoom the Name Box before `cmd+v`, never trust a click landed.
+
+## [2026-07-22] panel | GOOGL-CAPEX-Q refresh — Alphabet Q2, first negative-FCF hyperscaler print
+
+Panel row appended at `Indicator Panel!A83:R83` from the **primary release** (not
+the feed post — the tweet carried capex and revenue but not the cash-flow
+statement). Capex **$44.924B, +100.1% YoY, +25.9% QoQ**; series 24.0 → 27.9 →
+35.7 → 44.9 = **accelerating**. Stamped **in-line, not beat** — consensus was
+$44.1–45.1B depending on source, and the honest read is that capex landed where
+expected.
+
+**The beat was Google Cloud: +82% YoY to $24.8B, re-accelerating from +63%** in
+Q1 against ~64% expected, attributed to GCP enterprise AI Solutions and AI
+Infrastructure. That is the strongest single AI-monetization datapoint the D5
+ledger has ever carried.
+
+**The finding the feed missed entirely:** Q2 **free cash flow −$5.86B** (op cash
+$39.07B vs capex $44.92B), with FCF going +$24.5B → +$10.1B → −$5.9B over three
+quarters, and a **June equity raise of $49.6B net explicitly earmarked for AI
+capital expenditures** plus a $40B ATM program. Alphabet is now funding the build
+externally. Logged as a D1/D5 negative and added as open question #6 with a
+pre-committed falsifier for the Jul 29–30 hyperscaler prints. Also flagged: the
+headline EPS $9.11 (+294%) is inflated by a $98.0B unrealized equity gain;
+ex-item EPS ≈$2.85 vs ~$2.90 est, a slight miss.
+
+FY26 capex guide and Cloud backlog were **not** in the release — both expected on
+the call (Jul 23, 1:30pm PT). Extraction note: the IR PDF is a font-subset
+encoding (byte offset 29, separate glyph-filler and space codes) that defeated
+WebFetch; decoded locally.
+
+## [2026-07-22] ingest | NVDA + AMD dossier update — Advancing AI day 1, AMD–Anthropic confirmed
+
+Full two-skill run (panel refresh → 7-account feed scrape → verification gate →
+price context → sheet paste → dossier update). 116 raw posts scanned, ~81 new past
+watermarks, **24 rows appended to Dossier Feed (A50:M73)**: 12 Confirmed / 7
+Reported / 4 Opinion / 1 Contested.
+
+**AMD:** yesterday's parked AMD–Anthropic rumor resolved — **Confirmed** via AMD IR
+PR: up to 2GW MI450/Helios, first 1GW H1 2027, AMD investing up to $5B (framing
+check: the rumor said "larger than the OpenAI/Meta deals"; it is 2GW vs their 6GW
+each). AMD denied the MI455X delay on record (Helios "2H26"); Microsoft confirmed
+as Helios/Azure customer; EPYC Venice formally launched. **A1 stays Contested on
+timing** (the denial addresses 2H26 hyperscaler shipments, not the disputed
+mass-production/GA date; Anthropic's own first GW is H1 2027). Su keynote Jul 23 +
+Q2 earnings Aug 4 are the remaining tiebreakers. AMD +~8% to ~$534 on the day.
+
+**NVDA:** no driver flipped; **D3 "Weakening" deepened** (all three frontier labs
+now anchor non-NVDA accelerators). D1 got OpenAI's ~$750B-through-2030 revision
+(Reported, WSJ — with the CFO Friar funding caveat logged) and Confirmed $20B
+Project Camellia (3.2GW, phased 2028–2032); plus SMCI >$60B orders, record Taiwan
+export orders (+59.4%), Japan semis +53.8%, GEV DC orders >2× 2025. New Contested
+watch item: **SK Hynix–Intel Ohio fab** (JoongAng report vs KRX-filing denial; JV
+unaddressed; tiebreaker SKH earnings Jul 29). Panel: only GOOGL Q2 due (prints
+after today's close); Korea Jul 1–20 interim already logged 07-21.
+
+## [2026-07-21] ingest | NVDA + AMD dossier update from the X dossier feed
+
+First end-to-end run of the two skills together, and the first run using the new
+verification gate + price context + framing check. Pipeline: [[twitter-research]]
+scraped 7 accounts (118 raw posts Jul 14–21) → 48 driver-tagged rows → each row
+individually verified (~25 searches) → only Confirmed/Reported crossed into these
+ledgers. Final feed tally: 28 Confirmed, 12 Reported, 2 Contested, 4 Rumor, 2 Opinion.
+
+**NVDA — no driver changed status (honest null).** 17 datapoints added. One stale
+ledger figure corrected: TSMC Q2 was logged at ~$39.6B/+36% from an outlet summary,
+primary release says $40.2B/+33.7%/GM 67.7% (R→C). D2 logged its first-ever
+counter-evidence (TrendForce: NAND balance in 2H27, driven by weak phone/notebook
+demand). Two items parked as Contested and explicitly moved nothing: Rubin
+Ultra/Kyber timing (SemiAnalysis+CNBC vs. Huang on record; tiebreaker = Q2 call)
+and the WF6 tungsten single-point risk (trade reporting vs. TSMC "no impact";
+tiebreaker = 2027 capacity commentary). Vera Rubin full production upgraded R→C.
+
+**AMD — A1 AI accelerator traction moved Strengthening → Contested.** Not a demand
+problem: MI455X mass production is put at ~Q2 2027 by third-party analysis against
+the 2H26 production the OpenAI/Meta 1GW tranches assume. Tiebreaker is Advancing AI
+on Jul 22–23. A4 keeps Strengthening but loses a supporting clause — Intel 18A is
+reportedly at ~85% yield now, not "early 2027", so the Intel gap closes ~2 quarters
+sooner than the seed assumed; EPYC Venice on N2 upgraded R→C. A5 documented worse
+on two independent cost inputs (DRAM Q3 +13–18% with SK Hynix removing LTA price
+caps; TSMC 2027 price rise with a 10–15% penalty on above-forecast HPC orders).
+
+**Kept out deliberately:** the "AMD–Anthropic deal larger than OpenAI/Meta" claim
+(single unverifiable source; would have been the most bullish A1 datapoint here),
+a DigitalOcean GPU price hike (no announcement found), and two second-hand analyst
+inferences. All four remain in the feed sheet with 2026-08-04 age-out dates.
+
+**Method note:** the highest-value item this run (WF6) entered only via the new
+framing check — the feed post was TSMC's *denial*, and the event being denied was
+never scraped. Worth remembering that the sheet can capture a reassurance while
+missing the risk.
+
+## [2026-07-19] ingest | AMD dossier seeded
+
+Second `company-research` run. Two delegated Sonnet passes (AI traction + supply access; CPU franchise + margins + expectations) produced 30 datapoints. Created [[AMD (AMD)]] with drivers A1–A5 tailored to AMD (not a copy of NVDA's). Also generalized [[AI Infrastructure Value Chain]] with a per-company reframing table — the same layer means different things depending on the subject (e.g. scarce CoWoS = NVDA pricing power but AMD ramp ceiling). Driver reads at seed: A1 AI traction strengthening (OpenAI + Meta 6GW each), A2 supply access weakening (Nvidia holds ~60% CoWoS), A3 software strengthening (MLPerf gap closing), A4 CPU franchise strengthening (record 46.2% server revenue share), A5 margins contested (CFO: MI450 below corporate average).
+
+## [2026-07-19] ingest | NVDA dossier seeded
+
+First run of the new `company-research` skill (conviction-dossier model). Two delegated Sonnet web-research passes (supply side; demand/competition/policy) produced 37 dated, sourced datapoints. Created [[Nvidia (NVDA)]] (drivers D1–D5, evidence ledger, catalyst calendar) and [[AI Infrastructure Value Chain]] (shared ecosystem map). Driver reads at seed: D1 demand strengthening, D2 supply tight, D3 competition weakening for NVDA, D4 China contested, D5 monetization contested.
+
+## [2026-07-06] setup | Wiki scaffolded
+
+Set up `raw/`, `pages/`, `index.md`, `log.md`, and `CLAUDE.md` per the LLM Wiki pattern. No sources ingested yet.
+
+## [2026-07-24] ingest | NVDA + AMD dossier update (twitter-research + company-research run)
+
+Scraped the 7-account dossier roster (@WallStEngine, @jukan05, @dnystedt, @TheTranscript_, @firstadopter, @dylan522p, @SKundojjala) since the 07-23 watermarks: 119 raw new posts -> driver-filtered + verified (Step 5) + framing-checked (5c) + price-context (5b) -> **28 rows appended to Dossier Feed A140:M167** (12 Confirmed / 9 Reported / 1 Contested / 1 Rumor / 2 Opinion + 3 minor).
+
+**No driver changed status** for either NVDA or AMD. Threads: (1) D2 scarcity/pricing broadened chain-wide (CXMT prices DDR5 above Samsung per Reuters; Qualcomm double-digit hikes; equipment lead times doubling); (2) D4 policy went public (Jensen first X post + 25-signatory open-weights letter; Politico admin split; WSJ Huawei substitution 90->60->25 percent); (3) NVDA open Q6 (capex punished / funding cost) gained 3 datapoints (Meta DC bond >7 percent/+40bps; CRWV -7 percent/NBIS -11 percent; Intel beat+capex-raise sold off) vs an intact demand tape (DLR record $1.9B backlog). AMD: MI455X "in production" is a framing-check catch (Venice Confirmed, MI455X mass prod still ~Q2 2027 -> A1 caveat reconfirmed); Intel Q2 DCAI +59 percent YoY is a fresh A4 counter-punch; Samsung HBM4 firming (mild A2 positive). Panel: nothing due (next MSFT/AMZN/META Jul 29-30). Verified via WebSearch: Intel Q2, AMD Venice/MI455X timing, AMD-Samsung HBM4 (March MOU), open-weights letter, CXMT premium, NVDA/AMD/INTC prices.
+
+## [2026-07-24] ingest | Oracle (ORCL) dossier seeded
+
+New conviction dossier at `pages/Oracle (ORCL).md`, built from web research (no subagents — user didn't ask). 5 falsifiable drivers: O1 backlog conversion (RPO $638B +363% YoY, OCI +93%, mgmt guides ~$76.6B/12mo, FY27 rev target $90B, OCI $18B->$144B by FY30); O2 funding the build (capex $55.7B +162%, FCF -$23.7B, FY27 gross capex $90-95B, debt >$100B, S&P cut to BBB-); O3 OpenAI concentration (~$300B of $638B RPO = ~half, 5yr deal starting 2027, ~4.5GW/yr); O4 OCI margins (mgmt ~32% vs DCD internal-doc ~14-16% — Contested); O5 database/multicloud ballast (Oracle DB@AWS/@Azure/@GCP, cloud apps $4.1B +10%). Net: hyperscaler capex on a non-hyperscaler balance sheet; load-bearing risks O2 (funding) + O3 (OpenAI counterparty). Evidence-vs-price divergence flagged: record backlog, ORCL at 52-wk lows ~$126-140, down ~60% from $346 Sept-2025 high. Directly coupled to NVDA/AMD demand + the D5 "does AI capex monetize" question (Oracle is the most levered single expression of it). Cross-linked from AI Infrastructure Value Chain (dual demand/supplier role) and index.md. Catalysts: Q1 FY27 ~Sept 2026 (first RPO-conversion read), OpenAI revenue begins 2027, any credit-rating action.

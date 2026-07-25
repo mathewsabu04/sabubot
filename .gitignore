@@ -1,0 +1,25 @@
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+
+# Claude Code per-machine session state
+.claude/scheduled_tasks.lock
+
+# Obsidian local UI state (per-machine; pane layout, recent files, cursor pos)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+wiki/.obsidian/workspace.json
+wiki/.obsidian/workspace-mobile.json
+
+# Secrets live in ~/.config/sabubot/ — never in the repo.
+# Belt-and-braces in case anything ever lands here:
+.env
+.env.*
+*.pem
+*.key
+discord-webhook
+discord-bot-token
+bot.json
+bot-sessions.json

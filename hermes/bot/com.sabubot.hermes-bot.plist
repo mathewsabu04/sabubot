@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.sabubot.hermes-bot</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/Users/mathewsabu/Desktop/code/sabubot/hermes/bot/hermes-bot.mjs</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/mathewsabu/Desktop/code/sabubot/hermes/bot</string>
+
+  <!-- claude and node live in /usr/local/bin; give launchd a sane PATH -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/Users/mathewsabu/Library/Logs/hermes-bot.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/mathewsabu/Library/Logs/hermes-bot.err.log</string>
+</dict>
+</plist>

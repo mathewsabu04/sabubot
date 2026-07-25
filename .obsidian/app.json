@@ -1,0 +1,5 @@
+{
+  "userIgnoreFilters": [
+    "hermes/bot/node_modules/"
+  ]
+}

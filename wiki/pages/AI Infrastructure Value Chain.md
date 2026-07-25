@@ -1,0 +1,77 @@
+---
+tags: [ai-infra, value-chain, ecosystem, stocks]
+created: 2026-07-19
+updated: 2026-07-24
+---
+
+# AI Infrastructure Value Chain
+
+Shared ecosystem map for company dossiers in the AI-infrastructure space.
+Currently used by [[Nvidia (NVDA)]], [[AMD (AMD)]] and [[Oracle (ORCL)]]. The
+point of this page: half the best evidence about any one name lives in the
+numbers of the companies around it. Each layer lists who to watch and *which
+metric leads*.
+
+**Note the dual roles.** [[Oracle (ORCL)]] appears in the *demand* layer (a buyer
+of NVDA/AMD GPUs) but is itself a *supplier* of that compute to OpenAI — so its
+RPO/backlog is both a confirming read on NVDA/AMD demand and the chain's most
+concentrated bet on the downstream "does AI capex monetize?" question.
+
+**Read it relative to whichever company you're researching.** The layers are
+roles, not fixed lists — a name moves between them depending on the subject:
+
+| Layer | For [[Nvidia (NVDA)]] | For [[AMD (AMD)]] |
+|---|---|---|
+| Upstream | TSMC, HBM makers — allocation is largely secured | Same suppliers, but AMD **competes with Nvidia for the same scarce CoWoS/HBM** — allocation is itself a driver |
+| Demand | Hyperscalers, neoclouds, sovereign | Same buyers; the question is share-of-wallet, not whether they're spending |
+| Competition | AMD + custom ASICs (TPU/Trainium/MTIA) | **Nvidia** (incumbent + CUDA lock-in), Intel/ARM on CPU |
+| Downstream | Does AI capex monetize? | Identical question — shared risk |
+
+So the same datapoint can point opposite ways: "CoWoS sold out through 2026"
+supports Nvidia's pricing power *and* constrains AMD's ramp.
+
+## Upstream (supply into Nvidia)
+
+| Layer | Names | Leading metric |
+|---|---|---|
+| Foundry | TSMC (TSM) | Monthly revenue (reported ~10th of each month), CoWoS advanced-packaging capacity, AI-revenue commentary on quarterly calls |
+| Litho equipment | ASML | Bookings/backlog — leads foundry capacity by ~18–24 months |
+| HBM memory | SK Hynix, Micron (MU), Samsung | HBM sold-out horizon, HBM4 qualification status, pricing trend |
+| Packaging/substrate, optics, power components | Amkor, AAOI, Vertiv (VRT), Eaton | Constraint commentary — these choke points cap GPU shipments independent of wafer supply |
+
+## Demand (buyers of Nvidia)
+
+| Layer | Names | Leading metric |
+|---|---|---|
+| Hyperscalers | Microsoft, Amazon, Alphabet, Meta | Quarterly capex + full-year capex guidance — the single most important demand series |
+| Neoclouds | CoreWeave (CRWV), Nebius (NBIS), Lambda | Backlog / contracted revenue, financing terms (a stress indicator) |
+| Cloud with AI backlog | [[Oracle (ORCL)]] | RPO / OCI backlog (see its own dossier — funding + OpenAI concentration are the risks) |
+| Sovereign AI | Middle East, EU, Asia programs | Announced deal sizes in $ or GPU count |
+
+## Competition (share threats)
+
+| Vector | Names | Leading metric |
+|---|---|---|
+| Merchant GPU | AMD (MI-series) | Disclosed customer wins, data-center GPU revenue |
+| Custom ASICs | Broadcom (AVGO) designs; Google TPU, Amazon Trainium, Meta MTIA | AVGO custom-AI revenue + guidance; deployment scale claims |
+| China domestic | Huawei Ascend, SMIC | Yield/volume reports, Chinese-government procurement mandates |
+
+## Complements (confirm the buildout)
+
+Networking: Broadcom, Arista (ANET), optics suppliers. Data-center power:
+Vertiv, Eaton, utilities/IPPs. These confirm or contradict the capex story
+from a second angle — a networking/power slowdown often shows before a GPU
+slowdown is admitted.
+
+## Policy
+
+US BIS export controls (which Nvidia SKUs may ship to China), AI regulation,
+tariffs on hardware. Policy is the layer that can reprice the whole chain in
+one headline — track rule changes as dated events, not vibes.
+
+## Downstream monetization (does the capex pay off?)
+
+AI labs' revenue run-rates (OpenAI, Anthropic), token-consumption growth at the
+clouds, enterprise adoption data. This layer decides whether hyperscaler demand
+is durable or a bubble — it is the disconfirming-evidence watchpost for the
+whole chain.

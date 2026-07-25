@@ -1,0 +1,90 @@
+# CLAUDE.md — Trading Agent
+
+Guidance for Claude Code when working inside `workspace-code/trading-agent/`.
+For whole-repo context see the root [../../CLAUDE.md](../../CLAUDE.md); for the
+knowledge base see [../../wiki/CLAUDE.md](../../wiki/CLAUDE.md).
+
+## What this is
+
+The **trading-research agent** — the logic half of `sabubot`. It gathers and
+triages investment evidence from the web and X/Twitter so Mathew can build
+conviction and decide for himself. It is packaged as two Claude Code skills:
+
+```
+trading-agent/
+├── twitter-research/SKILL.md    ← the feed monitor (flow)
+└── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
+```
+
+**This directory is the source of truth.** The repo's `.claude/skills/` entries
+are *symlinks* pointing here, which is how Claude Code loads the skills — so edit
+the `SKILL.md` files here directly; there is no second copy to keep in sync.
+
+> **Overriding guardrail: research, never advice.** Gather, verify, organize —
+> never give buy/sell/size/timing calls, never authenticate or transact as
+> Mathew, never open "signal group" / copy-trading scam links. This is written
+> into both skills; keep it intact in any edit.
+
+## The two skills and how they relate
+
+- **`twitter-research`** — watches X sources through Mathew's own logged-in
+  Chrome (the Claude-in-Chrome extension) and turns posts into triaged,
+  source-verified rows in a Google Sheet. It is the **flow / discovery** layer.
+  Two standing setups:
+  - a tech-sector **squawk feed** (@FirstSquawk, @DeItaone, @WallStEngine) →
+    `Sheet1`;
+  - the **NVDA/AMD dossier feed** (7 specialist accounts, each post tagged to a
+    thesis driver) → the `Dossier Feed` tab.
+- **`company-research`** — turns that flow into **conviction**: thesis *drivers*
+  (falsifiable questions), a dated/sourced/quantified *evidence ledger*, a
+  *leading-indicator panel*, and a per-run *delta report* of which drivers
+  moved. It writes durable pages into `wiki/pages/`. This is the **product**;
+  the feed only decorates it.
+
+The relationship: `twitter-research` is a fast discovery layer, but **every feed
+item must be traced to a primary/secondary source (the verification gate) before
+it can move a driver** in a `company-research` dossier. The X feeds are never
+evidence on their own.
+
+## Running them
+
+Invoke with `/twitter-research` or `/company-research` (or just describe the
+task — their `description` fields trigger them). **Read the relevant `SKILL.md`
+before running** — both encode hard-won operational detail that is easy to get
+wrong: browser scrape mechanics (X's virtualized feed, `computer`-tool scroll,
+clipboard↔`pbpaste`/`pbcopy` transfer), Google-Sheets paste gotchas, the
+per-account watermark discipline, the Step-5 verification gate, and the Step-5c
+framing check.
+
+Order of operations for a dossier run: **panel refresh → scrape → driver-filter
+→ verify → price context → paste → report the delta → update wiki + memory.**
+
+## Where the run state lives
+
+Neither skill is self-contained — the parts that change every run live outside
+these files:
+
+- **Google Sheet — "First Squawk Live Log"** (id
+  `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`): tabs `Sheet1` (squawk log),
+  `Dossier Feed` (roster feed; gid `1605881251`), `Indicator Panel` (~22
+  recurring metrics). Read cheaply via the gviz `out:html` endpoint; write via
+  `pbcopy` → `cmd+v`. Never run `javascript_tool` in the Sheets tab.
+- **Project memory** (`~/.claude/projects/…/memory/`): the roster, per-account
+  scrape **watermarks** (these change every run — re-read them at the start,
+  don't trust any fixed number in a `SKILL.md`), sheet gids, panel-roster
+  governance, and per-run deltas. `firstsquawk-live-log` and
+  `company-research-dossiers` are the two relevant files.
+
+## Standing rules
+
+- **Session-bound.** The X monitoring needs Mathew's live logged-in browser and
+  only runs while the session is open — a cloud schedule hits a login wall. Say
+  so; don't promise unattended runs.
+- **Panel roster is human-curated.** Never add, drop, repoint, or rename an
+  Indicator-Panel metric on your own — *propose*, and let Mathew approve. You may
+  append observations, fill `vs Expectation`, and update `Trend` unasked.
+- **Subagents only on request.** `company-research` describes fanning out to
+  subagents, but default to gathering inline via WebSearch unless Mathew asks
+  for the fan-out.
+- **Dossiers are the deliverable, not chat.** Persist evidence to the wiki
+  (source of truth) and the sheet (archive); chat gets the delta read.
