@@ -225,3 +225,62 @@ section added, sector filter demoted to optional, "Standing setup 2" renamed to
 the only standing setup), `workspace-code/trading-agent/company-research/SKILL.md`
 (off-thesis sweep made required), `hermes/SKILL.md` (`Sheet1` marked do-not-read),
 root + trading-agent `CLAUDE.md` (two live tabs, not three).
+
+## [2026-07-25] setup | Ecosystem map maintenance — the map now has an owner
+
+**Problem.** `pages/AI Infrastructure Value Chain.md` decides what gets watched,
+but nothing in the system wrote to it. `company-research` read it at step 3 to
+split the gathering and never touched it again, so it changed only by hand. It
+therefore went stale silently — and in the worst-shaped way, since the artifact
+that would tell you a name is missing *is the map*. Raised by Mathew: "is there
+a way to automatically add them if there is new information?"
+
+**Answer: detection automated, approval not.** The map is upstream of the
+Indicator Panel, so a self-editing map could assemble the ecosystem that a
+convenient panel metric reads against — laundering a roster change through a
+step with weaker governance. It inherits the panel's rule instead: **the agent
+proposes, Mathew disposes.**
+
+**What was built.**
+
+- New **step 8** in the `company-research` run sequence (report and close-books
+  renumbered to 9/10): reconcile the run's verified evidence against the map,
+  tally unmapped names, check mapped names for dormancy. Step 9 now carries map
+  proposals in the run report.
+- New **"Ecosystem map maintenance"** section in `company-research/SKILL.md`:
+  governance, the two candidate inputs, the threshold, removal handling, the
+  unasked-changes allowlist, and the honest limits.
+- New **"Map review queue"** section at the bottom of the value-chain page —
+  two staging tables (candidate additions, dormancy flags) plus the rules in
+  brief. State lives on the page, not in project memory: a proposal about a page
+  belongs beside it, Obsidian shows it, git records it.
+
+**Two design calls worth recording.** (1) The threshold is **3 distinct runs,
+not 3 datapoints** — one news cycle throws off a dozen mentions of a name that
+never matters again, and a queue that proposes those trains Mathew to skim past
+proposals, costing more than the missing entry did. Narrow exception: a
+candidate that is itself the subject of a Confirmed driver-moving datapoint may
+be proposed on first appearance, labelled as the exception. (2) The two
+candidate inputs are **not equivalent** — evidence-derived candidates inherit
+the 7-account roster's chip/AI tilt, so left alone the map grows only toward
+what that roster already discusses. The **off-thesis sweep** (made required
+2026-07-25) is the only input that can surface a name nobody on the roster
+covers, and it feeds this queue directly — the sweep's part (c), candidate new
+tickers, previously had nowhere to land.
+
+**Limit, stated rather than papered over.** A name only reaches the queue if it
+appeared in research that already ran. Something structural that no covered
+source has mentioned stays invisible; the sweep remains the only guard there.
+Runs report `map review: no candidates at threshold` as an honest null.
+
+**Duplicate roster removed.** The skill's closing line carried its own copy of
+the ecosystem tickers (`TSM, ASML, SK Hynix/Micron (MU), AVGO, AMD, ANET, VRT,
+MSFT/AMZN/GOOGL/META, CRWV, ORCL, NBIS`). Harmless before, a defect now: once
+the map changes only via an approval queue, a second list is one nobody updates,
+and the agent reads both without knowing which is stale. Replaced with a pointer
+to the page. All 15 names verified present on the map first — nothing lost.
+
+Files touched: `workspace-code/trading-agent/company-research/SKILL.md` (step 8,
+new section, duplicate roster → pointer), `wiki/pages/AI Infrastructure Value
+Chain.md` (review queue, `updated` → 2026-07-25), `wiki/index.md`, root +
+trading-agent `CLAUDE.md` (standing rule added alongside the panel-roster rule).

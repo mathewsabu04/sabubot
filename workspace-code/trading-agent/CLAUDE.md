@@ -87,6 +87,12 @@ these files:
 - **Panel roster is human-curated.** Never add, drop, repoint, or rename an
   Indicator-Panel metric on your own — *propose*, and let Mathew approve. You may
   append observations, fill `vs Expectation`, and update `Trend` unasked.
+- **So is the ecosystem map.** Same rule for the layers of
+  `wiki/pages/AI Infrastructure Value Chain.md`, and for a stronger reason — the
+  map is *upstream* of the panel, so a mutable map could manufacture the
+  ecosystem a convenient panel metric reads against. Runs tally candidates into
+  the page's **Map review queue** and propose at 3 distinct runs; Mathew rules.
+  See "Ecosystem map maintenance" in `company-research/SKILL.md`.
 - **Subagents only on request.** `company-research` describes fanning out to
   subagents, but default to gathering inline via WebSearch unless Mathew asks
   for the fan-out.

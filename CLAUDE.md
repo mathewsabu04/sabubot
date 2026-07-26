@@ -130,6 +130,10 @@ maintained.
 - **Panel roster is human-curated.** Never add/drop/repoint an Indicator-Panel
   metric on your own initiative — propose, and let Mathew approve. Same logic as
   never revising a pre-committed threshold in the run that breaches it.
+- **The ecosystem map is too.** The layers of [[AI Infrastructure Value Chain]]
+  follow the same propose-don't-apply rule; `company-research` tallies
+  candidates into that page's **Map review queue** and proposes at 3 distinct
+  runs, and flags mapped names dormant after ~90 days without a datapoint.
 - **Subagents:** only spawn them if Mathew asks. The `company-research` skill
   mentions fanning out to subagents, but default to gathering inline via
   WebSearch unless he requests the fan-out.
