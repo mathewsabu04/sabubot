@@ -13,6 +13,11 @@ It responds **only to your user id**, **only in those two channels**. Everything
 else is ignored. Context is kept per channel; send `!reset` to start a fresh
 thread.
 
+**Model:** pinned to `claude-opus-5` via `--model`, so the bot doesn't silently
+drift when the CLI's default changes. Override for a one-off run with
+`HERMES_CLAUDE_MODEL=<model-id> node hermes-bot.mjs`; to change it permanently,
+edit `CLAUDE_MODEL` in [hermes-bot.mjs](hermes-bot.mjs) and restart the agent.
+
 ## What only you can do (one-time Discord setup)
 
 I can't log into Discord, so you create the bot and copy three ids.

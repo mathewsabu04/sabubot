@@ -192,3 +192,36 @@ Scraped the 7-account dossier roster (@WallStEngine, @jukan05, @dnystedt, @TheTr
 ## [2026-07-24] ingest | Oracle (ORCL) dossier seeded
 
 New conviction dossier at `pages/Oracle (ORCL).md`, built from web research (no subagents — user didn't ask). 5 falsifiable drivers: O1 backlog conversion (RPO $638B +363% YoY, OCI +93%, mgmt guides ~$76.6B/12mo, FY27 rev target $90B, OCI $18B->$144B by FY30); O2 funding the build (capex $55.7B +162%, FCF -$23.7B, FY27 gross capex $90-95B, debt >$100B, S&P cut to BBB-); O3 OpenAI concentration (~$300B of $638B RPO = ~half, 5yr deal starting 2027, ~4.5GW/yr); O4 OCI margins (mgmt ~32% vs DCD internal-doc ~14-16% — Contested); O5 database/multicloud ballast (Oracle DB@AWS/@Azure/@GCP, cloud apps $4.1B +10%). Net: hyperscaler capex on a non-hyperscaler balance sheet; load-bearing risks O2 (funding) + O3 (OpenAI counterparty). Evidence-vs-price divergence flagged: record backlog, ORCL at 52-wk lows ~$126-140, down ~60% from $346 Sept-2025 high. Directly coupled to NVDA/AMD demand + the D5 "does AI capex monetize" question (Oracle is the most levered single expression of it). Cross-linked from AI Infrastructure Value Chain (dual demand/supplier role) and index.md. Catalysts: Q1 FY27 ~Sept 2026 (first RPO-conversion read), OpenAI revenue begins 2027, any credit-rating action.
+
+## [2026-07-25] setup | Retired the squawk feed (Sheet1) — one feed, one filter
+
+Removed the broad tech-sector squawk pipeline (@FirstSquawk, @DeItaone → `Sheet1`)
+from the `twitter-research` standing setup. The NVDA/AMD dossier roster (7
+specialist accounts → `Dossier Feed`) is now the **only** live capture.
+
+**Why:** `Sheet1` had been dormant since 2026-07-15 while the dossier loop ran
+continuously, so it read as coverage while providing none — the same failure mode
+the Indicator-Panel rules warn about (an unmaintained surface is worse than none
+because its gaps look like stability). Measured 2026-07-15, @FirstSquawk and
+@DeItaone were ~6% tech, mostly macro/geopolitics. Its rows carried no driver tag
+and no Confidence label, so nothing in it could reach an evidence ledger without
+redoing verification from scratch. And its one tech-rich account, @WallStEngine,
+is already on the dossier roster (D1/D3).
+
+**Data kept.** `Sheet1` stays as a labelled read-only archive (~143 historical
+rows); nothing deleted. Renaming the tab to `Squawk Archive (retired 2026-07-25)`
+is Mathew's to do in the browser.
+
+**The gap, written down rather than pretended away.** The dossier roster is 7
+chip/AI specialists, so it tilts bullish, and the driver filter excludes macro.
+Nothing passive now watches for a tech-relevant shock outside NVDA/AMD/ORCL or
+surfaces a candidate new ticker. That is now an **explicit required step** in
+`company-research`: a per-run **off-thesis sweep** by WebSearch covering (a)
+macro/policy shocks with a tech hook, (b) bearish/short-side arguments on the
+covered names, (c) candidate new tickers — reported even when empty.
+
+Files touched: `workspace-code/trading-agent/twitter-research/SKILL.md` (retired
+section added, sector filter demoted to optional, "Standing setup 2" renamed to
+the only standing setup), `workspace-code/trading-agent/company-research/SKILL.md`
+(off-thesis sweep made required), `hermes/SKILL.md` (`Sheet1` marked do-not-read),
+root + trading-agent `CLAUDE.md` (two live tabs, not three).

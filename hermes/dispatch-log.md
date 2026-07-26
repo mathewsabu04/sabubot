@@ -23,3 +23,8 @@ in a cron prompt.
 - covered: driver movement (AMD A1 Contested→Strengthening 07-23; NVDA no-flip + open-Q6 weight; NVDA D2 broadening; AMD A4 Intel counter-punch; ORCL seeded baseline); 8 Contested items; catalysts through ~Sept; carried the "Google Cloud backlog" panel proposal + ASML-BOOK-Q dead-metric decision to Mathew
 - gaps: live sheet (Indicator Panel + Dossier Feed) not pulled — needs logged-in browser, hand to /twitter-research for a live read; ORCL search-only, next update ~Sept via /company-research
 - channel: chat + Discord (3 messages)
+
+## [2026-07-25T20:10Z] dispatch | week-ahead — no driver movement since 07-24
+- covered: NO driver moved (all 3 dossiers still dated 07-24); week-ahead catalysts (Jul 29 MSFT/Meta = NVDA open-Q6 falsifier + SKH earnings = Ohio tiebreaker, Jul 30 AMZN, Aug 1 Korea, Aug 4 AMD carrying A1 re-falsifier + A5 + A4 tests); 07-25 squawk-feed retirement and its written-down coverage gap; 3 awaiting-Mathew items (Google Cloud backlog panel proposal, dead ASML-BOOK-Q, Sheet1 tab rename); unchanged Contested list
+- gaps: live sheet (Indicator Panel + Dossier Feed) not pulled — needs logged-in browser
+- channel: iMessage to alias `mathew` (2 messages)

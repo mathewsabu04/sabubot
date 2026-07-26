@@ -34,6 +34,10 @@ const GENERAL_WORKDIR = join(CFG_DIR, 'general-workdir');
 const CLAUDE_TIMEOUT_MS = 180_000;
 const MAX_DISCORD_CHARS = 1900;
 
+// Pinned so the bot doesn't silently drift with the CLI's default model.
+// Override with $HERMES_CLAUDE_MODEL if you need a one-off.
+const CLAUDE_MODEL = process.env.HERMES_CLAUDE_MODEL?.trim() || 'claude-opus-5';
+
 // ---- config loading ---------------------------------------------------------
 function firstMeaningfulLine(text) {
   return text.split('\n').map(l => l.trim())
@@ -109,6 +113,7 @@ function runClaude(mode, prompt, sessionId) {
   return new Promise((res) => {
     const args = [
       '-p', prompt,
+      '--model', CLAUDE_MODEL,
       '--output-format', 'json',
       '--append-system-prompt', mode.system,
       '--allowedTools', mode.allowedTools.join(' '),
