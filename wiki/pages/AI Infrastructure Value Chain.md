@@ -1,7 +1,7 @@
 ---
 tags: [ai-infra, value-chain, ecosystem, stocks]
 created: 2026-07-19
-updated: 2026-07-24
+updated: 2026-07-25
 ---
 
 # AI Infrastructure Value Chain
@@ -75,3 +75,38 @@ AI labs' revenue run-rates (OpenAI, Anthropic), token-consumption growth at the
 clouds, enterprise adoption data. This layer decides whether hyperscaler demand
 is durable or a bubble — it is the disconfirming-evidence watchpost for the
 whole chain.
+
+## Map review queue (added 2026-07-25)
+
+This map decides what gets watched, so it is **human-curated like the Indicator
+Panel roster**: `company-research` may *propose* changes, only Mathew approves
+them. Nothing below is a change to the map — it is the staging area for
+proposals. Full rules in "Ecosystem map maintenance" in the
+`company-research` skill.
+
+**How rows get here.** Step 8 of a dossier run tallies every name that appeared
+in the run's *verified* evidence (or in the off-thesis sweep) but sits on no
+layer above. A candidate becomes a formal proposal in the run report at **3
+distinct runs** — runs, not datapoints, so a single loud news cycle can't grow
+the map. Names already mapped are checked in the other direction: no datapoint
+in ~90 days gets flagged dormant.
+
+`Status`: `tallying` → `proposed` (awaiting Mathew) → `accepted` / `declined`.
+A declined candidate keeps its row so it doesn't get re-proposed from zero.
+
+### Candidate additions
+
+| Candidate | Suggested layer | Suggested leading metric | Seen in runs | Count | Status |
+|---|---|---|---|---|---|
+| _(none yet — populated by the next dossier run)_ | | | | | |
+
+### Dormancy flags
+
+| Mapped name | Layer | Last datapoint | Publisher quiet, or stopped mattering? | Status |
+|---|---|---|---|---|
+| _(none yet — populated by the next dossier run)_ | | | | |
+
+**What this does not catch:** a name only reaches the queue if it showed up in
+research that already ran. Something structural that no covered source has
+mentioned yet stays invisible here — the off-thesis sweep is the only guard
+against that, and it is a deliberate search, not a tally.

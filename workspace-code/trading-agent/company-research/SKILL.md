@@ -136,15 +136,21 @@ against it.
    driver's status only when the evidence justifies it, and say *why* in the
    conviction read. Update the catalyst calendar (next earnings dates, policy
    deadlines, product milestones).
-8. **Report the delta in chat.** Lead with **panel movement first**, then
+8. **Reconcile the ecosystem map.** Tally names that showed up in this run's
+   verified evidence but sit on no layer of `pages/AI Infrastructure Value
+   Chain.md`, and check mapped names that have gone quiet. Propose additions
+   and dormancy flags in the run report — never edit the layers yourself. See
+   "Ecosystem map maintenance" below.
+9. **Report the delta in chat.** Lead with **panel movement first**, then
    driver movement ("D2 supply: TSMC monthly +21% YoY, third consecutive month
    above 20%; Korea exports decelerating — panel says intact but slowing"),
-   then the notable new datapoints, then open questions. Include the
-   **confidence split** for the batch and call out any datapoint whose price
-   context came back *not yet reflected* or *contradicted*. Keep the full
-   tables in the wiki and the sheet; chat gets the read.
-9. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
-   <Ticker> dossier update` entry to `log.md`.
+   then the notable new datapoints, then open questions, then any **map
+   proposals or dormancy flags** from step 8. Include the **confidence split**
+   for the batch and call out any datapoint whose price context came back *not
+   yet reflected* or *contradicted*. Keep the full tables in the wiki and the
+   sheet; chat gets the read.
+10. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
+    <Ticker> dossier update` entry to `log.md`.
 
 ## Verification gate (added 2026-07-21)
 
@@ -388,6 +394,116 @@ interesting and not ledger-grade.
   valuation, entry, sizing, or timing. Those remain outside what this skill does
   at all.
 
+## Ecosystem map maintenance (added 2026-07-25)
+
+The value-chain map decides *what gets watched*, and until now nothing in this
+skill wrote to it — step 3 reads it to split the gathering, and it changed only
+when someone edited it by hand. So it goes stale silently, and it fails in the
+way that is hardest to catch: the run still looks complete, because the artifact
+that would tell you a name is missing **is the map itself**.
+
+Two failure directions, both handled the same way:
+
+- **Missing names** — a company that has become structural to a driver and sits
+  on no layer.
+- **Dormant entries** — a name still listed that hasn't produced a datapoint in
+  months. As much a defect as a gap: it reads as coverage while delivering
+  nothing, which is the same disease as an unmaintained panel.
+
+### Governance — the agent proposes, Mathew disposes
+
+**Never add, drop, repoint, relabel, or move a layer entry on your own
+initiative.** Same rule as the panel roster, and for a strictly stronger reason:
+**the map is upstream of the panel.** If the agent can quietly grow the map, it
+can assemble the ecosystem that happens to agree with the thesis and then
+propose panel metrics that read against it — laundering a roster change through
+a step with weaker governance. Anything that feeds a pre-committed instrument
+inherits that instrument's discipline.
+
+### The review queue
+
+State lives in a `## Map review queue` section at the **bottom of the
+value-chain page itself**, not in project memory: a proposal about a page
+belongs next to the page, Mathew reads it in Obsidian where he'd see it, and git
+records what changed. Memory is for run state that can't live in the repo
+(watermarks, gids) — this isn't that.
+
+Columns: `Candidate | Suggested layer | Suggested leading metric | Seen in runs |
+Count | Status`.
+
+### Adding
+
+Candidates come from two inputs, and they are **not equivalent**:
+
+1. **Run evidence** — every entity named in a datapoint that survived the filter
+   (step 4) *and* the verification gate (step 5). Not every name in raw
+   gathering: an unverified mention must not be able to grow the map.
+2. **The off-thesis sweep** (step 3, part c — candidate new tickers). This is
+   the deliberate half and the more valuable one. Evidence-derived candidates
+   inherit the feed roster's tilt — 7 chip/AI specialists — so left alone the
+   map grows only toward what that roster already talks about, which is the
+   exact blind spot the sweep exists to cover. The sweep is the **only** input
+   that can surface a name nobody on the roster follows. Weight it accordingly.
+
+**Threshold: 3 distinct runs.** Tally each candidate with the dates it appeared;
+at 3 separate runs it becomes a formal proposal in the run report. Deliberately
+*runs*, not datapoints — one news cycle throws off a dozen mentions of a name
+that never matters again, and a queue that proposes those teaches Mathew to skim
+past proposals, which costs more than the missing entry ever did.
+
+**One narrow exception:** a candidate that is itself the subject of a
+**Confirmed, driver-moving** datapoint may be proposed on first appearance.
+Label it as the exception so the threshold stays visible.
+
+**A proposal carries:** the name; which layer(s) — check for more than one,
+dual roles are real and load-bearing (Oracle is a demand-side buyer *and* the
+chain's most concentrated downstream-monetization bet); the leading metric to
+watch, with publisher and cadence; the runs it appeared in; and **what it would
+tell us that the existing map does not**. Same test as the panel: non-redundancy
+is the bar, "interesting" is not.
+
+Remember the map's layers are **roles, not fixed lists** — a candidate may
+belong to different layers for different dossiers (the same allocation datapoint
+is secured supply for NVDA and an active constraint for AMD). Say which subject
+the proposed placement is relative to.
+
+### Removing
+
+Each run, check every mapped name for its most recent appearance in any
+dossier's evidence ledger. **No datapoint in ~90 days → flag it dormant** in the
+run report, with the last-seen date.
+
+Dormancy is a flag, not grounds for removal on its own. Several layers are
+genuinely event-driven — sovereign AI deals, BIS rules — and silence there is
+information rather than decay. So distinguish the two cases explicitly: a name
+whose **publisher went quiet** vs. a name that **stopped mattering**. Only the
+second is a removal argument.
+
+**Standing candidates get re-flagged every run** until Mathew rules on them, so
+a dead entry cannot quietly become furniture. And never propose a removal
+because an entry's readings have become inconvenient.
+
+### What you may do unasked
+
+- Update the review-queue tally — bookkeeping about proposals, not a map change.
+- Correct a **factual** error in an existing entry: a publisher's renamed
+  series, a changed release cadence, a ticker change.
+- Fix wikilinks, tables, formatting.
+
+**Not** unasked: which metric an entry points at (a repoint = remove + add,
+propose both halves), which layer a name sits in, or adding/removing names.
+
+### Honest limits
+
+Detection only sees names that reached the run's verified evidence or the
+off-thesis sweep. A company that matters and that nobody has covered yet will
+not appear here. This closes the "it was in front of me every run and never got
+written down" gap — the common failure, not the only one; the sweep remains the
+only real defense against the uncommon one.
+
+Report `map review: no candidates at threshold` as an honest null rather than
+dropping the line — a silent step is indistinguishable from a skipped one.
+
 ## Source hierarchy
 
 1. **Primary:** company earnings releases / IR pages / filings, official
@@ -450,5 +566,9 @@ Default drivers (revise in the wiki page, which is authoritative):
   Watch: OpenAI/Anthropic revenue run-rates, token-usage growth, enterprise
   adoption. This is the driver that decides whether D1 is durable or a bubble.
 
-Ecosystem tickers for the value-chain map: TSM, ASML, SK Hynix/Micron (MU),
-AVGO, AMD, ANET, VRT, MSFT/AMZN/GOOGL/META, CRWV, ORCL, NBIS.
+**Ecosystem tickers for the value-chain map:** see
+`wiki/pages/AI Infrastructure Value Chain.md` — that page is the single
+authoritative list, layer by layer, with the leading metric for each. Don't
+restate the roster here: this file used to carry its own copy, and a second
+list is one nobody updates when the map changes. Names enter and leave the map
+only through the review queue (see "Ecosystem map maintenance" above).

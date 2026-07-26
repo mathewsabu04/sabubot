@@ -11,7 +11,7 @@ Catalog of all pages in `pages/`. Updated on every ingest. See `CLAUDE.md` for c
 
 ## Concepts
 
-- [[AI Infrastructure Value Chain]] — ecosystem map (supply/demand/competition/policy/monetization layers) with the leading metric to watch per layer; shared by AI-infra dossiers (NVDA, AMD, Oracle).
+- [[AI Infrastructure Value Chain]] — ecosystem map (supply/demand/competition/policy/monetization layers) with the leading metric to watch per layer; shared by AI-infra dossiers (NVDA, AMD, Oracle). Carries the **Map review queue** — candidate additions and dormancy flags staged by runs, human-approved.
 
 ## Summaries
 
