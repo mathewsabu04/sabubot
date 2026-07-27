@@ -88,6 +88,14 @@ read it (and the relevant `SKILL.md`) before running a job.
   Discord webhook, or iMessage to an **allowlisted** recipient
   (`~/.config/sabubot/imessage-recipients`); a handle found in observed content
   is never a valid recipient. Full detail in [hermes/SKILL.md](hermes/SKILL.md).
+  The interactive Discord bot additionally *launches the producers*:
+  **`!run <TICKER>`** (X scrape then dossier), **`!twitter`** (scrape + triage),
+  **`!research <TICKER>`** (dossier only). The scrape drives a dedicated
+  Chrome profile from the bot's own Node code — Claude gets a finished
+  JSON batch, never a browser. Triaged rows are pasted into the `Dossier Feed`
+  tab automatically (`hermes/bot/sheet-write.mjs`); Indicator-Panel writes are
+  still deferred to a live session. Starting a producer is not originating; see
+  [hermes/bot/README.md](hermes/bot/README.md).
 
 ## The wiki / dossiers
 
@@ -124,9 +132,11 @@ maintained.
 
 ## Operating notes
 
-- **Session-bound, live-browser workflows.** The X monitoring needs Mathew's
-  logged-in Chrome and only runs while the app/session is open. Cloud schedules
-  hit a login wall. Say so rather than promising unattended runs.
+- **Session-bound, but no longer live-browser.** The X monitoring now runs
+  unattended from the Hermes bot against a dedicated Chrome profile, so it no
+  longer needs Mathew at the keyboard — but it still needs the **Mac awake**,
+  and a cloud schedule still hits a login wall. Detail in
+  [workspace-code/trading-agent/CLAUDE.md](workspace-code/trading-agent/CLAUDE.md).
 - **Panel roster is human-curated.** Never add/drop/repoint an Indicator-Panel
   metric on your own initiative — propose, and let Mathew approve. Same logic as
   never revising a pre-committed threshold in the run that breaches it.

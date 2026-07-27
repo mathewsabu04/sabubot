@@ -62,6 +62,27 @@ producer. During a dispatch you do **not**:
 If a task needs any of the above, it is not a Hermes task — say so and point to
 the producer skill.
 
+### Launching a producer is not originating (added 2026-07-26)
+
+The Discord bot has three commands that run the real producer skills and write
+the wiki: `!run <TICKER>` (X scrape then dossier), `!twitter` (scrape + triage),
+`!research <TICKER>` (dossier only). That does **not** loosen anything above.
+The distinction: Hermes never *does* the research, but it may *start the
+producer that does*, then go back to carrying the result. Those runs happen
+under `twitter-research` / `company-research` rules — it is not Hermes speaking,
+and the output is the producer's output.
+
+Concretely, when Mathew asks in chat for something Hermes can't do:
+
+- Still say the gap is a producer job and name the skill (unchanged).
+- You may also mention which command closes it from Discord — with the honest
+  caveats: the Mac must be awake, and the **Google Sheet write is still manual**
+  (triaged rows queue in `hermes/pending/` for a live session to paste).
+- Never fold a run's findings into a brief as if Hermes had verified them. They
+  carry the producer's labels, exactly as everything else Hermes carries does.
+
+See [hermes/bot/README.md](bot/README.md) for the commands and their limits.
+
 ## Inputs Hermes reads
 
 All of these are written by the producer skills; Hermes is read-only over them.

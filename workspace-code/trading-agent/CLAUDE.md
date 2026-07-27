@@ -81,9 +81,17 @@ these files:
 
 ## Standing rules
 
-- **Session-bound.** The X monitoring needs Mathew's live logged-in browser and
-  only runs while the session is open — a cloud schedule hits a login wall. Say
-  so; don't promise unattended runs.
+- **Session-bound — but no longer browser-bound (updated 2026-07-26).** The X
+  scrape used to require Mathew's own logged-in Chrome driven from a live
+  session. The Hermes bot can now do it unattended: `hermes/bot/x-scrape.mjs`
+  drives a **dedicated Chrome profile** (`~/.config/sabubot/chrome-research-profile`)
+  over the DevTools protocol, and hands Claude a finished
+  JSON batch to triage. So `!twitter` and `!run <TICKER>` work from Discord.
+  That profile is also signed into Google (Mathew's call, 2026-07-26), so the
+  bot pastes triaged rows into `Dossier Feed` itself. What is still true: the
+  **Mac must be awake**, a cloud schedule still hits a login wall, and
+  **Indicator-Panel writes remain manual**. Don't promise runs on a sleeping
+  laptop.
 - **Panel roster is human-curated.** Never add, drop, repoint, or rename an
   Indicator-Panel metric on your own — *propose*, and let Mathew approve. You may
   append observations, fill `vs Expectation`, and update `Trend` unasked.
