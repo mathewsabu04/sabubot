@@ -1,7 +1,7 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-07-24
+updated: 2026-07-27
 status: active-dossier
 ---
  
@@ -12,6 +12,121 @@ from NVDA itself plus the [[AI Infrastructure Value Chain]]. See [[AMD (AMD)]]
 for the other side of the D3 competition driver. **Research, not advice** —
 this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
+
+## Delta since 2026-07-24 (run of 2026-07-27)
+
+**No driver changed status.** 19 verified rows from the 2026-07-27 00:15 X pass
+(**10 Confirmed / 4 Reported / 5 Rumor**), carrying the labels the verification
+gate already earned. Quality caveat on the Confirmed bucket: **4 of the 10 are
+on-record *quotes*, not quantities**, and one more is Confirmed-but-overstated —
+so the batch is thinner than the headline split suggests. This was a **weekend
+batch**: US markets closed Friday 07-24 and did not reopen inside the window, so
+**nothing in it has met a tape** — "not yet reflected" here is a fact about the
+calendar, not a judgement.
+
+1. **The one genuinely new datapoint: NVDA may guarantee ~$250B of its own
+   customer's obligations.** WSJ (07-26) reports Nvidia is weighing roughly
+   **$250B in guarantees** tied to OpenAI leasing a **10GW Ohio campus** developed
+   by SoftBank-backed SB Energy — the >$500B Portsmouth federal-land site. The
+   *structure* is corroborated by earlier tier-1 reporting (Reuters, The
+   Information, Jun-26: 20-year OpenAI lease, first 800MW phase 2028, NVDA
+   hardware plus credit support); the **~$250B figure itself is single-sourced to
+   WSJ** with no NVDA statement or filing, so it stays **Reported** and moves
+   nothing alone. Read it correctly: this is nominally D1-positive (10GW of NVDA
+   systems), but its real weight lands on **open questions 5 and 6**. NVDA has a
+   disclosed LOI to invest **up to $100B** in OpenAI, deployed per gigawatt; a
+   $250B lease-and-project-financing guarantee is a **different and larger
+   instrument** — the vendor underwriting the buyer's balance sheet rather than
+   taking equity in it. That is the circular-financing critique (Bernstein's
+   Rasgon, Goldman) stated at 2.5× the scale of the item that started it. It is
+   also the sharpest possible answer to Q6 "who is funding the build?": on this
+   evidence, increasingly **the seller**.
+2. **D2 — Huang put the constraint set on record, without a quantity.** Axios
+   interview 07-24 (Confirmed): the build rate is limited by "physical things…
+   we don't have enough chips, we don't have enough memory, we don't have enough
+   land, power." Consistent with D2 **Stable (tight)** and notable for adding
+   **land and power** alongside silicon — but it is CEO framing, not a number,
+   and is weighted as such. His second quote from the same cycle ("industrially
+   driven, not seasonal") is the same shape: rhetoric about demand durability,
+   logged, not scored.
+3. **D3 — two more non-NVDA accelerator datapoints, neither large.** Intel CFO
+   Zinsner (Q2-26 call, 07-23, Confirmed): custom-**ASIC revenue near a $2B run
+   rate, targeting $4B**, with CEO Tan sizing the opportunity >$100B. And
+   Samsung–Broadcom signed a **five-year memory + 2nm foundry + advanced-packaging
+   collaboration through 2030** (Samsung Global Newsroom 07-24; Bloomberg/Fortune
+   07-25) — **Confirmed but overstated by the feed**, which called it a "secured"
+   $200B+ supply agreement when it is an **MOU with value "estimated at more than
+   $200B"**, a statement of intent. Both feed D3 **Weakening for NVDA**, neither
+   changes it: $2B of Intel ASIC is small against AVGO's >$100B FY27 guide already
+   in the ledger, and the Samsung MOU's nearer read-through is to **TSMC's foundry
+   position**, not to NVDA's accelerator share.
+4. **D5 — the best enterprise-*depth* datapoint the ledger has.** Alphabet Q2-26
+   call (Confirmed): **~500 Cloud customers each processed >1T tokens in the last
+   12 months, and >2,000 enterprises exceeded 100B tokens**; first-party model
+   APIs at **22B tokens/minute, up from 16B in Q1 (+37.5% QoQ)**. D5's standing
+   weakness has been that adoption looks *broad but shallow* (72% with a workload
+   in production, only 6% of firms getting >5% EBIT from it). Five hundred
+   customers at trillion-token scale is the first real counterweight to the
+   shallowness half. It does **not** resolve D5 — token volume is consumption, not
+   profit, and the same call raised capex to ~$205B and sold off — so D5 stays
+   **Contested**, better-instrumented than before.
+5. **D4 — the open-weights coalition doubled, and the abstentions are the
+   story.** The Nvidia-hosted letter grew from **25 to 50 signatories on 07-24**,
+   now including **AMD**, Google, Meta, Microsoft, IBM and OpenAI, with **Amazon
+   and Anthropic still not signing** (Confirmed). Separately, WSJ (07-24,
+   Reported): **Apple is lobbying the White House to use CXMT and YMTC memory in
+   products sold outside the US**, with Micron opposing — context the feed post
+   omitted is that both are Pentagon-designated Chinese military companies and
+   **YMTC is Entity-Listed**, so this is a request to *loosen* an existing
+   restriction. D4 stays **Contested**; guidance still assumes ~$0 China.
+6. **The batch's price context was wrong and is corrected.** Multiple feed rows
+   carried "NVDA down ~1.6% on 07-24, eight-week winning streak at risk."
+   Verified against daily closes: NVDA closed **07-24 at $206.84, −0.92%**; the
+   −1.56% session was **07-23**. The week 07-20→07-24 was **+2.0%** ($202.81 →
+   $206.84) — the feed framed a modestly *up* week as a down tape. Also rejected
+   during verification: a search result attributing **NVDA −7.9% / SOX −9% for the
+   week** to 07-24. Those figures belong to the **mid-July week** (07-13 −3.52%,
+   07-16 −2.40%, 07-17 −2.21%), not this one, and are not carried.
+7. **Five Rumors moved nothing, as designed** — a rumored $2B Delta
+   Electronics–Infineon SiC LTA for NVDA's 800VDC racks, a "Made in USA" GB300
+   milestone at TSMC Arizona (die-only; CoWoS is still Taiwan and Amkor's Arizona
+   packaging is not due until ~2028), a Nomura RMB116 CXMT initiation that appears
+   in no public source, a Goldman expert call on Chinese DRAM pricing parity, and
+   NAND LTA pricing terms. All logged, none scored. Aging clock starts 2026-07-27;
+   restamp `Rumor · aged out` on the run after ~2026-08-10 if no second source.
+
+**Panel: nothing was due, and nothing was written** — this run is headless with
+no sheet access. Verified against primary sources rather than assumed: TrendForce
+has published nothing newer than **07-09** (server DRAM +13–18% QoQ 3Q26, already
+in the ledger); Korea's **July 1–20 interim** (+180.6% YoY semis, $22.11B) was
+logged 07-21 and the full-July print is **Aug 1**; **no new BIS rule** has been
+published (the January 2026 H200 case-by-case policy remains the standing rule,
+and the Kimi-K3 restrictions stay a trial balloon, correctly out of `BIS-RULES`).
+**One appendable observation is deferred to a live session:** `TOKEN-VOL` should
+take the Alphabet figures in item 4 — an append to an existing metric, which the
+agent may do unasked, but not without the sheet.
+
+**Off-thesis sweep — this run's most valuable finding is not in the feed.** The
+**FOMC meets July 28–29** under Chair Warsh with markets pricing roughly a
+**one-in-three chance of a rate *hike*** (~61–65% no-change), ~82% odds of a
+September hike, and two hikes priced for the year; Waller and Jefferson have both
+warned on persistent core inflation, with Brent above $83 on the Hormuz blockade
+feeding it. **This confounds the dossier's own pre-committed falsifier.** Open
+question 6 pre-committed to reading MSFT/META (Jul 29) and AMZN (Jul 30): "do the
+buyers raise capex and *rally*?" Those prints now land **inside a 48-hour window
+containing an FOMC decision that may hike**. If the buyers raise capex and sell
+off, that outcome is no longer attributable to a capex-reading regime — the rate
+path is an equally good explanation. Recorded now, *before* the prints, so the
+test isn't reinterpreted after the fact. Consensus markers to judge against, also
+pre-committed: **MSFT FY27 capex ~$220B (+20–30%)** and Azure ~36% cc growth;
+**Meta** already guided FY26 to $125–145B. Nothing else off-thesis: no new export
+rule, no antitrust or tariff action with a tech hook, and no new bearish
+sell-side call on NVDA (58 Buys / 2 Holds / 1 Sell — a fact about the roster of
+analysts, not about the evidence).
+
+**Map review: one candidate at threshold.** See the queue on
+[[AI Infrastructure Value Chain]] for the tally and the proposals; nothing was
+edited on the map itself.
 
 ## Delta since 2026-07-23 (run of 2026-07-24)
 
@@ -235,7 +350,10 @@ NVDA's expense in disclosed deployments; OpenAI/Anthropic funding stress.
 
 - ~~Jul 22, 2026 — Alphabet Q2 + call~~ **DONE and CLOSED**: capex $44.9B (+100% YoY, in-line), Cloud +82% to $24.8B, FCF −$5.9B, equity-funded — and on the call, **FY26 capex guide raised to $195–205B** and **Cloud backlog $514B**. Both outstanding items are now answered. Stock fell on it.
 - ~~Jul 23, 2026 — AMD Advancing AI day 2 (Su keynote)~~ **DONE**: Helios/MI450 declared in full production, shipments end of Q3, ramp through Q4. See [[AMD (AMD)]] — it moves A1, and it deepens D3 here.
-- **Jul 29, 2026** — Microsoft Q4 FY26 + Meta Q2 (capex guides — the key D1 reads)
+- ~~Jul 27, 2026 — CXMT STAR Market listing~~ **DONE**: priced RMB 8.66, raised ~RMB 57.9B ($8.55B), ~$85B valuation — largest STAR Market IPO ever. A funded domestic DRAM challenger; the D2/D4 read-through becomes observable from here.
+- **⚠ Jul 28–29, 2026 — FOMC (Chair Warsh).** Added 2026-07-27 by the off-thesis sweep. Markets price ~**1-in-3 odds of a rate *hike*** (~61–65% no change), ~82% for September, two hikes for the year; Brent >$83 on the Hormuz blockade is feeding the inflation read. **This sits inside the Jul 29–30 window and confounds open question 6's falsifier — see that question.**
+- **Jul 29, 2026** — Microsoft Q4 FY26 + Meta Q2 (capex guides — the key D1 reads). Pre-committed consensus markers: **MSFT FY27 capex ~$220B (+20–30%)**, Azure ~36% cc growth bogey; **Meta** FY26 already guided $125–145B.
+- **Jul 29, 2026** — **SK Hynix Q2** (09:00 Seoul). Carries the `HBM-STATUS` read (HBM4 shipment + pricing commentary; NVDA has ~70% of its 2026 Vera Rubin HBM4 demand allocated to SKH) **and** is the pre-committed tiebreaker for the **Contested Intel-Ohio** item.
 - **Jul 30, 2026** — Amazon Q2 (AWS growth, capex)
 - **~Aug 10, 2026** — TSMC July monthly revenue (D1/D2 monthly pulse)
 - **2H 2026** — AMD MI400 launch (D3); Rubin volume ramp (D2); Huawei 950PR full ramp (D4)
@@ -256,12 +374,22 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-05-20 / 07-08 | Huang: demand "gone parabolic"; CFO Kress (Jul 8): demand "continues to exceed our expectations" | D1 | + | C | [Fool](https://www.fool.com/investing/2026/05/30/jensen-huang-used-1-word-to-describe-ai-demand-it/), [Futunn](https://news.futunn.com/en/post/73417066/nvidia-earnings-call-cfo-says-demand-is-accelerating-jensen-huang) |
 | 2026-07 | Rubin trial production Jun-26, first hyperscaler shipments Jul-26; 2026 est. 1.7–1.8M Rubin + 5.5–6M Blackwell units | D2 | + | R | [wccftech](https://wccftech.com/nvidia-rubin-ai-chips-enter-full-production-well-ahead-of-schedule/) |
 | 2026-07-21 | **[SUPERSEDES the row above — R → C]** NVIDIA: **Vera Rubin in full production**, shipping to OpenAI, CoreWeave, Google Cloud, Azure, Meta and Dell; OpenAI deploying at scale in Q3-26; CoreWeave reports NVL72 racks at ~10× prior-gen token output | D2/D3 | + | C | [NVIDIA Newsroom](https://nvidianews.nvidia.com/news/nvidia-vera-rubin-platform) |
+| 2026-07-26 | **Framing-check catch — "a trillion dollars worth of Vera Rubin systems."** Huang did say it (Confirmed quote), but **NVDA's own stated projection is that cumulative orders for Blackwell Ultra *and* Vera Rubin together could approach $1T by 2027**. Attributing the whole trillion to Vera Rubin alone **overstates the source**. The correct figure is already in this ledger; nothing new is added — this row exists so the inflated version does not get re-imported from the feed later | D1 | · (correction) | C (quote) / misframed | @firstadopter, checked against NVDA's Blackwell+Rubin $1T-through-2027 framing |
 | 2026-07-06 → 07-15 | **CONTESTED — Rubin Ultra / Kyber rack timing.** SemiAnalysis + CNBC + Tom's Hardware report the **Kyber rack slipping ~12 months to 2028** on PCB-midplane manufacturability; **Huang denies on record** (Jul 15) and JPMorgan says management confirmed no delay. *Settled sub-fact:* the 4-die (≈8× reticle) Rubin Ultra **was** cut to 2-die on packaging limits. **Moves nothing** — tiebreaker is the NVDA Q2 FY27 call (~late Aug) | D2/D3 | ? | Contested | [CNBC](https://www.cnbc.com/2026/07/06/nvidia-kyber-rack-system-delays-manufacturing-taiwan-rubin-chips-.html) vs [Bloomberg](https://www.bloomberg.com/news/articles/2026-07-15/nvidia-s-huang-declares-vera-rubin-on-track-despite-delay-talk) |
 
 ### Supply chain (upstream)
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-07-24 | **Huang names the constraint set on record:** the build rate is limited by "physical things… we don't have enough chips, we don't have enough **memory**, we don't have enough **land, power**." Consistent with D2 tight; notable for putting land/power alongside silicon. *Carries no quantity — CEO framing, weighted as such* | D2 | + | C | Axios interview 2026-07-24 (via @TheTranscript_) |
+| 2026-07-27 | **CXMT lists on the Shanghai STAR Market** at RMB 8.66, raising **~RMB 57.9B (US$8.55B)** pre-greenshoe — Asia's largest IPO of 2026 and the largest Chinese A-share semiconductor offering ever, ahead of SMIC 2020; ~RMB 579B (~$85B) valuation. World's #4 DRAM maker at ~7.7% share (2025), reportedly ~8% by Q1-26. Two-sided, same shape as the 07-24 CXMT row: a funded domestic DRAM challenger is a longer-dated supply/China risk, not a near-term one | D2/D4 | · (near-term neutral, long-term −) | C | [TrendForce](https://www.trendforce.com/news/2026/07/24/news-chinas-dram-maker-cxmt-to-debut-jul-27-ipo-to-raise-rmb-57-9b-largest-on-star-market-since-launch/), [Caixin](https://www.caixinglobal.com/2026-07-24/the-week-ahead-july-27-aug-2-cxmt-set-for-star-market-debut-in-boards-largest-ipo-102467832.html) |
+| 2026-07-25 | TSMC's first 2nm fab (**Fab 20, Hsinchu**) reported at **20,000 wpm**, best of five ramping 2nm fabs in Taiwan. *Framing check: 20k wpm at Fab 20 was already reported achieved by Q4-25/Feb-26 (TrendForce, wccftech) — this restates rather than breaks news; the "best of 5" ranking is the only new claim and is single-sourced to Taiwan media citing unnamed industry sources* | D2 | · (restated, not new) | R | Taiwan media via @dnystedt |
+| 2026-07-25 | Korean memory makers reported **cautious on 3D-IC / custom memory** to protect standard-DRAM volume economics and mega-customer commitments, while **CXMT accelerates a 3D-IC custom-memory niche strategy**. Structural claim, no dated event; no Samsung/SK Hynix/CXMT statement | D2 | · | R | Korean trade press via @jukan05 |
+| 2026-07-25 | *Logged, NOT promoted — **Rumor**:* rumored **$2B Delta Electronics–Infineon SiC LTA** for NVDA's 800VDC rack power architecture. The post self-labels it a rumor and the label holds — no Infineon or Delta release, no outlet carries it. Confirmed context only: both are named partners in NVIDIA's 800VDC/MGX power ecosystem. The 800VDC-delay claim it would supposedly refute is itself unconfirmed. **Ages out ~2026-08-10** | D2 | · | **Rumor** | @dnystedt |
+| 2026-07-25 | *Logged, NOT promoted — **Rumor**:* first "Made in USA" **GB300** dies off the line at **TSMC Arizona**. Media relay only; no NVDA or TSMC statement for a GB300-specific Arizona milestone. *Framing: the earlier Blackwell first-wafer at Fab 21 is Confirmed history, but "Made in USA" here is **die-only** — CoWoS packaging is still done in Taiwan and Amkor's Arizona plant is not due to produce until ~2028.* **Ages out ~2026-08-10** | D2 | · | **Rumor** | @dnystedt |
+| 2026-07-26 | *Logged, NOT promoted — **Rumor**:* Nomura said to initiate CXMT at **RMB 116 / 20x P/E** (twice Micron's), implying ~RMB 7.76T market cap. The target and the multiple argument appear in **no public source**. *The post's "13.4x from IPO price" arithmetic does check out against the Confirmed RMB 8.66 IPO price — correct math on an unsourced target.* **Ages out ~2026-08-10** | D2 | · | **Rumor** | @jukan05 |
+| 2026-07-26 | *Logged, NOT promoted — **Rumor**:* Goldman Sachs expert call said to claim **Chinese DRAM pricing is comparable to global leaders** despite lower yields. A private broker call relayed by one account, unnamed expert, no public primary. Partial adjacent support only: CXMT's IPO disclosures put FY25 gross margin at **37.8%** vs Samsung 39.4% and Micron 39.8% — adjacent to, but not the same as, pricing parity. **Ages out ~2026-08-10** | D2 | · | **Rumor** | @jukan05 |
+| 2026-07-25 | *Logged, NOT promoted — **Rumor**:* pushback on bearish NAND rumors, claiming SanDisk signed the Meta LTA **below its initial offer** with a variable-price rider and >50% of shipments under LTAs. *The underlying SanDisk–Meta multi-year NAND LTA is separately **Reported** (Reuters 07-10, citing an internal Meta memo; SanDisk has disclosed ~$42B of minimum contracted revenue across its LTAs) but neither party has confirmed terms.* The specific pricing claims are single-sourced to this post. **Ages out ~2026-08-10** | D2 | · | **Rumor** | @jukan05 |
 | 2026-07-24 | **China's CXMT now prices 64GB DDR5 server RDIMM *above* Samsung (~$1,240/module)**; held firm and denied Huawei price relief (reportedly ejected Huawei engineers from the fab); racing to **600k wafers/mo**. Two-sided: confirms DRAM pricing power now (D2+), but the capacity build is a longer-dated China-supply risk (D4) | D2/D4 | · (near-term +, long-term −) | C | [Reuters via wccftech](https://wccftech.com/china-cxmt-charges-more-than-samsung-for-dram-as-memory-demand-skyrockets/) |
 | 2026-07-24 | **Qualcomm tells customers prices going up double-digit %, "can no longer absorb" rising costs** (Bloomberg) — cost pass-through broadening across the chain | D2 | · (confirms tightness, raises system cost) | R | Bloomberg via @WallStEngine |
 | 2026-07-24 | Korea media: **semiconductor equipment lead times have roughly doubled** on simultaneous global fab investment; corroborates Intel's ASML-EUV-+30%/2yr note and TI's 13wk-vs-52wk peer lead times | D2 | + (tightness upstream to tools) | R | Korea media via @jukan05 |
@@ -298,6 +426,7 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-07-26 | **⚠ THE RUN'S HEADLINE ITEM — NVDA weighs ~$250B in guarantees for OpenAI's 10GW Ohio campus.** WSJ: Nvidia is considering roughly **$250B in guarantees** tied to OpenAI leasing a **10GW campus** in Pike County, OH (the former Portsmouth Gaseous Diffusion Plant, federal land) developed by SoftBank-backed **SB Energy**; total project cost **>$500B** including chips. Nvidia has reportedly agreed to backstop **multiple elements** — OpenAI's lease *and* SB Energy's project financing. **Structure corroborated** by earlier tier-1 reporting (Reuters, The Information, Jun-26: 20-year lease, first 800MW phase 2028, NVDA hardware + credit support); **the ~$250B figure is single-sourced to WSJ** — no NVDA statement, no filing. Also relayed by @jukan05, but that is the same WSJ story, not a second source. **Correct framing:** NVDA's disclosed LOI is to *invest* **up to $100B** in OpenAI progressively per gigawatt — a $250B lease/project-financing **guarantee is a different and larger instrument**, the vendor underwriting the buyer's obligations rather than taking equity. Nominally D1-positive (10GW of NVDA systems); its real weight is on **open questions 5 and 6** and on the circular-financing critique (Bernstein's Rasgon, Goldman) now stated at ~2.5× the scale of the deal that opened it | D1 (+) / D5 (−, funding durability) | · (two-sided) | R | [Reuters via Yahoo Finance](https://finance.yahoo.com/technology/ai/articles/nvidia-talks-openai-guarantee-250-233930971.html), WSJ 2026-07-26 |
 | 2026-07-24 | **Q6 evidence — funding cost rising:** Meta's ~$12B, ~1GW Texas DC financing being discussed at **yields >7% — ~40bps above its own $27B Hyperion deal 9 months ago** (+$48M/yr interest; Hyperion bonds ~96c). The strongest buyers are paying more to fund the build | D1/D5 | − (funding durability) | R | @WallStEngine |
 | 2026-07-24 | **Q6 evidence — market repricing the buyers:** neoclouds sold off hard — **CoreWeave −7%, Nebius −11%** — and **Intel gave back its post-earnings gains, turning red on "capex nervousness"** after a beat + capex raise to >$20B. A capex raise read as a cost, third week running | D1 | · (price) | C | @WallStEngine |
 | 2026-07-24 | **Counter (demand intact):** Digital Realty **raised 2026 guide on a record $1.9B lease backlog** (+25.4% cash renewals); DLR/SLB/EQIX up on strong DC demand; SLB Data Center Solutions **>$1B ARR by year-end, >$2B run-rate exit 2027**. The split is financing, not demand | D1 | + | C | DLR/SLB Q2 via @WallStEngine |
@@ -334,6 +463,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-07-23 | **Intel custom-ASIC revenue near a $2B run rate, targeting $4B.** CFO David Zinsner on the Q2-26 call: "Today we're probably running at about a $2 billion run rate… in the not-too-distant future, we'll be at a $4 billion run rate"; CEO Tan sized the broader custom-silicon opportunity **>$100B** on the same call. Another non-NVDA accelerator path scaling — but **$2B is small** against the AVGO ($100B+ FY27 guide) and TPU comparables already in this ledger | D3 | − (small) | C | Intel Q2-26 earnings call (via @TheTranscript_) |
+| 2026-07-24 | **Samsung–Broadcom expand into memory + 2nm foundry + advanced packaging through 2030.** Samsung Global Newsroom announced the collaboration (HBM4/HBM4E supply, 2nm and sub-2nm foundry, advanced 2.3D/2.5D packaging), signed 07-24 in San Francisco, carried by Bloomberg and Fortune 07-25. **Framing check — the feed overstated it:** it is a **memorandum of understanding** with value *"estimated at more than $200B"* over five years, a statement of intent, **not the secured supply agreement** the post described. Read-through: supports AVGO's custom-AI scale-up, and the nearer competitive effect is on **TSMC's foundry position** rather than NVDA's accelerator share | D3 | − (indirect) | C (but overstated by the feed) | [Samsung Global Newsroom](https://news.samsung.com/global/) via Bloomberg/Fortune 2026-07-25 |
 | 2026-07-23 | **AMD Helios rack-scale (MI450) declared in full production**, shipments beginning end of Q3 and ramping through Q4; Su calls MI450 the fastest AI accelerator in the industry | D3 | − | C | AMD Advancing AI keynote ([Yahoo](https://finance.yahoo.com/technology/ai/articles/amd-launches-helios-rack-system-133630311.html)) |
 | 2026-07-23 | Su sizes the **AI accelerator TAM at $1.4T by 2030** inside a $2T compute market; AMD's own chart puts monthly AI token consumption **+158x over two years** | D3/D5 | · | C (company forecast) | AMD keynote |
 | 2026-07-23 | AMD: **data-center CPU market to $220B by 2030** — the franchise funding the accelerator ramp | D3 | · | C (company forecast) | AMD keynote |
@@ -356,6 +487,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-07-24 | **[UPDATES the row below] The open-weights letter doubled: 25 → 50 signatories**, now including **AMD**, Google, Meta, Microsoft, IBM and OpenAI. **Amazon and Anthropic are the two notable non-signatories.** The coalition pushing back on Washington's downloadable-model restrictions is now most of the industry rather than an NVDA-led minority — which raises the political cost of the Kimi-K3 restriction balloon without changing any rule | D4 | · (lobbying weight, not policy) | C | Nvidia-hosted public letter, signatory list as of 2026-07-24 (via @firstadopter) |
+| 2026-07-24 | **WSJ: Apple lobbies the White House to use CXMT and YMTC memory** in products sold **outside** the US, arguing it eases the global shortage and lowers costs; **Micron is opposing**. Widely syndicated (Yahoo Finance, AppleInsider, 9to5Mac); no White House, Apple or Micron on-record confirmation beyond WSJ's sourcing. **Context the feed post omitted:** both CXMT and YMTC are **Pentagon-designated Chinese military companies** and **YMTC is Entity-Listed** — so this is a request to *loosen an existing restriction*, not a routine sourcing decision. WSJ notes memory prices have roughly **quadrupled** over the past year | D4 | · (unresolved) | R | WSJ 2026-07-24 (via @wallstengine) |
 | 2026-07-24 | **NVDA + 24 partners publish "Open Weights & American AI Leadership" letter** (Jensen's first-ever X post); signatories incl. MSFT, Meta, Palantir, IBM, Dell, Box, ServiceNow, CrowdStrike, Mistral, Perplexity, Hugging Face, a16z, Y Combinator — argues restricting open-weight AI weakens US leadership. Direct pushback on the Kimi-K3 restriction trial balloon | D4/D5 | · (NVDA lobbying tone) | C | [Benzinga](https://www.benzinga.com/markets/tech/26/07/60673099/meta-microsoft-palantir-nvidia-and-21-others-sign-letter-backing-open-weight-ai-models), [Fortune](https://fortune.com/2026/07/24/jensen-huang-open-source-letter-nvidia-kimi/) |
 | 2026-07-24 | **Politico: administration split on China chip policy** — Bessent/Kratsios hardline on IP vs Lutnick (whose "let China buy Nvidia's *fourth-best product*" remark reportedly insulted Beijing). Direction of H200-class policy still unsettled | D4 | · | R | Politico via @firstadopter |
 | 2026-07-24 | **WSJ: China's dependence on foreign AI chips fell 90% (2021) → <60% (2025), Huawei targeting 25% within five years** — quantified domestic-substitution trajectory | D4 | · (guidance already assumes $0 China) | R | WSJ via @firstadopter |
@@ -370,6 +503,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-07-22 | **⭑ BEST ENTERPRISE-*DEPTH* DATAPOINT IN THE LEDGER — ~500 Google Cloud customers each processed >1T tokens in the last 12 months; >2,000 enterprises exceeded 100B tokens.** Same call: first-party model APIs at **22B tokens/minute, up from 16B in Q1 (+37.5% QoQ)**, Gemini app 950M MAU, Cloud +82% to $24.8B, backlog $514B. **Why this matters to D5:** the driver's standing weakness is that adoption looks *broad but shallow* (72% of enterprises with a workload in production, but only ~6% getting >5% EBIT from it). Five hundred customers at trillion-token scale is the first hard counterweight to the shallowness half. **What it still does not show:** tokens are consumption, not profit — and the same call raised capex to ~$205B and the stock fell. D5 stays **Contested**, better instrumented. *Should be appended to the `TOKEN-VOL` panel metric — deferred, no sheet access this run* | D5 | + | C | [Alphabet Q2-26 earnings call transcript](https://blog.google/company-news/inside-google/message-ceo/alphabet-earnings-q2-2026/) (via @TheTranscript_) |
+| 2026-07-24 | Huang, on record (Axios), on demand durability: "This time is different because this is not demand-driven… not seasonal. This is **industrially driven** — the fundamental technology of computers is changing." *Logged as a Confirmed **quote**, deliberately **not scored as evidence**: it carries no quantity and is CEO framing of the very question D5 exists to test.* Pichai's parallel remark on the Alphabet call — "over the past year we've gotten **more bullish**" on AI returns — is treated the same way, and diverged from its own tape (GOOGL fell on the capex raise that day) | D1/D5 | · (rhetoric, unscored) | C (as quote) | Axios 2026-07-24; Alphabet Q2-26 call 2026-07-22 |
 | 2026-07-23 | **Microsoft is routing first-party traffic to its own MAI models**, which Nadella says outperform general-purpose frontier models in many use cases **"using a fraction of the tokens"** — the buyers' own cost curve working against token growth | D5 | − | C | Nadella published article |
 | 2026-07-22 (call) | Alphabet: **Gemini-powered agents autonomously resolve 75% of ads customer-support queries** — a named, quantified internal displacement | D5 | + | C | Alphabet Q2'26 call |
 | 2026-07-23 | **Uber cuts 10% of customer-service roles**, its first layoff explicitly attributed to AI-driven efficiency | D5 | + | R | press reports via feed |
@@ -432,10 +567,37 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
    The demand tape is *not* softening (DLR record $1.9B backlog) — so this is a
    financing/valuation regime, not a demand crack. The Jul 29–30 prints are now
    the cleanest test in the whole dossier.
+   **[UPDATED 07-27 — the falsifier is confounded, and that is being recorded
+   before the prints, not after.]** The **FOMC meets Jul 28–29** with markets
+   pricing roughly a **one-in-three chance of a hike** and ~82% odds for
+   September. MSFT/META (Jul 29) and AMZN (Jul 30) therefore print inside a
+   48-hour window containing a rate decision. **If the buyers raise capex and
+   sell off, that outcome no longer isolates a "capex is read as a cost" regime**
+   — a hawkish Fed is an equally good explanation, and the two are not separable
+   from the tape alone. What the prints *can* still cleanly test is the **balance
+   sheet**, which the Fed does not touch: the 07-22 pre-commitment stands
+   unchanged — **if MSFT, AMZN or META print negative or sharply negative FCF
+   while raising capex, D1's durability assumption needs rewriting** regardless of
+   what the stocks do. Read the cash-flow statement this week, not the reaction.
+   Separately, the ~$250B NVDA guarantee (Q5) is the largest single datapoint yet
+   on *who* is absorbing the funding gap.
 5. **[NEW 07-22] Can OpenAI fund $750B?** The spend number rose $150B in one
    revision while its own CFO privately questions contract capacity (WSJ).
    The gap between committed compute and revenue is the single loudest D5
    datapoint. Watch the next funding round / revenue disclosures.
+   **[UPDATED 07-27 — the question partly answers itself.]** WSJ reports NVDA
+   is weighing **~$250B of guarantees** on OpenAI's Ohio lease *and* SB Energy's
+   project financing. If that is real, then a material share of "can OpenAI fund
+   it?" is answered **by the vendor**, not by OpenAI's revenue. Two consequences
+   worth separating: (a) it *removes* a near-term financing constraint on 10GW of
+   NVDA systems, which is D1-supportive; (b) it *converts* customer credit risk
+   into NVDA balance-sheet risk, which is a **new exposure this dossier has never
+   had to model** — NVDA's guidance and margin story assume it sells hardware, not
+   that it underwrites 20-year leases. Reported, single-sourced on the figure, so
+   it moves nothing yet. **Tiebreaker:** an NVDA filing (8-K or the Q2 FY27 10-Q,
+   ~late Aug) disclosing guarantee or off-balance-sheet commitments. A guarantee
+   of this size is hard to keep out of a filing indefinitely — its **absence**
+   from the Q2 10-Q is itself informative.
 6. **[NEW 07-22, and the one I'd watch hardest] Who is funding the build now?**
    Alphabet — the strongest balance sheet among the buyers — ran negative free
    cash flow this quarter and raised $49.6B of equity explicitly for AI capex.

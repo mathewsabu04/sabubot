@@ -284,3 +284,190 @@ Files touched: `workspace-code/trading-agent/company-research/SKILL.md` (step 8,
 new section, duplicate roster → pointer), `wiki/pages/AI Infrastructure Value
 Chain.md` (review queue, `updated` → 2026-07-25), `wiki/index.md`, root +
 trading-agent `CLAUDE.md` (standing rule added alongside the panel-roster rule).
+
+## [2026-07-27] ingest | NVDA dossier update (headless, Discord-triggered)
+
+**No driver changed status.** Run over the 19 verified rows in the 2026-07-27
+00:15 X pass (`triaged-2026-07-27-1785111106710.tsv`), plus a panel refresh and
+an off-thesis sweep for what the feed did not cover. Headless: no browser, so no
+sheet reads/writes and no scraping — everything below came from WebSearch or
+WebFetch run this session. Gathered inline; no subagents (not requested).
+
+**Batch split: 10 Confirmed / 4 Reported / 5 Rumor.** Carried the labels the
+gate already earned; did not re-litigate them. Caveat worth keeping attached to
+that split: **4 of the 10 Confirmed are on-record *quotes*, not quantities** (two
+Huang, one Pichai, one Huang-misframed), and the Samsung–Broadcom row is
+Confirmed-but-overstated. The batch is thinner than the headline number.
+
+**Feed movement.** The one genuinely new datapoint is WSJ (07-26): NVDA weighing
+**~$250B of guarantees** on OpenAI's 10GW Pike County, OH lease *and* SB Energy's
+project financing. Structure corroborated by Reuters/The Information from Jun-26;
+**the figure is single-sourced**, so it stays Reported and moves nothing. Logged
+for the right reason: NVDA's disclosed LOI is to *invest* up to $100B — a
+guarantee is a different, larger instrument, and it converts customer credit risk
+into NVDA balance-sheet risk this dossier has never had to model. Tiebreaker
+pre-committed: the Q2 FY27 10-Q (~late Aug); its **absence** there is informative.
+Other feed items: D5 got its best enterprise-depth datapoint (~500 Google Cloud
+customers each >1T tokens/yr, >2,000 enterprises >100B; APIs 22B tokens/min from
+16B QoQ); D3 got two small non-NVDA accelerator reads (Intel ASIC ~$2B run rate
+targeting $4B; Samsung–Broadcom MOU); D4's open-weights letter doubled 25→50 with
+Amazon and Anthropic abstaining; five Rumors logged and unscored, aging out
+~2026-08-10.
+
+**A price-context correction, not a datapoint.** Several feed rows carried "NVDA
+down ~1.6% on 07-24." Verified against daily closes: NVDA closed **07-24 at
+$206.84, −0.92%**; −1.56% was the **07-23** session, and the week 07-20→07-24 was
+**+2.0%**. Also rejected a search result attributing **NVDA −7.9% / SOX −9%** to
+that week — those belong to the mid-July week (07-13/16/17). Recording the
+rejection because an uncaught version would have made the whole batch read as
+"contradicted by the tape" when the tape was up. Separately, US markets were
+closed 07-25/07-26, so every weekend item is genuinely unpriced.
+
+**Panel: nothing due, nothing written.** Verified rather than assumed —
+TrendForce has nothing newer than 07-09, Korea's 1–20 interim was logged 07-21
+(full July is Aug 1), and **no new BIS rule** has been published. One appendable
+observation is **deferred to a live session**: `TOKEN-VOL` should take the
+Alphabet figures. Standing items re-flagged, both still awaiting Mathew:
+`ASML-BOOK-Q` is **dead** (no quantitative net bookings since Q4-25, no
+replacement), and the **Google Cloud backlog** metric proposed 07-23 is
+unresolved. **One new proposal (not added):** a *cost-of-capital* metric — open
+question 6 is the dossier's loudest and not one of the ~22 panel metrics reads
+the price of the money funding the build; all 22 read demand, supply, share or
+policy.
+
+**Off-thesis sweep — the run's most valuable finding, and it came from the sweep
+rather than the feed.** The **FOMC meets Jul 28–29** (Chair Warsh) with markets
+pricing ~**1-in-3 odds of a hike**, ~82% for September; Brent >$83 on the Hormuz
+blockade. This lands **inside** the Jul 29–30 MSFT/META/AMZN window that open
+question 6 pre-committed to as its falsifier, so a capex-raise-and-sell-off can
+no longer be attributed to a capex-reading regime. Written into the dossier
+**before** the prints so the test is not reinterpreted afterwards; the part of
+the falsifier that survives is the **cash-flow statement**, which the Fed does
+not touch. Nothing else off-thesis: no new export rule, no antitrust or tariff
+action, and no new bearish sell-side call on NVDA (58 Buys / 2 Holds / 1 Sell —
+a fact about the analyst roster, not about the evidence).
+
+**Map review: Intel at threshold, now formally proposed** (3 runs: 07-23, 07-24,
+07-27) for **two** roles relative to NVDA — custom-ASIC competition, and
+Upstream/Foundry, where the map currently carries the chain's most concentrated
+dependency as a **one-name row**. CXMT at 2 runs; SB Energy/SoftBank and a
+Samsung second-role question at 1. Delta Electronics and Infineon deliberately
+**not** tallied — Rumor-only mentions must not grow the map. **Dormancy: honest
+null** — the ledger is 8 days old, so no name can yet have been quiet 90 days;
+earliest real check ~2026-10-17. Noted that the Complements layer has produced
+zero datapoints because no feed source covers it, which is a roster artifact
+rather than dormancy.
+
+Files touched: `wiki/pages/Nvidia (NVDA).md` (delta section, ~18 ledger rows,
+catalyst calendar, open questions 5 and 6, `updated` → 2026-07-27),
+`wiki/pages/AI Infrastructure Value Chain.md` (review-queue tally and dormancy
+note only — **no layer was edited**), `wiki/index.md`.
+
+## [2026-07-27] ingest | AMD dossier update (headless, Discord-triggered)
+
+**No driver changed status — but this run reversed a conclusion from 07-24.**
+Same input as the NVDA run above (`triaged-2026-07-27-1785111106710.tsv`); **12
+of the 19 rows scored to an AMD driver**, and the sweep then covered what the
+feed did not. Headless: no browser, so no sheet reads or writes. Gathered inline;
+no subagents (not requested).
+
+**Batch split: 11 Confirmed / 4 Reported / 3 Rumor** across feed and sweep. The
+same caveat the NVDA run raised applies and should travel with the number: **two
+of the Confirmed are on-record quotes carrying no quantity** (Huang's constraint
+list; the open-weights signature), and **two more are MOU/intent-shaped rather
+than booked** (Samsung–Broadcom, SK Hynix–Nvidia). Six Confirmed / 3 Reported /
+3 Rumor came from the feed; the sweep added five Confirmed and one Reported.
+
+**A2 — the run's real movement, and it is a correction.** The 07-24 delta scored
+a Korea-media relay ("AMD close to a definitive HBM4 agreement with Samsung") as
+a **mild A2 positive** on the reasoning that it firmed up the March MOU. That
+does not survive the primary source: **Lisa Su said on record at the 07-23
+keynote that the final contract is only "almost reached"** — the 2026-03-18 MOU
+is still the only signature. Then on **07-25**, around President Lee Jae Myung's
+San Francisco visit, **SK Hynix announced ~$750B of five-year AI-infra
+cooperation including >$500B with Nvidia** (HBM4 long-term supply plus joint
+development for Vera Rubin; SKH est. 60–70% of Vera Rubin HBM4 volume), and
+**Samsung's $200B+ Broadcom MOU** covers HBM4/HBM4E, 2nm and advanced packaging
+through 2030. Framing check kept three things honest: both are MOU/cooperation
+shaped and announced on a state-visit day, the "$950B" aggregate is a media sum
+of two estimates, and none of it cancels the Samsung HBM4 **already shipping**
+into MI455X. Net: **AMD is the only one of the three large accelerator buyers
+without a signed multi-year memory contract.** A2 was already at
+**Weakening / binding constraint**, so no status flips — the evidence under it
+got much harder. The 07-24 paragraph was reconciled in place with a marker
+rather than deleted.
+
+**A4 — Intel's second counter-punch in four days, this one on price, and the
+framing check halves it.** Intel's Q2-26 **Form 10-Q** discloses **server CPU
+ASPs +48% YoY**. But Intel attributes the *majority* to **premium product mix,
+not pricing actions**; YTD ASPs are +38% and server volume rose only 9%. Richer
+parts, not price-taking. **A4 stays Strengthening**; the runway keeps shortening
+and the Aug 4 A4 test added on 07-24 stands.
+
+**A1/A3 — one Confirmed row the 07-24 run missed:** the **AMD–Cerebras**
+disaggregated inference solution (AMD IR PR #1293, 07-23) — Helios racks paired
+with the Wafer-Scale Engine, **Cerebras deploying Helios in its own data
+centers**, on Cerebras Cloud in 2H26. Confirmed and new, but **no GW, no dollars,
+no units** — logged as a named deployer, not a sized commitment.
+
+**Panel: one observation, nothing due, nothing breached.** `KR-SEMI-EXP` interim
+is real and appendable — Korea **July 1–20 semiconductor exports $22.11B,
++180.6% YoY** (total $54.93B, +52.3%, a July 1–20 record). `DRAM-CONTRACT` and
+`NAND-CONTRACT` have nothing newer than **07-09** — verified, an honest null
+rather than a skipped row. `AMD-DC-REV`, `TSMC-REV-M` and hyperscaler capex all
+fall after this run. **Deferred to a live session, no sheet access:** the
+KR-SEMI-EXP row and four `HBM-STATUS` event observations (SKH–Nvidia agreement,
+Samsung–Broadcom MOU, Samsung 2026 HBM4 capacity commentary, AMD's contract
+still unsigned as of 07-23). Standing panel proposals re-flagged, all still
+awaiting Mathew: `ASML-BOOK-Q` **dead**, Google Cloud backlog (07-23),
+cost-of-capital (07-27). **One new proposal (not added): an x86 server-CPU share
+metric** (Mercury Research, quarterly) — A4 is the funding leg of the entire
+thesis and **no panel metric reads it**; `AMD-DC-REV` sits under D3 as an
+NVDA-competition read. Sourcing weakness flagged honestly: Mercury is a paid
+series, citable only through trade-press relay. **Explicitly not proposed:** an
+AMD-HBM-allocation metric — `HBM-STATUS` already covers it, and non-redundancy
+is the bar.
+
+**Off-thesis sweep — it found a structural gap in the dossier itself.** **AMD has
+no policy driver.** A **25% Section 232 tariff on advanced computing chips** has
+been in force since **2026-01-15**, and Commerce owed the President a Phase-2
+report by **2026-07-01** on the data-center semiconductor market; **no published
+outcome as of 07-27** (honest null on the result, Confirmed on the obligation).
+NVDA absorbs this under D4; A1–A5 have nowhere to put it, so the rows went into a
+visibly separate **Policy / macro — no owning driver** ledger section rather than
+being filed under a driver they don't belong to. Adding a sixth driver is a
+schema change for a live session. Also logged: **FOMC Jul 28–29**, ~33% odds of a
+**hike**, two sessions before Aug 4 — it does **not** confound AMD's
+pre-committed Aug 4 falsifier, which reads guidance content rather than price.
+Bear-side searched deliberately (the 7-account roster is structurally bullish, so
+its silence is a roster artifact): valuation, MI455/Helios execution, Nvidia
+system-level bundling; ~$400 bear vs ~$670 bull targets. Candidate new ticker:
+**Cerebras (CBRS)**, public since 2026-05-14.
+
+**Price context corrected against daily closes.** The 07-24 entry read "AMD
+~$539.69, near its June high" — wrong in both halves. **$539.69 was the 07-23
+close**; AMD closed **07-24 at $521.95 (−3.29%)** and sits **−10.7% below its
+52-week high of $584.73**. Sequence: 07-20 $503.57 → 07-21 $544.43 (+8.11%) →
+07-22 $552.33 (+1.45%) → 07-23 $539.69 (−2.29%) → 07-24 $521.95 (−3.29%). **~5.5%
+of the Advancing AI pop was given back in the two sessions after the keynote** —
+the tape has been fading the Baird $1,250 / Jefferies $640 / UBS $730 raises, not
+extending them. Second run in a row where an inherited price figure was wrong;
+the lesson from the NVDA run held.
+
+**Map review: Cerebras tallied at 1, no count bumped for a same-day second run.**
+Cerebras proposed for two roles relative to AMD — a **new alternative-architecture
+vector** in Competition (which has no wafer-scale row) and **Demand → neoclouds** —
+with quarterly 10-Q disclosure as the leading metric now that it is a public
+filer. It **nearly** qualified for the narrow first-appearance exception and was
+deliberately denied it: its Confirmed datapoint is unquantified, so it does not
+*move* a driver. Intel, CXMT, Samsung and SB Energy all reappeared in this run's
+verified evidence but were **not** re-counted — the threshold counts distinct
+runs as a proxy for distinct news cycles, and two same-day runs would inflate
+every candidate by one for free. **No map layer was edited.**
+
+Files touched: `wiki/pages/AMD (AMD).md` (07-27 delta section, ~20 ledger rows
+including a new Policy/macro section, two in-place reconciliation markers on the
+07-24 delta, conviction read, catalyst calendar, open questions 5 and 6,
+`updated` → 2026-07-27), `wiki/pages/AI Infrastructure Value Chain.md`
+(review-queue tally and bookkeeping notes only — **no layer was edited**),
+`wiki/index.md`.

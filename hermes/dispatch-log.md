@@ -28,3 +28,5 @@ in a cron prompt.
 - covered: NO driver moved (all 3 dossiers still dated 07-24); week-ahead catalysts (Jul 29 MSFT/Meta = NVDA open-Q6 falsifier + SKH earnings = Ohio tiebreaker, Jul 30 AMZN, Aug 1 Korea, Aug 4 AMD carrying A1 re-falsifier + A5 + A4 tests); 07-25 squawk-feed retirement and its written-down coverage gap; 3 awaiting-Mathew items (Google Cloud backlog panel proposal, dead ASML-BOOK-Q, Sheet1 tab rename); unchanged Contested list
 - gaps: live sheet (Indicator Panel + Dossier Feed) not pulled — needs logged-in browser
 - channel: iMessage to alias `mathew` (2 messages)
+
+## [2026-07-27] dispatch | post-run brief (full run · all dossiers) — delivered to Discord thread "run both the twitter and company skills"
