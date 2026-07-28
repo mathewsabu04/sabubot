@@ -1,7 +1,7 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-07-27
+updated: 2026-07-29
 status: active-dossier
 ---
 
@@ -12,6 +12,176 @@ from AMD itself plus the [[AI Infrastructure Value Chain]] (AMD reframes that
 map: same upstream suppliers as [[Nvidia (NVDA)]] but **competing for the same
 scarce capacity**, and Nvidia moves from subject to chief rival). **Research,
 not advice** — position decisions are Mathew's.
+
+## Delta since 2026-07-28 (run of 2026-07-29 KST) — SK hynix Q2 primary release
+
+**No driver changed status.** The release adds the cleanest current industry
+read on A2, but it does not answer AMD's question: there is still **no disclosed
+AMD allocation and no signed, dated AMD–Samsung HBM4 contract**. A2 remains
+**Weakening / binding**.
+
+### A2 — the capacity backdrop firmed; AMD's place in it did not
+
+**SK hynix 2Q26** (Confirmed; company release, 2026-07-29 KST) says HBM4 mass
+shipments began in Q2 and will ramp through 2H26; HBM4E samples completed in
+1H26; 2026 capacity is sold out and the shortage is expected to extend through
+2027. It also says long-term supply agreements have been finalized with about
+**10 customers**, including strategic partners, to secure mid-to-long-term
+supply stability. DRAM ASP rose about **30% QoQ**.
+
+The two halves should not be blended. The release confirms that the HBM4 ramp
+is real, which is modestly supportive of the physical supply ecosystem. But
+the LTAs and sold-out language make the allocation problem sharper for an AMD
+buyer that still has not disclosed a volume or a final Samsung contract. This
+is **not evidence that AMD is one of the contracted customers**, so it cannot
+improve A2. It also reinforces the A5 cost backdrop, without becoming an AMD
+margin datapoint.
+
+**Catalyst closed, resolver unchanged:** SK hynix Q2 is now done. The next
+clean A2 read is AMD on **Aug 4**—especially whether Su updates the Samsung
+contract—and then TSMC monthly revenue around Aug 10. The open question on why
+the Samsung contract remains unsigned stays open.
+
+### Panel / price context
+
+`HBM-STATUS` has a new Confirmed observation, but its sheet append remains
+deferred to a live session. No threshold is set on that metric, so no breach is
+claimed. The SK hynix earnings release followed the 2026-07-28 Seoul selloff;
+do not attribute that earlier AMD price move to this next-day result.
+
+## Delta since 2026-07-27 (run of 2026-07-28) — headless, Discord-triggered
+
+**No driver changed status, and this is an honest null on AMD specifically.**
+Nothing in either batch was AMD-originated: no allocation disclosure, no signed
+Samsung contract, no MI450 datapoint. What the run does add is **more cost
+evidence under A5** and a **corrected price context** — plus a process finding
+that belongs to both dossiers.
+
+**Process finding: a batch was dropped.** The 07-27 runs consumed the 00:15 UTC
+X pass. A second pass at **21:30 UTC on 07-27** produced **11 verified rows**
+that reached no ledger, and its file is still sitting in
+`hermes/pending/dossier-feed-2026-07-27.tsv` — which per that directory's README
+means **the sheet paste also failed**. This run scores them with today's 8-row
+02:00 UTC 07-28 batch: **19 rows, 9 Confirmed / 7 Reported / 3 Rumor.** Full
+detail in the [[Nvidia (NVDA)]] 07-28 delta; the file was left in place, since
+it is also the evidence that the paste failed.
+
+### 1. A5 — the cost side got three more Reported datapoints, all the same direction
+
+A5 is **Contested** on the specific claim that AI mix is a margin *headwind*
+offset by CPU. Three new rows, none AMD-specific, all describing the input costs
+AMD buys into:
+
+- **Qualcomm notified customers of a double-digit price increase on all
+  shipments after 2026-09-01** (Reported; customer letter relayed by Bloomberg),
+  citing wafer fab, assembly/test, advanced packaging, substrates and AI-driven
+  capacity tightening. **MediaTek** flagship SoC increases corroborated by
+  Digitimes. *Framing note: the feed said "Q3"; the letter applies to shipments
+  after Sept 1.*
+- **Nvidia raised GeForce kit prices 20–30%** on GDDR7 3GB modules at $60–70
+  each (Reported). **Read-through is gaming, not data center** — logged because
+  it is direct evidence of DRAM cost reaching end products, not because it prices
+  MI450.
+- Supporting the same read: **TrendForce LPDDR5X ASPs +78–83% QoQ in Q2**, and
+  2nm wafers approaching **$30,000**.
+
+**What this is and is not.** It is corroboration that the memory/foundry cost
+curve AMD is buying into is still rising, which is the mechanism behind A5's
+"HBM +20%, DRAM +130% YoY" line. It is **not** an AMD margin datapoint — none of
+these companies is AMD, and the actual test is unchanged: **does corporate GM
+hold ~56% as MI450 mix arrives?** That is read on **Aug 4**, not here. **A5 stays
+Contested.**
+
+### 2. A2 — one on-record supply remark, and one Rumor deliberately not scored
+
+- **SK chairman Chey Tae-won, on record** (Confirmed, SF AI Summit 07-24,
+  alongside Huang, Hock Tan, Altman and Amodei): AI customers want **"far more
+  memory than previously anticipated."** Read against A2 this is the *unhelpful*
+  direction: tighter memory is a cost problem for A5 before it is comfort for
+  A2, and AMD is still **the only one of the three large accelerator buyers
+  without a signed multi-year memory contract** (Su, 07-23: Samsung HBM4 final
+  contract only "almost reached"). Qualitative, no quantity.
+- **Samsung expanding Hwaseong DRAM capacity 15% by year-end** — **Rumor**,
+  single-sourced Korean-media relay, no Samsung statement. It would be A2-
+  supportive if true, which is precisely why it is **not scored** and **not
+  written to the panel**. Ages out ~2026-08-10.
+
+**A2 stays Weakening / binding constraint.** No allocation was disclosed and no
+contract was signed this run — and per the 07-27 pre-commitment, the **continued
+absence of a dated Samsung HBM4 contract past Aug 4 is itself informative.**
+
+### 3. A1/A3 — nothing AMD-specific; one adjacent leading read
+
+**Cadence Q2-26** (Confirmed, 8-K 07-27): revenue **$1.584B, +24% YoY**, **record
+$8.1B backlog**, FY26 outlook raised to **19% growth**. EDA backlog leads
+**design starts**. That is a genuinely leading read on the silicon pipeline, but
+it is **chain-wide, not AMD share** — it says nothing about whether the design
+starts are MI-series, Nvidia, or custom ASIC. Logged, not scored to A1 or A3.
+
+### 4. Panel refresh — nothing due, nothing breached
+
+- **`DRAM-CONTRACT` / `NAND-CONTRACT`:** TrendForce has published nothing newer
+  than **2026-07-09** (server DRAM +13–18% QoQ 3Q26; NAND +10–15% QoQ from the
+  07-03 release). Verified, honest null.
+- **`KR-SEMI-EXP`:** full-July print **Aug 1**. Not due.
+- **`AMD-DC-REV`:** **Aug 4**. **`TSMC-REV-M`:** ~Aug 10. Hyperscaler capex
+  Jul 29–30. `HBM-STATUS` next reads **SK Hynix Q2, Jul 29**.
+- **`BIS-RULES`:** no new published rule. The China DUV report is a *capability*
+  report, not a rule — ledger item, correctly out of the panel.
+- **Deferred to a live session (no sheet access):** everything deferred on 07-27
+  is **still deferred** — the `KR-SEMI-EXP` interim row and four `HBM-STATUS`
+  events — plus one new `HBM-STATUS` observation (Chey Tae-won on record 07-24).
+  **Standing panel proposals re-flagged, all still awaiting Mathew:**
+  `ASML-BOOK-Q` **dead**; Google Cloud backlog (07-23); cost-of-capital (07-27);
+  **x86 server-CPU share** (07-27 — A4 is the funding leg of the whole thesis and
+  no panel metric reads it); and new this run, **`NVDA-CDS`** (proposed in the
+  NVDA dossier; listed here because it reads the same AI-infra financing regime).
+
+### 5. Off-thesis sweep — the unowned policy row is now 27 days overdue
+
+- **Section 232 Phase 2 still has no published outcome.** Commerce owed the
+  President a data-center semiconductor report by **2026-07-01**; as of
+  **2026-07-28** nothing is published — **27 days overdue in public view**.
+  **Newly more relevant than last run:** the Phase-2 scope under discussion adds
+  **memory chips and semiconductor manufacturing equipment** to the 25% tariff
+  live since 2026-01-15 — i.e. exactly the cost line every A5 row above is about.
+  **AMD still has no driver that watches this** (see open question 6).
+- **FOMC decides Jul 29.** Hike odds have **eased to ~1-in-3** (CME FedWatch
+  ~65.3% no change), **down from a ~40% peak on 07-23**, cut by an oil pullback;
+  September hike odds ~82%. **Still not an AMD driver test**, and the Aug 4
+  falsifier is still unconfounded because it reads *guidance content*, not price.
+- **Bear side, sought deliberately** (the roster is structurally bullish): BofA's
+  **July Global Fund Manager Survey** has **48% naming AI hyperscaler capex the
+  most likely source of a systemic credit event** and **45% calling the AI bubble
+  the biggest tail risk, up from 28% in June**. Survey sentiment, not evidence —
+  logged in the [[Nvidia (NVDA)]] ledger to avoid duplicating it.
+- **Candidate new tickers:** Celestica (CLS), Cadence (CDNS), Rambus (RMBS),
+  Shanghai Yuliangsheng (private/China). Tallied to the map queue.
+
+### 6. Price context — the feed's AMD figure was wrong, third run running
+
+Every 07-28 feed row carries **"AMD about −7%"** (one says −7.3%) for 2026-07-27.
+**Verified against daily closes, that is wrong:**
+
+| Date | AMD close | Move |
+|---|---|---|
+| 2026-07-24 | $521.95 | −3.29% |
+| **2026-07-27** | **$494.95** | **−5.17%** |
+
+The ~7% figure looks like an **intraday low**, not the close. For comparison NVDA
+closed **$196.51, −4.99%** — so the feed's framing that AMD fell materially harder
+than NVDA on 07-27 **does not survive the closes**; they fell about the same.
+AMD is now **~15.4% below its 52-week high of $584.73**.
+
+**Attribution, and a framing catch.** Every feed row attributes 07-27 to the
+**China DUV report alone**. Bloomberg and Yahoo Finance both attribute it to
+**two** causes — the DUV report **and** the circular-financing story around
+Nvidia's >$750B pipeline and record CDS move. The feed's single attribution is
+incomplete. Neither half is AMD-specific: **nothing about AMD's own drivers moved
+on 07-27**, which is the honest read of that session for this dossier.
+
+**Third consecutive run in which an inherited price figure was wrong.** The
+lesson from the NVDA and AMD 07-27 runs held again: check the close.
 
 ## Delta since 2026-07-24 (run of 2026-07-27) — headless, Discord-triggered
 
@@ -301,12 +471,12 @@ bullish A1 datapoint in the dossier — which is exactly why it isn't here.
 off its June high**, going into Advancing AI. The move was attributed to
 sector-wide sentiment rather than anything company-specific.
 
-## Conviction read (as of 2026-07-27)
+## Conviction read (as of 2026-07-29)
 
 | Driver                     | Status                             | One-line read                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A1 AI accelerator traction | **Strengthening** *(moved from Contested 07-23 — tiebreaker fired)* | Demand side includes **all three frontier labs**: OpenAI 6GW, Meta 6GW, **Anthropic 2GW (Confirmed 07-22)**, plus Oracle 50k MI450s, $10B HUMAIN JV, Microsoft as a Helios/Azure customer. **Timing dispute now resolves toward AMD:** at the pre-committed tiebreaker (Su keynote, Jul 23) AMD said **Helios is in full production, shipments at end of Q3, ramping through Q4** — dated and on record. Residual: AMD said "MI450" and the disputed SKU is MI455X, so it is narrowed rather than formally closed. **Re-falsifier, pre-committed:** if the **Aug 4** Q2 call does not carry a Q3 data-center step-up consistent with end-of-Q3 shipments, A1 goes back to Contested. |
-| A2 Supply access           | **Weakening / binding constraint** | The real bottleneck. CoWoS + HBM sold out through 2026; Nvidia holds ~60% of CoWoS with top-3 >85%, leaving AMD fighting for ~15%. No disclosed AMD allocation. Commitments may exceed physical capacity to deliver. **[07-27] Now the best-documented driver in the dossier, and it got worse:** Su said on 07-23 the Samsung HBM4 final contract is only **"almost reached"** (March MOU still the only signature) — reversing the 07-24 "firming" read — while in the same week **SK Hynix committed >$500B of multi-year HBM4 to Nvidia** and **Samsung committed $200B+ of HBM4/HBM4E + 2nm to Broadcom**. AMD is the only one of the three large accelerator buyers without a signed multi-year memory contract. |
+| A2 Supply access           | **Weakening / binding constraint** | The real bottleneck. CoWoS + HBM sold out through 2026; Nvidia holds ~60% of CoWoS with top-3 >85%, leaving AMD fighting for ~15%. No disclosed AMD allocation. Commitments may exceed physical capacity to deliver. **[07-29] SK hynix now confirms HBM4 mass shipments, 2026 sold out and LTAs with ~10 customers**—the capacity backdrop is real, but this does not identify AMD as a contracted customer. Su said on 07-23 the Samsung HBM4 final contract is only **"almost reached"** (March MOU still the only signature), while SK Hynix committed multi-year HBM4 to Nvidia and Samsung committed HBM4/HBM4E + 2nm to Broadcom. AMD remains the only one of the three large accelerator buyers without a signed multi-year memory contract. |
 | A3 Software / ecosystem    | **Strengthening**                  | Historic bear case genuinely eroding: MLPerf Inference 6.0 put MI355X within single digits of B200; Training 6.0 showed 3.5x gain since MI300X. Still ~5–7% accelerator share vs Nvidia ~80%+.                       |
 | A4 CPU franchise           | **Strengthening**                  | Record 46.2% x86 server revenue share, 33.2% units; Turin >50% of server mix; Venice (2nm, 256-core) ships Q3-26 into an Intel gap (Diamond Rapids slipped to 2027). This funds the AI build.                        |
 | A5 Margins / economics     | **Contested — the catch**          | GM improving (55%→~56% guided) **but CFO explicitly says MI450 and MI308 run below corporate average**. AI mix is a margin *headwind* being offset by CPU, not a tailwind. HBM +20%, DRAM +130% YoY compounds it.    |
@@ -346,13 +516,16 @@ driver is a dossier-schema change for a live session, not a headless run.
 - ~~Jul 23, 2026 — Lisa Su Advancing AI keynote~~ **DONE**: Helios in full production, shipments end of Q3, ramp through Q4; MI500 roadmap previewed; $1.4T accelerator TAM by 2030. **Moved A1 to Strengthening.**
 - **Jul 28–29, 2026 — FOMC.** ~33% market-implied odds of a **hike** (3.50–3.75% now; Sept hike odds ~82%; Chair Warsh, no forward guidance). **Not an AMD driver test** — logged so the tape into Aug 4 isn't misread as a verdict on the quarter.
 - **Jul 29–30, 2026 — MSFT / META / AMZN capex prints.** Reads A1 demand indirectly (share-of-wallet, not whether they're spending).
+- ~~Jul 29, 2026 — SK hynix Q2 / `HBM-STATUS`~~ **DONE:** HBM4 mass shipments began in Q2; HBM4E samples completed in 1H26; 2026 supply is sold out, shortage expected through 2027; LTAs finalized with ~10 customers. This confirms tightness but not AMD allocation, so **A2 stays Weakening / binding**.
 - **Aug 4, 2026 — AMD Q2 2026 earnings. Now the A1 re-falsifier, pre-committed:** guide ~$11.2B (+46% YoY), GM ~56%. If Q3 guidance carries no data-center step-up consistent with end-of-Q3 Helios shipments, **A1 returns to Contested**. Also the A5 test: does corporate GM hold as MI450 mix arrives? **[ADDED 07-24] Now an A4 test too:** does AMD's record server-CPU share hold as Intel's DCAI re-accelerates (+59% YoY in Q2)?
 - **Q3 2026** — MI450 ramp begins; Oracle 50k-GPU supercluster; EPYC Venice launch
 - **Q4 2026** — MI450 scales (the margin stress test); first OpenAI 1GW tranche due
 - **2H 2026** — Helios racks in production; Meta first 1GW custom MI450
 - **~Aug 10, 2026** — TSMC monthly revenue (CoWoS capacity pulse — read for A2)
 - **Early 2027** — Intel 18A yields reach standard levels (A4 threat returns)
-- **Undated / overdue — Section 232 Phase 2.** Commerce owed the President a report by **2026-07-01** on the data-center semiconductor market, deciding whether to escalate beyond the 25% advanced-computing-chip tariff live since 2026-01-15. **No published outcome as of 07-27.** No AMD driver currently watches this.
+- **Undated / overdue — Section 232 Phase 2.** Commerce owed the President a report by **2026-07-01** on the data-center semiconductor market, deciding whether to escalate beyond the 25% advanced-computing-chip tariff live since 2026-01-15. **[UPDATED 07-28] Still no published outcome — now 27 days overdue.** The Phase-2 scope under discussion adds **memory chips and semiconductor manufacturing equipment**, i.e. the exact cost line A5 tracks. No AMD driver currently watches this.
+- **Jul 29, 2026 — FOMC decision.** Hike odds eased to ~1-in-3 (from ~40% on 07-23) on an oil pullback. Not an AMD driver test; logged so the tape into Aug 4 isn't read as a verdict on the quarter.
+- **Aug 1, 2026** — Korea full-July exports (`KR-SEMI-EXP`; Jul 1–20 interim ran +180.6% YoY). Reads A2/A5.
 - **Undated — a signed Samsung HBM4 supply contract** (Su: "almost reached", 07-23). The single cleanest A2 resolver; its absence past Aug 4 is itself a datapoint.
 
 ## Evidence ledger
@@ -409,6 +582,9 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-27 | TSMC **Fab 20 (Hsinchu) at 20,000 wpm on 2nm**, reported best of five ramping Taiwan 2nm fabs. Venice and MI455X are N2 parts, so leading-edge capacity broadening is mildly supportive — *but no AMD-specific allocation follows from it*. **Framing: restates rather than breaks news** — Fab 20 at 20k wpm was reported achieved by Q4-25/Feb-26; the "best of 5" ranking is the only new, single-sourced claim | A2 | + (weak) | R (Taiwan media, unnamed sources) | @dnystedt relay, [post](https://x.com/dnystedt/status/2081527972515975203) |
 | 2026-07-24 | Jensen Huang, on record (Axios): AI infrastructure deployment is limited by physical things — "we don't have enough chips, memory, land, power." The industry-level constraint AMD is competing *inside*, stated by the party holding the largest allocation. **Quote, not a quantity — carries no measurable magnitude** | A2 | · | C (quote only) | @TheTranscript_ relay of Axios 07-24 |
 | 2026-07-26 | Korean trade press: **Korean memory makers cautious on 3D ICs while CXMT pushes custom/niche memory**, to protect standard-DRAM volume economics and mega-customer commitments. Structural claim, no dated event; relevant to who is willing to build bespoke memory for a second-source buyer like AMD | A2 | · | R (Korean trade press, no company statement) | @jukan05 relay, [post](https://x.com/jukan05/status/2080881951909826930) |
+| 2026-07-24 | **SK chairman Chey Tae-won, on record** at the San Francisco AI Summit (alongside Huang, Hock Tan, Altman, Amodei): AI customers are seeking **"far more memory than previously anticipated."** **Read against A2 this is the unhelpful direction** — tighter memory is a cost problem for A5 before it is comfort for A2, and AMD remains the only one of the three large accelerator buyers without a signed multi-year memory contract. Qualitative colour, no quantity | A2/A5 | − | C | Bloomberg (Ian King), corroborated by NVIDIA's SK-partnership release |
+| 2026-07-27 | *Logged, NOT scored — **Rumor**:* **Samsung expanding Hwaseong DRAM capacity 15% by year-end** via line consolidation. Single-sourced Korean-media relay; no Samsung statement, no tier-1 outlet. Directionally consistent with documented Pyeongtaek/Hwaseong NAND→DRAM conversions (Digitimes), but the number is unverified. **It would be A2-supportive if true, which is exactly why it is not scored and not written to the panel.** Ages out **~2026-08-10** | A2 | (none) | **Rumor** | @jukan05 |
+| 2026-07-29 KST | **SK hynix 2Q26: HBM4 mass shipments began in Q2 and will ramp through 2H26; HBM4E samples completed in 1H; 2026 capacity is sold out with a shortage expected through 2027.** Long-term supply agreements are finalized with about **10 customers**, including strategic partners, to secure mid-to-long-term stability; DRAM ASP rose ~**30% QoQ**. **Read separately:** this confirms the physical HBM4 ramp but also makes allocations more valuable. AMD is not named and has no disclosed allocation or final Samsung contract, so it **does not improve A2**; it reinforces the supply constraint and A5 input-cost backdrop. | A2/A5 | − (AMD access) | C | [SK hynix 2Q26 release](https://www.prnewswire.com/news-releases/sk-hynix-announces-2q26-financial-results-302837085.html) |
 
 ### Software / ecosystem (ROCm vs CUDA)
 
@@ -451,6 +627,9 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-27 | **Rumor, logged not scored:** Nomura said to have initiated CXMT at RMB 116 on a 20× P/E (twice Micron's). No public trace of the target or the note. *Confirmed surrounding facts only: the RMB 8.66 IPO price, against which the post's "13.4× from IPO" arithmetic does check out.* **Moves nothing.** Ages out 2026-08-10 | A5 | (none) | **Rumor** | @jukan05, [post](https://x.com/jukan05/status/2081508685810209276) |
 | 2026-07-26 | **Rumor, logged not scored:** Goldman Sachs expert call said to report **Chinese DRAM pricing comparable to global leaders** despite lower yields. Private broker call, unnamed expert, no public primary. *Partial adjacent support only: CXMT IPO disclosures put FY25 gross margin at 37.8% vs Samsung 39.4% / Micron 39.8% — adjacent to, not the same as, pricing parity.* **Moves nothing.** Ages out 2026-08-09 | A5 | (none) | **Rumor** | @jukan05, [post](https://x.com/jukan05/status/2081159164982915575) |
 | 2026-07-25 | **Rumor, logged not scored:** pushback on bearish NAND commentary; **SanDisk said to have signed its Meta LTA below its initial offer**, with a variable-price rider and >50% of shipments under LTAs. *The SanDisk–Meta multi-year NAND LTA itself is Reported (Reuters 07-10, internal Meta memo; SanDisk discloses ~$42B minimum contracted revenue) but neither party has confirmed terms — the pricing specifics are single-sourced to this post.* **Moves nothing.** Ages out 2026-08-08 | A5 | (none) | **Rumor** | @jukan05, [post](https://x.com/jukan05/status/2080993607176409492) |
+| 2026-07-28 | **Cost pass-through is now confirmed at the consumer end of the same supply chain AMD buys from.** **Qualcomm notified customers of a double-digit price increase on all shipments after 2026-09-01** (customer letter, Bloomberg-relayed), citing wafer fab, assembly/test, **advanced packaging and substrates**, plus AI-driven capacity tightening; **MediaTek** flagship SoC increases corroborated by Digitimes. *Framing note: the feed said "Q3"; the letter applies to shipments after Sept 1.* **What it is:** corroboration that the input-cost curve behind A5 is still rising, from two companies competing with AMD for the same wafer/packaging/substrate capacity. **What it is not:** an AMD margin datapoint. The A5 test is unchanged — **does corporate GM hold ~56% as MI450 mix arrives, read on Aug 4** | A5 | − | R | Bloomberg via Android Central, igor'sLAB, XenoSpectrum; Digitimes |
+| 2026-07-24/25 | **Nvidia raised GeForce GPU kit prices 20–30%** to board partners on **GDDR7 3GB modules at $60–70 each**, extended from flagship to mainstream. *Framing note: the post called it 2026's third hike; outlets describe July as the **second** notification.* **Read-through is gaming, not data center** — logged as further evidence of DRAM cost reaching end products, and relevant to AMD's own Gaming segment rather than to MI-series margins | A5 | − (weak, gaming) | R | TechPowerUp, PC Gamer, TweakTown, TechTimes, Techaeris |
+| 2026-Q2 | Supporting the same cost read, from the triage's verification of the rows above: **TrendForce LPDDR5X ASPs +78–83% QoQ in Q2**, and **2nm wafers approaching $30,000**. AMD is a 2nm HPC customer ramping into both | A5 | − | R | TrendForce (via triage verification) |
 
 ### Policy / macro — *no owning driver (gap named 2026-07-27)*
 
@@ -464,6 +643,8 @@ don't belong to.
 | 2026-01-15 | **25% ad valorem tariff on specified advanced computing chips and derivative products** in force (Proclamation 11002, signed 2026-01-14), explicitly labelled "Phase 1". AMD is a fabless importer of TSMC Taiwan and Arizona product | — (unowned) | − | C (Presidential Proclamation) | [White House](https://www.whitehouse.gov/presidential-actions/2026/01/adjusting-imports-of-semiconductors-semiconductor-manufacturing-equipment-and-their-derivative-products-into-the-united-states/) |
 | 2026-07-01 (due) | **Section 232 Phase 2 decision pending and overdue in public view.** Commerce owed the President a report by 2026-07-01 on the semiconductor market for US data centers, to determine whether to modify the tariffs — the escalation path targets Taiwan, South Korea and Japan. **No published outcome found as of 2026-07-27 — honest null on the result; the obligation itself is Confirmed** | — (unowned) | · (watch) | C (obligation) / null (outcome) | [Troutman Pepper Locke](https://www.troutman.com/insights/from-chips-to-minerals-new-section-232-tariff-actions-target-semiconductors-and-critical-minerals/), [Cassidy Levy Kent](https://www.cassidylevy.com/news/initial-section-232-actions-on-semiconductors-critical-minerals-announced/) |
 | 2026-07-27 | **FOMC meets Jul 28–29** with ~**33%** market-implied odds of a **rate hike** (target 3.50–3.75%; Sept hike odds ~82%; Chair Warsh has dropped forward guidance). Two sessions before AMD's Aug 4 print. **Does not confound AMD's pre-committed Aug 4 falsifier** (that reads guidance content, not price) — logged so the tape into the print isn't misread as a verdict on the quarter | — (unowned) | · (context) | R (CME FedWatch pricing) | [Forbes Fed tracker](https://www.forbes.com/sites/investor-hub/article/fed-meeting-tracker-interest-rate-strategy/) |
+| 2026-07-28 | **[UPDATES the row above] Decision lands Jul 29; hike odds have eased.** CME FedWatch ~**65.3% no change** — roughly **1-in-3 for a hike, down from a ~40% peak on 07-23** — cut by an oil pullback; September hike odds ~82%. **Still not an AMD driver test.** *Recorded for a different reason: the 07-27 semis selloff happened on a day when **oil fell and hike odds fell** — so that session was **sector-specific, not macro-driven**, and should not be re-attributed to the Fed later* | — (unowned) | · (context) | R (CME FedWatch) | [TechTimes](https://www.techtimes.com/articles/321675/20260727/federal-reserve-july-meeting-oil-pullback-cuts-hike-odds-one-three-september-surges.htm) |
+| 2026-07-28 | **[UPDATES the Section 232 row above] Phase 2 is now 27 days overdue** — no published outcome as of 2026-07-28. **Newly more relevant than a week ago:** the Phase-2 scope under discussion **adds memory chips and semiconductor manufacturing equipment** to the 25% advanced-computing-chip tariff, i.e. exactly the cost line every A5 row is about. Honest null on the result; the obligation and the proposed scope are documented | — (unowned) | · (watch) | C (obligation/scope) / null (outcome) | Troutman Pepper Locke, Cassidy Levy Kent, TariffLens Phase-2 scope summary |
 
 ### Expectations / valuation
 
@@ -473,6 +654,7 @@ don't belong to.
 | 2026-07-24 | **Post-Advancing AI PT raises** (stock ~$540, near June high): **Baird $625→$1,250** (models $147B AI-GPU rev by 2030 @15% share), **Jefferies $515→$640** ("roadmap potentially ahead of NVDA"), **UBS $700→$730** (EPS ~$30 CY28). Sell-side enthusiasm already in the price | — | · (in the price) | R/Opinion | @WallStEngine |
 | 2026-07 | 2026 revenue consensus **~$48.4–49.6B (+34–43%)**; 2027 climbing toward **$77B**; forward P/E **~69× 2026** / ~41× 2027 | — | · (growth priced in) | R | [TIKR](https://www.tikr.com/blog/amd-stock-forecast-2026-a-57-data-center-revenue-jump-and-a-120-billion-cpu-market) |
 | 2026-07-24 | **⚠ CORRECTS the 07-24 price-context entry.** Verified daily closes: 07-20 **$503.57** → 07-21 **$544.43 (+8.11%)** → 07-22 **$552.33 (+1.45%)** → 07-23 **$539.69 (−2.29%)** → 07-24 **$521.95 (−3.29%)**. The prior run recorded "$539.69, near its June high" — that was the **07-23** close, and AMD is **−10.7% below its 52-week high of $584.73** (cap ~$851B). **~5.5% of the Advancing AI pop was given back in the two sessions after the keynote**; the Baird $1,250 / Jefferies $640 / UBS $730 raises are in the price and the tape has been fading them. Observation only | — | · (contradicted — enthusiasm not extending) | C (exchange closes) | [stockanalysis.com](https://stockanalysis.com/stocks/amd/history/) |
+| 2026-07-27 | **⚠ CORRECTS the price context carried by the whole 2026-07-28 feed batch.** Every row in that batch reports AMD down **"about 7%"** (one says 7.3%) on 2026-07-27. **Verified daily closes: AMD closed 07-27 at $494.95, −5.17%** (from $521.95 on 07-24). The ~7% figure is an **intraday low**, not the close. NVDA closed **$196.51, −4.99%** the same day, so the feed's framing that AMD fell materially harder than NVDA **does not survive the closes** — they fell about the same. AMD now sits **~15.4% below its 52-week high of $584.73**. **Attribution catch:** the batch attributes the session to the **China DUV report alone**; Bloomberg and Yahoo Finance attribute it to **two** causes — the DUV report **and** the circular-financing story around Nvidia's >$750B pipeline and record CDS move. **Neither half is AMD-specific: no AMD driver moved on 07-27.** Third consecutive run in which an inherited price figure was wrong | — | · (correction) | C (exchange closes) | [stockanalysis.com](https://stockanalysis.com/stocks/amd/history/) |
 | 2026-07 | **Off-thesis sweep, bear-side (deliberate — the 7-account feed roster is structurally bullish, so its silence on this is a roster artifact, not evidence of absence):** the recurring short-side arguments are (a) premium valuation with "perfection priced in", (b) execution risk on the MI455/Helios ramp or a weak Q3 guide, (c) Nvidia defending share via system-level bundling and pricing. Published 2026 bear-case targets around **$400** vs bull **$670**. Short interest and ETF outflows rose during the July correction. **Sell-side opinion, not evidence — logged so the ledger records that the bear case was sought rather than absent** | — | · (opinion) | R/Opinion | [FinanceFeeds](https://financefeeds.com/amd-stock-forecast-670-bull-400-bear-2026/), [Invezz](https://invezz.com/news/2026/07/16/amd-stock-sinks-again-despite-bullish-calls-what-is-spooking-investors/) |
 
 ## Open questions

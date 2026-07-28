@@ -30,3 +30,5 @@ in a cron prompt.
 - channel: iMessage to alias `mathew` (2 messages)
 
 ## [2026-07-27] dispatch | post-run brief (full run · all dossiers) — delivered to Discord thread "run both the twitter and company skills"
+
+## [2026-07-28] dispatch | post-run brief (full run · .) — delivered to Discord thread "can you explain what twitter accounts are currently being used?"

@@ -1,7 +1,7 @@
 ---
 tags: [ai-infra, value-chain, ecosystem, stocks]
 created: 2026-07-19
-updated: 2026-07-27
+updated: 2026-07-28
 ---
 
 # AI Infrastructure Value Chain
@@ -99,15 +99,63 @@ A declined candidate keeps its row so it doesn't get re-proposed from zero.
 | Candidate | Suggested layer | Suggested leading metric | Seen in runs | Count | Status |
 |---|---|---|---|---|---|
 | **Intel (INTC)** | Two, both relative to [[Nvidia (NVDA)]]: **Competition → Custom ASICs**, and **Upstream → Foundry** | DCAI segment revenue + the custom-ASIC run-rate figure management gives on the call (quarterly, Intel IR); for the foundry role, 18A yield + external-customer commentary on the same call | 2026-07-23, 2026-07-24, 2026-07-27 | **3** | **proposed** — at threshold |
-| CXMT | **Competition → China domestic** (currently lists Huawei Ascend + SMIC, no memory name); arguably also **Upstream → memory** for the 2027+ supply question | DRAM share and contract-price positioning vs Samsung/Micron; post-IPO, quarterly STAR Market disclosure becomes available | 2026-07-24, 2026-07-27 | 2 | tallying |
-| Samsung — **second role** | Already mapped under *Upstream → HBM memory*. Candidate for an **added Foundry/advanced-packaging role** after the Broadcom 2nm + 2.3D/2.5D MOU (07-24) | Foundry/packaging customer wins vs TSMC; 2nm external commitments | 2026-07-27 | 1 | tallying — *note: this is a layer change to an existing entry, so per the rules it is remove + add and needs both halves proposed* |
-| SB Energy / SoftBank | **Demand → developers/landlords** (a layer the map does not currently have — it maps buyers and neoclouds, not the entities that build and own the campuses) | Announced campus GW + who provides the credit support | 2026-07-27 | 1 | tallying |
-| Apple | **Downstream / policy-adjacent** — a memory *buyer* lobbying on export policy, not structural to an NVDA driver | — | 2026-07-27 | 1 | tallying (weak; likely to be declined) |
-| **Cerebras (CBRS)** | Two, relative to [[AMD (AMD)]]: **Competition → a new "alternative architecture" vector** (the layer currently has merchant GPU / custom ASIC / China domestic and **no wafer-scale row**), and **Demand → neoclouds** (Cerebras Cloud will deploy AMD Helios in its own data centers) | Quarterly 10-Q inference/systems revenue and deployed-capacity commentary — **public filer since the 2026-05-14 IPO**, which is what makes this newly trackable | 2026-07-27 (AMD run) | 1 | tallying |
+| **CXMT** | **Competition → China domestic** (currently lists Huawei Ascend + SMIC, no memory name); arguably also **Upstream → memory** for the 2027+ supply question | DRAM share and contract-price positioning vs Samsung/Micron; post-IPO, quarterly STAR Market disclosure becomes available | 2026-07-24, 2026-07-27, 2026-07-28 | **3** | **proposed** — at threshold |
+| Samsung — **second role** | Already mapped under *Upstream → HBM memory*. Candidate for an **added Foundry/advanced-packaging role** after the Broadcom 2nm + 2.3D/2.5D MOU (07-24) | Foundry/packaging customer wins vs TSMC; 2nm external commitments | 2026-07-27, 2026-07-28 | 2 | tallying — *note: this is a layer change to an existing entry, so per the rules it is remove + add and needs both halves proposed* |
+| SB Energy / SoftBank | **Demand → developers/landlords** (a layer the map does not currently have — it maps buyers and neoclouds, not the entities that build and own the campuses) | Announced campus GW + who provides the credit support | 2026-07-27, 2026-07-28 | 2 | tallying — *see BlackRock/GIP below; same missing layer, arriving from a second direction* |
+| Apple | **Downstream / policy-adjacent** — a memory *buyer* lobbying on export policy, not structural to an NVDA driver | — | 2026-07-27 | 1 | tallying (weak; likely to be declined) — *did not appear in the 07-28 run's evidence; not bumped* |
+| **Cerebras (CBRS)** | Two, relative to [[AMD (AMD)]]: **Competition → a new "alternative architecture" vector** (the layer currently has merchant GPU / custom ASIC / China domestic and **no wafer-scale row**), and **Demand → neoclouds** (Cerebras Cloud will deploy AMD Helios in its own data centers) | Quarterly 10-Q inference/systems revenue and deployed-capacity commentary — **public filer since the 2026-05-14 IPO**, which is what makes this newly trackable | 2026-07-27 (AMD run) | 1 | tallying — *did not appear in the 07-28 run's evidence; not bumped* |
+| **Shanghai Yuliangsheng / SiCarrier** | **Upstream → Litho equipment**, as a *second* name on a row that currently holds **only ASML** — and arguably also **Competition → China domestic** | Annual immersion-DUV unit shipments and named customers, vs ASML's immersion unit shipments as the denominator (ASML shipped **131** last year; the Chinese programme targets **~5 in 2026, ~20 in 2027**) | 2026-07-28 | 1 | tallying — **the strongest candidate on this table.** *What it would tell us that the map does not: the Litho row is a **one-name row**, so the map currently cannot represent the possibility of that name being substituted. 07-27 was the day the market priced that possibility (ASML −7%) and the map had nowhere to put it.* Reported, not Confirmed |
+| **Celestica (CLS)** | A layer the map **does not have**: contract manufacture / ODM assembly of AI systems. Nearest existing home is *Complements*, which is scoped to networking and power | Quarterly revenue + FY guide for the Communications & Cloud Solutions segment (**+84% YoY to $3.81B in Q2-26**); a beat-and-raise here is a demand read that arrives **before** the hyperscaler capex prints | 2026-07-28 | 1 | tallying — **exception considered and declined.** Its datapoint is Confirmed *and* quantified, but D1 is already **Strengthening**, so it does not *move* a driver, and the exception's bar is "Confirmed **and** driver-moving" |
+| **Cadence (CDNS)** | A layer the map **does not have**: EDA / design tools, upstream of foundry | Quarterly backlog (**record $8.1B in Q2-26**) + FY revenue-growth outlook — backlog reads **design starts**, which lead wafer starts by quarters | 2026-07-28 | 1 | tallying — *non-redundancy argument: every Upstream row today measures **fabrication**; nothing measures **design activity**, which is where custom-ASIC competition (D3) becomes visible earliest* |
+| Rambus (RMBS) | **Upstream → HBM memory**, adjacent (controller/interface IP rather than the die) | Quarterly product revenue (**$99.2M, +22% YoY** in Q2-26) as an HBM4E/DDR5 attach proxy | 2026-07-28 | 1 | tallying (weak — likely redundant with the HBM makers already mapped) |
+| BlackRock / GIP + HPS | Same missing layer as SB Energy below: **Demand → developers, landlords and financiers** of the campuses | Announced campus GW, ownership split, and **the spread and book cover on the project debt** (El Paso: $12.5B raised, reportedly +287.5bp, 1.6× covered) | 2026-07-28 | 1 | tallying — *note: this and **SB Energy** are the same argument arriving twice; if Mathew adds the layer, they should be considered together* |
+| Blackstone (BX) | **Downstream monetization**, private-market marks | AI-related holdings in the quarter's largest markups; infrastructure-platform appreciation | 2026-07-28 | 1 | tallying (weak — self-reported marks, not orders or shipments) |
+| Safe Superintelligence (SSI) | **Downstream monetization** — an AI lab now partly funded by the chain's own supplier | Valuation/raise disclosures; contracted compute. Private, so leak-dependent | 2026-07-28 | 1 | tallying (weak — private, no disclosure cadence) |
+| **Teradyne (TER)** | A layer the map **does not have**: **automated test equipment (ATE) / back-end test**. Upstream lists foundry, litho, memory and packaging — test is a separate choke point on *finished accelerator units* | Quarterly **Semiconductor Test segment revenue + forward guide** (TER IR). Q2-26: **$1,122M of $1,329M total, +104% YoY, Q3 guide ~21% above consensus** | 2026-07-28 (evening) | 1 | tallying — **the strongest new candidate.** *Non-redundancy: every D2 metric today reads **front-end** capacity — wafers, litho, memory. Nothing reads **back-end test**, and this batch shows it growing faster than any front-end series in the panel.* Exception considered and **declined**: the datapoint is Confirmed and quantified but D2 is already **Stable (tight)**, so it does not *move* a driver |
+| **KLA (KLAC)** | **Upstream → process control / metrology**, a function distinct from the litho row (which holds only ASML) | Quarterly **Semiconductor Process Control revenue** + forward guide (KLA IR). FQ4-26: **$3.26B, +13% YoY**; Sept-quarter guide $4.0B ±$200M | 2026-07-28 (evening) | 1 | tallying — *see the note below: this and **Teradyne** are the same gap arriving twice, and should be considered together.* Also the batch's clearest **evidence-vs-price divergence** (Confirmed beat-and-raise, stock −6.18% then −7.74% AH) |
+| **Seagate (STX)** | **Complements** (confirm the buildout) — the layer is currently scoped to networking and power, with **no storage row** | Quarterly nearline **exabyte shipments + allocation horizon**. FQ4-26: **~90% of exabytes to data centers; most nearline exabytes already allocated into calendar 2028** | 2026-07-28 (evening) | 1 | tallying — *non-redundancy: the allocation horizon is a **2-year forward demand commitment**, longer-dated than any hyperscaler capex guide the map currently watches* |
+| Bloom Energy (BE) | **Complements → data-center power**, an **existing** row (Vertiv, Eaton, utilities/IPPs) — this is an addition to a mapped layer, not a new one | Quarterly revenue + FY guide; on-site generation capacity contracted to hyperscalers/neoclouds. Q2-26: **$1.065B, +166% YoY**, FY26 guide raised to $3.9–4.2B | 2026-07-28 (evening) | 1 | tallying — *puts a number on the **land-and-power** half of Huang's 07-24 constraint set. Weakened by a short-seller dispute over its backlog accounting and by the fact that its customer-validation claim is self-characterised* |
 
 **Deliberately not tallied (2026-07-27, NVDA run):** Delta Electronics and
 Infineon. Both were named only in a **Rumor**-labelled datapoint (the $2B SiC
 LTA), and an unverified mention must not be able to grow the map.
+
+**Deliberately not tallied (2026-07-28 run):** **Moonshot AI** — named in a
+Reported licensing row, but it is a *subject* of the D5 question rather than a
+structural node, and the Downstream layer already covers "AI labs' revenue
+run-rates" generically. **Volvo Penta**, **Qualcomm** and **MediaTek** — each
+appeared in verified evidence, but as *read-throughs* (data-centre order mix,
+consumer cost pass-through) rather than as names any driver would watch on a
+cadence. Recorded so the omissions are visible rather than silent.
+
+**The clearest structural gap on this table right now: there is no test-and-
+process-control row.** **Teradyne** and **KLA** arrived on the same day from the
+same hole in the Upstream layer — which lists **foundry, litho, memory and
+packaging** and stops there. Both printed Confirmed, quantified beats; one grew
+**+104% YoY**. Same shape as the **SB Energy / BlackRock** pair below (one
+missing layer, two candidates), and if Mathew adds the layer they should be
+considered together rather than one at a time.
+
+**Bookkeeping note, 2026-07-28 evening run: second run on the same date, no
+counts bumped.** This was the **second NVDA run of 2026-07-28** (morning batch at
+02:00 UTC, evening batch at 23:30 UTC). Per the standing rule, the threshold
+counts *distinct runs* as a proxy for *distinct news cycles*, so **Cadence,
+CXMT, Intel, Samsung, SB Energy, BlackRock, Blackstone, Rambus and SSI were not
+re-credited** for appearing again. The four new candidates above enter at **1**,
+dated to the same run. **Deliberately not tallied from this batch:**
+**Sigurd Microelectronics** — named only in a **Rumor**-labelled row, and an
+unverified mention must not grow the map; **Murata, Samsung Electro-Mechanics,
+Taiyo Yuden** (MLCC), **Xiaomi**, and **Kioxia** — each appeared in verified
+evidence but as *read-throughs* rather than names a driver would watch on a
+cadence, the same treatment given to Qualcomm and MediaTek.
+
+**Bookkeeping note, 2026-07-28 morning run: two batches, one run, one count.** This run
+scored **19 rows** — today's 8-row 02:00 UTC batch **plus 11 rows from a
+2026-07-27 21:30 UTC pass that reached no ledger** (its file was still sitting
+unpasted in `hermes/pending/`). Both were credited as **a single run**, not two.
+The threshold counts *distinct runs* as a proxy for *distinct news cycles*, and a
+recovered batch is a bookkeeping repair, not an extra cycle — crediting it
+separately would hand every candidate a free +1 for a process failure.
 
 **Two bookkeeping notes from the 2026-07-27 AMD run.**
 
@@ -134,14 +182,26 @@ seeded **2026-07-19**, so it is 8 days old — **no mapped name can yet have gon
 90 days without a datapoint**, because the ledger has not existed for 90 days.
 The earliest meaningful dormancy check is **~2026-10-17**.
 
-What *is* observable now: **Amkor, AAOI, Vertiv, Eaton, Arista and Lambda** have
-produced **zero** ledger datapoints across seven dense runs. That is not evidence
-they stopped mattering — the 7-account feed roster is chip/AI specialists who do
-not cover packaging, optics, power or networking, so their silence is a
-**roster artifact**. It does mean the map's *Complements* layer and parts of
-*Upstream* are currently unfed by any input. If that is still true at the October
-check, the right question will be whether to source them deliberately, not
-whether to drop them.
+What *was* observable at that check: **Amkor, AAOI, Vertiv, Eaton, Arista and
+Lambda** had produced **zero** ledger datapoints across seven dense runs. That is
+not evidence they stopped mattering — the 7-account feed roster is chip/AI
+specialists who do not cover packaging, optics, power or networking, so their
+silence is a **roster artifact**. It does mean the map's *Complements* layer and
+parts of *Upstream* are currently unfed by any input. If that is still true at
+the October check, the right question will be whether to source them
+deliberately, not whether to drop them.
+
+**Update 2026-07-28 — one of those six is no longer silent, and the cause is
+instructive.** **Amkor produced its first ledger datapoint**: Q2-26 record
+revenue **$1.90B (+25.6% YoY)**, GM 16.8%, **Q3 guide $1.95–2.05B against $2.11B
+consensus**, plus a disclosed **multi-year NVIDIA advanced-packaging partnership
+with an NVIDIA prepayment funding US capacity**. It reached the ledger because it
+was an **earnings print** — a scheduled, self-publishing event — not because any
+feed source started covering packaging. That distinction matters for the October
+check: **AAOI, Vertiv, Eaton, Arista and Lambda all report too**, so if they are
+still at zero then, the gap is in *what the runs go looking for*, not in whether
+the names publish. Still five of six silent; the ~90-day dormancy window remains
+un-evaluable until **~2026-10-17**.
 
 **What this does not catch:** a name only reaches the queue if it showed up in
 research that already ran. Something structural that no covered source has
