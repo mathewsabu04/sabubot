@@ -23,3 +23,6 @@ discord-webhook
 discord-bot-token
 bot.json
 bot-sessions.json
+
+# Machine-specific paths for projects connected outside this workspace.
+projects/local-paths.md

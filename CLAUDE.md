@@ -2,6 +2,9 @@
 
 Guidance for Claude Code when working anywhere in the `sabubot` repository.
 
+Read `AGENTS.md` for the canonical workspace memory workflow and shared operating
+guidance. The project-specific instructions in this file remain in force.
+
 ## What `sabubot` is
 
 `sabubot` is Mathew's personal system for **investment/trading research** — not a
