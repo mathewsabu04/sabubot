@@ -1,7 +1,7 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-07-28
+updated: 2026-08-01
 status: active-dossier
 ---
  
@@ -12,6 +12,229 @@ from NVDA itself plus the [[AI Infrastructure Value Chain]]. See [[AMD (AMD)]]
 for the other side of the D3 competition driver. **Research, not advice** —
 this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
+
+Snapshot history: [[Nvidia (NVDA) Setup Snapshots]].
+
+## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
+
+**No driver changed status.** The roster rerun read 233 exact-author posts and
+appended eight verified or clearly labeled reported rows to `Dossier Feed!A351:M358`.
+Coverage is partial because @TheTranscript_ rate-limited before its prior
+watermark.
+
+- **D1 demand:** Amazon's primary Q2 release confirmed AWS growth of **36.7%**
+  year over year, its fastest growth in 18 quarters, and annual run rates above
+  **$25B** for both AWS AI and chips. This reinforces D1; it is not a new
+  driver-state change. [Amazon Q2 2026 release](https://ir.aboutamazon.com/news-release/news-release-details/2026/Amazon-com-Announces-Second-Quarter-Results/default.aspx)
+- **D3 competition:** Amazon confirmed multi-year, multi-gigawatt Trainium
+  commitments from Anthropic and OpenAI. Qualcomm's two-hyperscaler custom-
+  silicon claim is retained as Reported, not enough to re-score D3.
+- **D4 China/policy:** Bloomberg's report that Moonshot used a 20,000-Nvidia-chip
+  Alibaba cluster is retained as Reported. It does not resolve the legal or
+  policy question and does not move D4.
+
+The off-thesis sweep found continuing China-export scrutiny and AI-infrastructure
+funding risk, but no new driver-specific evidence that clears the verification
+bar.
+
+## Delta since 2026-07-28 (run of 2026-07-29) — MSFT + META prints; live session after the bot's X lane failed
+
+**No driver changed status. But the single most consequential thing in this
+dossier happened: open question 6's pre-committed falsifier fired — and it
+split.** That split is a *sharper* answer than either outcome alone would have
+been, and it retires the question's original framing. **76 rows: 14 Confirmed /
+62 Reported / 0 Rumor** — a zero-rumor batch, the first in this ledger, because
+earnings releases dominated. Run context: the Hermes bot's `!run` failed on its
+X pass ("no page open in the research Chrome"), so the scrape was redone through
+a live session; 237 raw posts across all 7 accounts.
+
+### 1. Open question 6 — the falsifier fired, and both halves are informative
+
+Pre-committed 2026-07-23, restated 07-24, and explicitly confounded-flagged
+07-27: *"Falsifier: MSFT/META (Jul 29) and AMZN (Jul 30) raise capex and
+**rally**; that would make this week idiosyncratic to Alphabet's Gemini
+narrative rather than a change in how capex is read."*
+
+Both raised. **They did not both rally.**
+
+| | Capex action | Revenue signal alongside it | Reaction |
+|---|---|---|---|
+| **MSFT** | Q1 FY27 capex guided **>$50B** (incl. lease reclass); FY27 capex "expected to grow YoY"; added **a full gigawatt** and 31 data centres in the quarter | Azure **+43% ex-FX** actual, Q1 guided **~+45% CC** — *accelerating* | **+8% AH** |
+| **META** | FY26 capex floor raised, $125–145B → **$130–145B**; Q2 capex incl. finance leases **$31.1B** | **EPS $6.18 vs ~$7.14** consensus; FCF collapsed to **$784M** | **−8% AH** (CNBC: nearly −10%) |
+
+**So the 07-23 framing — "is a capex raise now a negative catalyst?" — was too
+coarse, and is retired here rather than carried forward.** The market did not
+price the capex. It priced the **coverage** of the capex. MSFT paired record
+spending with visibly accelerating revenue and was rewarded; META paired the
+same spending with an earnings miss and near-zero free cash flow and was
+punished. Alphabet on 07-22 fits the sharpened version too — it raised capex
+into its *first negative quarterly FCF*.
+
+**The 07-27 confound resolved in the read's favour.** The worry logged before
+the prints was that the FOMC would contaminate the test. It landed the same
+afternoon and was **hawkish** (hold at 3.50–3.75%, but **9–3 with three dissents
+for a *hike***) — which is a *common* shock to both names and therefore cannot
+explain the **split between them**. The confound weakens the absolute read and
+strengthens the relative one.
+
+**Still open:** AMZN prints 07-30 and is the remaining leg. **Restated
+falsifier for the sharpened version:** a hyperscaler that raises capex *and*
+posts accelerating revenue and is punished anyway.
+
+### 2. The pre-committed consensus markers — scored honestly, including the one that cannot be scored
+
+Set in the catalyst calendar on 2026-07-21, before the prints:
+
+| Marker (set 07-21) | Actual | Verdict |
+|---|---|---|
+| MSFT Azure **~36% cc** growth bogey | **+43% ex-FX**; Q1 guided ~+45% CC | **Beat, decisively** |
+| MSFT FY27 capex **~$220B (+20–30%)** | Only *"expected to grow YoY"* disclosed on the call. A **$255–260B** figure appears in secondary previews but **could not be traced to the release** | **UNRESOLVED — recorded as unresolved, not quietly scored** |
+| META FY26 already guided **$125–145B** | Narrowed to **$130–145B** (floor +$5B) | Raised, modestly |
+
+The middle row is the one worth keeping. A marker that cannot be scored because
+the company declined to quantify is a finding about **disclosure**, not about
+capex — and the temptation to score it off a preview article is exactly what the
+verification gate exists to stop.
+
+### 3. Panel movement
+
+- **`META-CAPEX-Q` — moved.** Q2 2026 = **$31.1B** incl. finance leases
+  (Confirmed, CFO on the call), against Q1 2026 $19.84B → **+57% QoQ**. FY26
+  guide $130–145B.
+- **`MSFT-CAPEX-Q` — partially moved.** Q1 FY27 guide **>$50B**; FY27 to grow.
+  The **Q4 FY26 actual capex figure was not in the captured material** — it
+  needs the release, and is flagged rather than estimated.
+- **`OPENAI-RR` — first datapoint against the PLATEAUED read.** OpenAI CFO Sarah
+  Friar told staff **July annualised recurring revenue exceeded all of Q2**
+  ([CNBC, 07-29](https://www.cnbc.com/2026/07/29/openai-cfo-sarah-friar-tells-employees-arr-in-july-topped-all-of-q2.html)),
+  attributed to GPT-5.6, ChatGPT Work and Codex. **No number was given**, so no
+  value row can be appended — this is a Notes-level observation on an existing
+  metric, and the panel still carries ~$25B as its last logged value. The
+  plateau read is now *contradicted but not replaced*.
+- **`HBM-STATUS`** — incremental: SK hynix says HBM4 yield and quality are
+  **approaching mature HBM3E levels**.
+
+**A panel-interpretation gap, named not patched.** `DRAM-CONTRACT` carries
+TrendForce contract-price growth collapsing (**+93/98 → +58/63 → +13/18% QoQ**).
+SK hynix's Q2 reports **realized blended DRAM ASP +~30% QoQ** on conventional
+DRAM strength. These are *different instruments* — a forecast of forward
+contract prices versus a realized blended ASP over a mix that shifted toward
+HBM — so they are not strictly contradictory. But the panel carries only the
+decelerating one, and a reader scanning it would conclude memory pricing is
+rolling over in the same week the largest supplier realized +30%. **No metric
+proposed and none changed** — flagged for Mathew.
+
+### 4. D1 — the demand evidence is the strongest single batch in this ledger
+
+- **MSFT added ~1GW of capacity in one quarter** and **31 new data centres**
+  (88 this year), on track to **roughly double total capacity in two years**.
+  On-record CEO statement. Largest single-quarter capacity add logged here.
+- **MSFT: "customer demand continues to exceed available supply."** The
+  supply-constrained language now comes from the *buyer*, not only the sellers.
+- **Zuckerberg: "there's just nowhere near enough compute for all the demand"**
+  — and META is receiving **offers for its own compute at a significant premium
+  to what it paid**. A spot-price signal on compute is new in kind for this
+  ledger, though it carries no number.
+- **KLA raised CY26 industry WFE to low-$150B from >$140B** — a ~$10B upward
+  revision to the whole equipment-spend pool, from the company's own guidance.
+- Amphenol record **$10.7B orders, 1.23 book-to-bill**; Vertiv +24% and raised;
+  DLR's 0–1MW category posted its largest AI-related dollar volume ($108M).
+
+### 5. D1/D5 — the financing thread produced the run's most consequential datapoint, for the fourth run running
+
+- **CoreWeave had to sweeten a $2.6B loan to place it** ([Bloomberg,
+  07-29](https://www.bloomberg.com/news/articles/2026-07-29/coreweave-boosts-yield-on-2-6-billion-loan-tied-to-anthropic)):
+  pricing widened by as much as **1.25pp to reach 5.5pp** over benchmark, offered
+  at **97c versus 99c**, and its **5-year default protection is up >50% this
+  month to the highest since December**. The loan funds GPUs for Anthropic and
+  Jane Street. **This is the second CDS-based datapoint in three days**, after
+  NVDA's own record CDS move on 07-27.
+- **30-year UST at 5.21%**, a ~19-year high.
+- **FT:** banks demanding more collateral from hedge funds as the AI rout
+  accelerates.
+- **META, on record:** adding *"a greater mix of debt as we work to bring down
+  our cost of capital"* — the payer naming its funding cost as a managed
+  variable.
+- **FOMC:** hold at 3.50–3.75%, **9–3 with three dissents favouring a hike**.
+  Warsh on record: *"nominal and real yields are materially higher across the
+  Treasury curve"*, markets *"have tightened financial conditions"*, and — worth
+  logging — *"the surge in high-tech capex has been remarkable"* and makes the
+  aggregate supply/demand judgement harder.
+
+**This is the fourth consecutive run in which the financing side produced the
+most consequential evidence, while all five drivers were built to measure demand
+and supply.** Restating the gap named 07-28 rather than patching it: adding a
+driver remains a schema change for Mathew, not a headless edit.
+
+### 6. D3 — two slow leaks and a precedent
+
+- **ARM Q1 FY27: data-centre royalties more than doubled YoY**, and the CEO says
+  demand for the Arm AGI CPU "continued to exceed our initial expectations."
+  Arm-based CPU share inside AI data centres is a slow D3 leak that this dossier
+  has not been tracking. **ARM fell 6% on the beat.**
+- **QCOM's CEO names a "challenging memory and supply environment"** as a
+  headwind — the first instance in this ledger of the memory shortage surfacing
+  inside a large fabless company's guide. Reads to the D2 cost pass-through rows.
+- **GlobalFoundries signed an LOI with US Commerce** for a ~$300M CHIPS R&D
+  award on silicon photonics — **with Commerce taking ~1% equity**. The equity
+  structure is the notable part; it is a precedent for how US semiconductor
+  support is now being priced.
+
+### 7. D4 — Congressional pressure, and NVDA personnel exposure
+
+- **Bipartisan senators (Banks, Schumer) urged Apple to abandon CXMT and YMTC
+  talks**, even for China-only devices (Bloomberg, Confirmed). This escalates
+  the 07-26 WSJ lobbying story from private lobbying to Congressional pressure.
+- **An Nvidia employee was detained in Taiwan** by the Keelung District
+  Prosecutors Office after a **07-24 raid on their home and workplace**, in the
+  Supermicro AI-server smuggling investigation. **Framing check:** prosecutors
+  **did not name Nvidia**, and the wider probe (Supermicro, Albatron, Chief
+  Telecom) dates to **06-29** — only the detention is new. First instance in
+  this ledger of NVDA *personnel* exposure in an export-control matter, as
+  distinct from policy risk to the product.
+
+### 8. D5 — a real monetization print, and an accounting change worth watching
+
+- **MSFT Copilot revenue +60% QoQ**, **>30M M365 Copilot paid seats**, GitHub
+  Copilot 50M users. Strongest paid-seat monetization datapoint in this ledger.
+- **Disney is dropping GitHub Copilot for OpenAI Codex** while **retaining
+  Anthropic's Claude Enterprise and Cursor**, and dropping Amazon's Kiro and Q
+  (Business Insider). First *named enterprise vendor-displacement* datapoint
+  here — evidence that AI tooling spend is real and contested, not that any chip
+  driver moved.
+- **Framing check, MSFT: useful life of data centres and buildings extended from
+  15 to 25 years effective FY27.** That **lowers depreciation and raises
+  reported earnings**, and it lands alongside future lease obligations going
+  **$197B → $329B**. Neither is a demand datapoint; both change how the reported
+  economics of the buildout should be read. The feed carried the change without
+  the earnings-quality implication.
+
+### 9. Price context
+
+MSFT **+8%** AH · META **−8%** (CNBC ~−10%) · **ARM −6% on a beat** · QCOM −4%
+· LRCX **+5%** · GFS **+15%**. SK hynix fell **>9%** on its own print into a
+KOSPI now **−40% from its June peak**, with 12-month realized volatility ~**70%**
+— the highest in data back to the early 1990s. Korean regulators held an
+emergency meeting and are moving to curb leveraged single-stock ETFs; JPMorgan
+estimates hedge-fund deleveraging is ~90% complete. **That last set is
+positioning, not thesis** — logged as flow so a mechanical unwind is not later
+misread as fundamental deterioration.
+
+### 10. Off-thesis sweep
+
+The two off-thesis items that most affect this dossier are both financing-side
+and are covered in §5: the hawkish FOMC hold with three hike dissents, and the
+30-year at 5.21%. **Section 232 Phase 2 remains unpublished — now 28 days past
+its 2026-07-01 statutory report date**, with memory and semiconductor equipment
+still in the scope under discussion.
+
+### 11. Map review
+
+Names appearing in this run's verified evidence but sitting on no layer of
+[[AI Infrastructure Value Chain]]: **Amphenol (APH)** — interconnect;
+**Vertiv (VRT)** — data-centre power/cooling; **FormFactor (FORM)** — test;
+**Unimicron** — ABF substrate; **Macronix**. Tallied into the Map review queue
+only. **Nothing added** — the layers are Mathew's.
 
 ## Delta since the 07-28 morning run (run of 2026-07-28, evening batch) — headless, Discord-triggered
 
@@ -962,7 +1185,9 @@ questions 5 and 6 and in the proposed `NVDA-CDS` panel metric.
 - ~~Jul 23, 2026 — AMD Advancing AI day 2 (Su keynote)~~ **DONE**: Helios/MI450 declared in full production, shipments end of Q3, ramp through Q4. See [[AMD (AMD)]] — it moves A1, and it deepens D3 here.
 - ~~Jul 27, 2026 — CXMT STAR Market listing~~ **DONE**: priced RMB 8.66, raised ~RMB 57.9B ($8.55B), ~$85B valuation — largest STAR Market IPO ever. A funded domestic DRAM challenger; the D2/D4 read-through becomes observable from here.
 - **⚠ Jul 28–29, 2026 — FOMC (Chair Warsh). Decision lands Jul 29.** Added 2026-07-27 by the off-thesis sweep. **[UPDATED 07-28]** Hike odds have **eased to ~1-in-3 (CME FedWatch ~65.3% no change), down from a ~40% peak on 07-23**, cut by an oil pullback; September hike odds ~82%; rate 3.50–3.75%. **This sits inside the Jul 29–30 window and confounds open question 6's falsifier — see that question.** *Worth recording for how 07-27 gets read later: oil slumped and hike odds fell that day, and semis sold off anyway — the move was sector-specific, not macro-driven.*
-- **Jul 29, 2026** — Microsoft Q4 FY26 + Meta Q2 (capex guides — the key D1 reads). Pre-committed consensus markers: **MSFT FY27 capex ~$220B (+20–30%)**, Azure ~36% cc growth bogey; **Meta** FY26 already guided $125–145B.
+- ~~Jul 29, 2026 — Microsoft Q4 FY26 + Meta Q2~~ **DONE — and it SPLIT, which resolved open question 6 into a sharper form.** Both raised capex; **MSFT +8%**, **META −8%**. Marker scorecard: **Azure ~36% cc bogey → BEAT at +43% ex-FX** (Q1 guided ~+45% CC); **MSFT FY27 capex ~$220B marker → UNRESOLVED**, the company disclosed only "expected to grow YoY" and the $255–260B figure in secondary previews could not be traced to the release; **Meta $125–145B → narrowed to $130–145B** (floor +$5B). Also: MSFT added ~1GW and 31 data centres in the quarter, guided Q1 capex **>$50B**, extended data-centre useful life **15→25 yrs from FY27**, and disclosed future leases **$197B → $329B**. Meta Q2 capex **$31.1B** incl. finance leases with FCF of just **$784M**, and **declined to guide 2027 capex at all**.
+- ~~Jul 29, 2026 — FOMC (Chair Warsh)~~ **DONE:** hold at 3.50–3.75%, but **9–3 with three dissents favouring a HIKE**. 30-yr UST hit **5.21%**, a ~19-year high. Hawkish, and a *common* shock to both MSFT and META — so it cannot explain the split between them (see open question 6).
+- **Jul 30, 2026** — Amazon Q2. **Now the remaining leg of open question 6's falsifier**, in its sharpened form: does a hyperscaler that raises capex *and* posts accelerating revenue still get punished?
 - ~~Jul 29, 2026 — SK Hynix Q2 (09:00 Seoul)~~ **DONE — and it split.** Revenue **KRW 79.32T** and OP **KRW 60.54T** both **missed** consensus (84.1T / 64.1T) — the **first miss of the AI memory cycle** — while the `HBM-STATUS` read **firmed**: **LTAs finalized with ~10 customers**, HBM4 mass shipments started in Q2, 2026 sold out with shortage through 2027, DRAM ASP +~30% QoQ. **The Intel-Ohio tiebreaker failed to fire:** the release and its commentary do not address Ohio, Intel or a US JV at all, so that item **stays Contested** with no resolution. Next tiebreaker: Intel's next call, or an SKH capex disclosure naming a US site.
 - **Jul 30, 2026** — Amazon Q2 (AWS growth, capex)
 - **~Aug 10, 2026** — TSMC July monthly revenue (D1/D2 monthly pulse)
@@ -1096,6 +1321,19 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-20 → 07-28 | **BlackRock raised $12.5B of debt for Meta's ~1GW El Paso campus (Project Sopaipilla).** **Confirmed context:** GIP + HPS own **80%**, Meta **20%** on a leaseback; JPMorgan and Morgan Stanley arranging (Bloomberg 07-20 reported >$12B sought). **Single-sourced on the pricing:** the **2048 notes at +287.5bp over 10-yr Treasuries with ~$20B of orders = only 1.6× cover** traces to no outlet. Direction matches pre-pricing reporting of **>7% sought yields, ~40bp wide of Meta's Hyperion deal nine months earlier** — the cost of AI-infra debt is rising. Cross-reads to [[Oracle (ORCL)]] O2 | D1 | − (financing cost) | R (deal) / single-sourced (pricing) | @wallstengine, checked against Bloomberg 2026-07-20, Yahoo Finance, TheStreet, Unite.AI |
 | 2026-07-28 | **Seagate FQ4'26 — the longest-dated quantified demand datapoint in this dossier that isn't an Nvidia or hyperscaler statement.** Revenue **$3.63B** vs $3.48B consensus; adj. EPS **$5.71** vs $5.09; non-GAAP gross margin **52.7%, +570bp QoQ**; FY26 revenue **+34%**; **record FY26 free cash flow $3.1B**. **The ledger-grade line both feed posts omitted: ~90% of exabyte shipments now go to data centers, and most nearline exabytes are already allocated into calendar 2028.** CEO Mosley: "robust cloud data center demand… momentum continuing in 2027" | D1 | + | C | Seagate FQ4-26 release (investor site / Businesswire) + earnings call, 2026-07-28 |
 | 2026-07-28 | **Bloom Energy Q2'26 — the land-and-power half of Huang's constraint set gets a number.** Revenue tops **$1B for the first time: $1.065B, +166% YoY** on **215% product-revenue growth**; gross margin **33.4%, +668bp**; operating income **$182.2M** vs a **$3.5M loss** a year ago; **FY26 guide raised to $3.9–4.2B**, ~100% growth at the midpoint. **Caveat:** the "all the major US hyperscalers and over a dozen neoclouds, AI labs and colocation operators have validated Bloom" line is the company's own characterisation on its call, **not an independently verified customer list** | D1 | + | C | Bloom Energy Q2 2026 release (investor site / Businesswire) + call, 2026-07-28 |
+| 2026-07-29 | **MSFT Q4 FY26 — the strongest single D1 print in this ledger.** Revenue **$90.01B** vs $87.72B est; **Azure +43% ex-FX** vs ~39.6% est and against this dossier's pre-committed **~36% cc bogey**; Microsoft Cloud **$59.3B (+27%)**; Azure passed **$100B** for the year. Guide: **Q1 capex >$50B** (incl. lease reclass), **Q1 Azure ~+45% CC** — *accelerating* — and **FY27 capex "expected to grow YoY"**. Capacity: **~1GW added in the quarter**, **31 new data centres** (88 this year), on track to **roughly double capacity in two years**. CEO: *"customer demand continues to exceed available supply"* | D1 | + | C | MSFT FY26 Q4 release + call, 2026-07-29; corroborated [CNBC](https://www.cnbc.com/2026/07/29/microsoft-msft-q4-earnings-report-2026.html) |
+| 2026-07-29 | **MSFT FY27 capex marker UNRESOLVED — logged as a disclosure finding, not scored.** The 07-21 pre-committed marker was **~$220B (+20–30%)**. The company disclosed only *"FY27 capex expected to grow year-over-year"*. A **$255–260B** FY27 figure appears in secondary preview coverage but **could not be traced to the release or the call**, so it is **not** entered. A pre-committed marker that cannot be scored because the company declined to quantify is information about disclosure | D1 | · (unresolved) | — | MSFT call 2026-07-29; $255–260B figure untraced (secondary previews only) |
+| 2026-07-29 | **META Q2'26 — the other half of the split.** Revenue **$60.8B (+28%)** vs $60.17B est, but **EPS $6.18 vs ~$7.14** consensus (**−13% YoY**) and **FCF just $784M** against **$31.1B** of quarterly capex incl. finance leases. FY26 capex **narrowed to $130–145B** by raising the floor from $125B. **Declined to guide 2027 capex at all.** Reality Labs lost **$4.62B** on $431M of revenue. *Number drift: the feed put consensus EPS at $7.22; CNBC has $7.14 — the miss is real either way but the feed overstated it* | D1 | · (spend +, cash −) | C | META Q2 2026 release + call, 2026-07-29; [CNBC](https://www.cnbc.com/2026/07/29/meta-q2-earnings-report-2026.html) |
+| 2026-07-29 | **Zuckerberg on record: *"there's just nowhere near enough compute for all the demand"*** — and META is **being offered compute at a significant premium to what it paid**, which it is declining because *"there will continue to be a significantly higher margin on selling intelligence rather than selling compute directly."* A **spot-price signal on compute** is new in kind for this ledger. Carries no number | D1/D5 | + | C | META Q2'26 call, 2026-07-29 |
+| 2026-07-29 | **META, on funding: *"evolving our capital structure… to include a greater mix of debt as we work to bring down our cost of capital"*** — the payer naming its own funding cost as a managed variable, on the same call where FCF fell to $784M | D1 | − (financing) | C | META Q2'26 call, 2026-07-29 |
+| 2026-07-29 | **CoreWeave had to sweeten a $2.6B loan to place it.** Pricing widened by as much as **1.25pp to reach 5.5pp over benchmark**; offered at **97c vs 99c**; and CRWV's **5-year default protection is up >50% this month to its highest since December**. The facility funds GPUs for **Anthropic and Jane Street**. **Second CDS-based datapoint in three days** after NVDA's own record CDS move on 07-27 — the AI buildout's cost of credit is now visibly repricing at both the vendor and the neocloud | D1/D5 | − | R (Bloomberg) | [Bloomberg](https://www.bloomberg.com/news/articles/2026-07-29/coreweave-boosts-yield-on-2-6-billion-loan-tied-to-anthropic), 2026-07-29 |
+| 2026-07-29 | **FOMC held 3.50–3.75% but 9–3, with Hammack, Kashkari and Logan dissenting for a *hike*.** **30-year UST hit 5.21%**, a ~19-year high. Warsh on record: nominal and real yields *"materially higher across the Treasury curve"*, markets *"have tightened financial conditions"*, and **"the surge in high-tech capex has been remarkable"** — the Fed naming AI capex as a policy complication. A **common** shock to MSFT and META, so it cannot explain the split between them | D1 | − (discount rate) | C | FOMC statement + Warsh press conference, 2026-07-29 |
+| 2026-07-29 | **KLA raised CY26 industry WFE to the low-$150B range from >$140B previously**, implying **mid-20% YoY growth** — a ~$10B upward revision to the whole equipment-spend pool. KLA's own FQ4 was a record **$3.66B (+15% YoY)** at 62.4% GM with a **$4.0B** September guide; the company says demand **strengthened materially since its March investor day** and it remains **supply-constrained with ~12-month lead times** | D1/D2 | + | R (company notes via @SKundojjala) | KLA FQ4 FY26 release + call, 2026-07-28/29 |
+| 2026-07-29 | **Amphenol Q2'26: revenue $8.76B (+55% YoY, +30% organic), RECORD orders $10.7B, book-to-bill 1.23**, adj. operating margin 29.8% (+470bp). Forward-demand evidence from the interconnect layer, which sits ahead of rack assembly | D1 | + | R | Amphenol Q2 2026 release relay, 2026-07-29 |
+| 2026-07-29 | **OpenAI CFO Sarah Friar told staff July annualised recurring revenue exceeded all of Q2**, attributing it to GPT-5.6, ChatGPT Work and Codex. **First datapoint against the `OPENAI-RR` PLATEAUED read** logged since ~$25B. **No figure was given**, so nothing can be appended to the panel as a value — the plateau is *contradicted but not replaced* | D5 | + | C (CNBC report of an internal statement) | [CNBC](https://www.cnbc.com/2026/07/29/openai-cfo-sarah-friar-tells-employees-arr-in-july-topped-all-of-q2.html), 2026-07-29 |
+| 2026-07-29 | **MSFT Copilot revenue +60% QoQ; >30M M365 Copilot paid seats; GitHub 225M users / Copilot 50M.** Strongest **paid-seat** monetization datapoint in this ledger — D5's weakness has been that adoption numbers were surveys, not billed seats | D5 | + | R (CEO remarks relay) | MSFT FY26 Q4 call, 2026-07-29 |
+| 2026-07-29 | **Framing check — MSFT extended the useful life of data centres and office buildings from 15 to 25 years, effective FY27.** This **lowers depreciation and raises reported earnings** from FY27 onward. It lands alongside **future lease obligations rising from $197B to $329B**. Neither is a demand datapoint; both change how the reported economics of the buildout should be read. The feed carried the change without the earnings-quality implication | D5 | · (accounting) | R (CEO call quote) | MSFT FY26 Q4 call, 2026-07-29 |
+| 2026-07-29 | **Disney is dropping GitHub Copilot for OpenAI Codex** (US-only, from August) while **retaining Anthropic's Claude Enterprise and Cursor**, and dropping **Amazon's Kiro and Q**. First *named enterprise vendor-displacement* datapoint here: evidence that AI tooling spend is real and contested at the account level, not that any chip driver moved | D5 | · | R (Business Insider via feed) | Business Insider via @wallstengine, 2026-07-29 |
 
 ### Competition
 
@@ -1123,6 +1361,10 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-06 → 07-28 | **Broker note: "it is difficult to reach Google's target with TSMC alone, and Intel's supply is a must by 2028."** Underlying reporting: Google has booked **Intel Foundry for >3M TPUs in 2028**, roughly half of a **6M+ 2027–28 programme** (Morgan Stanley). **Neither Google nor Intel has confirmed. Stays Reported, not Contested** — there is dissent on substance but **no company denial**: JPMorgan calls it "a storm in a teacup" and argues **TSMC still fabricates while Intel only packages**, which Tom's Hardware also frames as a packaging win. **Number flag: the folded "12~15M?" is roughly double the volume the reporting supports and is sourceless — not carried.** Bears on open question 2; the story is about **where TPUs get built**, not how many displace NVDA silicon | D3 | − (weak — unconfirmed, and possibly packaging-only) | R | Tom's Hardware, PC Gamer, Quartz, TweakTown (Jun 2026) via @jukan05 |
 | 2026-07-27 | **Cadence Q2'26 — incremental detail** *(duplicate event; the release was scored in the 07-28 morning run)*: **IP revenue $238M, +40%+ YoY, driven by a significant new Intel agreement** covering IP/EDA/DTCO across HPC and mobile; **record backlog $8.1B (+27% YoY)**; **cRPO $4.2B (+35% YoY)**, covering 67% of the FY26 midpoint; Core EDA $1.08B. *The segment splits and the dollar guide band are @SKundojjala's reconstruction, not company-disclosed line items.* **Relevance is second-order:** EDA/IP demand reads **design activity for custom AI silicon** — it does not measure NVDA or AMD directly | D3 | − (weak, second-order) | C | Cadence Q2 2026 release + CFO commentary (8-K exhibits, 2026-07-27) |
 
+| 2026-07-29 | **ARM Q1 FY27: data-centre royalties MORE THAN DOUBLED YoY**; revenue $1.29B vs $1.26B est, royalty $715M vs $700.2M est, adj. GM 98.1%. CEO: demand for the **Arm AGI CPU** "has continued to exceed our initial expectations." **Arm-based CPU share inside AI data centres is a slow D3 leak this dossier has not been tracking** — it is not accelerator share, but it is share of the rack. *Price context: ARM fell **6% AH on the beat*** | D3 | − | R | ARM Q1 FY27 release + CEO quote relay, 2026-07-29 |
+| 2026-07-29 | **QCOM CEO names a "challenging memory and supply environment"** as a headwind while guiding Q4 adj. EPS **$2.05–2.25 vs $2.35** consensus; Q3 revenue $9.95B **−4% YoY**, handset **−20% YoY**. **First instance in this ledger of the memory shortage surfacing as a named headwind inside a large fabless company's guidance** — the D2 cost pass-through rows now have a P&L example outside the AI names | D2/D3 | · (confirms D2 tightness, − for fabless margins) | R | QCOM FQ3'26 release + call relay, 2026-07-29 |
+| 2026-07-29 | **GlobalFoundries signed an LOI with US Commerce for a ~$300M CHIPS R&D award** on silicon photonics (optical materials, 3D hybrid bonding) — **with Commerce taking ~1% equity in GFS**. The equity structure is the notable part and is a **precedent for how US semiconductor support is now priced**. *Price context: GFS +15% on the day* | D4/D2 | · | R | GFS announcement relay, 2026-07-29 |
+
 ### China / policy
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
@@ -1143,6 +1385,9 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-27 | **Samsung reportedly weighing Chinese-made DRAM for low-end phones sold in China** (TechNode relaying Korean media; no Samsung confirmation). **Framing flag: the "cheap Chinese DRAM" premise is contested on the numbers** — CXMT reportedly prices DDR5 at or above Samsung and its DDR5 die is ~40% larger, a structurally worse cost base. Second-order for the AI thesis; the relevance is **CXMT winning a major OEM socket at all** | D4 | · | R | TechNode 2026-07-27; counter-numbers from Tom's Hardware, wccftech |
 | 2026-07-28 | *Logged, NOT promoted — **Rumor**:* **Amazon has signed the open-weights letter, leaving Anthropic the sole holdout.** The letter and its 25→50 growth are **Confirmed** (already in the row above). **The Amazon claim is single-sourced to this post, and the recheck went the other way:** [Forbes 07-25](https://www.forbes.com/sites/sandycarter/2026/07/25/huangs-open-weights-letter-doubled-to-50-without-amazon-and-anthropic/) and Benzinga both state Amazon **and** Anthropic remain absent from every version. The post quotes what reads as an on-record Amazon statement, but no outlet carrying it was found. Not impossible — it would post-date those sources — but nothing corroborates it. **Recheck by 2026-08-11 or restamp aged out** | D4 | · | **Rumor** | @firstadopter |
 | 2026-07-28 | **Goldman: China's DRAM capacity doubles by 2030, led by CXMT — and 3D DRAM is the EUV workaround.** **CXMT alone to ~950,000 wafer starts/month**; China in aggregate (CXMT, YMTC, Swaysure, JHICC) to **~1.41M WSPM and second place globally**, passing Micron. **3D DRAM stacked by hybrid bonding on ArF immersion DUV**, because EUV is denied under US sanctions. Corroborated across Tom's Hardware, TechPowerUp, EE Times, wccftech; **the Goldman note itself was not reached.** **Context the post omitted, and the reason it carried weight that day: CXMT listed publicly on 2026-07-28 and topped market cap on debut.** Second consecutive run in which the **long-dated** China supply thread, not the near-term one, did the damage | D4/D2 | − (long-dated) | R | Taiwan media relay via @dnystedt; corroborated by Tom's Hardware, TechPowerUp, EE Times |
+
+| 2026-07-29 | **Bipartisan US senators (Banks, Schumer) urged Apple to abandon chip talks with CXMT and YMTC**, even for devices sold only in China, warning Apple risks depending on "a firm the United States government has formally designated as a Chinese military company." Both are on a Pentagon list; YMTC is also on the Entity List. **Escalates the 07-26 WSJ story from private lobbying to Congressional pressure** | D4 | · (raises the cost of a US carve-out for Chinese memory) | C | [Bloomberg](https://www.bloomberg.com/) via @wallstengine / @firstadopter, 2026-07-29 |
+| 2026-07-29 | **An Nvidia employee was detained in Taiwan** by the Keelung District Prosecutors Office after a **2026-07-24 raid on their home and workplace**, in the probe into diversion of Supermicro servers carrying Nvidia chips to China. Prosecutors cited "strong suspicion of criminal activity" and flight/collusion risk. **Framing check: the prosecutors did NOT name Nvidia, and the wider probe (Supermicro, Albatron, Chief Telecom; ~50 servers via Japan) dates to 2026-06-29 — only the detention is new.** First instance in this ledger of NVDA **personnel** exposure in an export-control matter, as distinct from policy risk to the product | D4 | − | C | Keelung District Prosecutors Office statement via [Forbes](https://www.forbes.com/sites/siladityaray/2026/07/28/taiwan-prosecutors-reportedly-detain-nvidia-staffer-in-china-ai-chip-smuggling-probe/) / Benzinga, 2026-07-28 |
 
 ### Downstream monetization
 
@@ -1244,6 +1489,29 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
    what the stocks do. Read the cash-flow statement this week, not the reaction.
    Separately, the ~$250B NVDA guarantee (Q5) is the largest single datapoint yet
    on *who* is absorbing the funding gap.
+   **[RESOLVED 07-29 — the falsifier fired and SPLIT, and the question is
+   retired in favour of a sharper one.]** Both raised capex. **MSFT +8%, META
+   −8%.** So "is a capex raise now a negative catalyst?" is the wrong question —
+   it was too coarse. The market did not price the capex, it priced the
+   **coverage** of the capex: MSFT paired record spend with **Azure accelerating
+   to +43% ex-FX** (against the pre-committed ~36% cc bogey) and was rewarded;
+   META paired the same spend with an **EPS miss ($6.18 vs ~$7.14)** and **FCF of
+   $784M** and was punished. Alphabet on 07-22 fits the sharpened version too —
+   it raised capex into its first negative quarterly FCF.
+   **The 07-27 confound resolved in the read's favour:** the FOMC was hawkish
+   (hold, but 9–3 with three dissents for a *hike*), which is a **common** shock
+   to both names and therefore cannot explain the **split between them**. It
+   weakens the absolute read and strengthens the relative one.
+   **The 07-22 FCF pre-commitment also fired:** META printed **$784M** of FCF —
+   not negative, but a collapse against $31.1B of quarterly capex, and CNBC
+   attributes part of the ~−10% move to exactly that. MSFT did not print negative
+   FCF. So D1's durability assumption is **not** rewritten, but it now has a
+   named condition attached.
+   **Successor question, pre-committed now:** *does a hyperscaler that raises
+   capex **and** posts accelerating revenue still get punished?* **Falsifier:**
+   AMZN on **07-30** raises capex, posts accelerating AWS growth, and sells off
+   anyway. If that happens, the "coverage" explanation fails too and this reverts
+   to a pure financing-regime read.
 5. **[NEW 07-22] Can OpenAI fund $750B?** The spend number rose $150B in one
    revision while its own CFO privately questions contract capacity (WSJ).
    The gap between committed compute and revenue is the single loudest D5

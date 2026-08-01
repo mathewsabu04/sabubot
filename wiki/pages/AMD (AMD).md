@@ -1,7 +1,7 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-07-29
+updated: 2026-08-01
 status: active-dossier
 ---
 
@@ -12,6 +12,129 @@ from AMD itself plus the [[AI Infrastructure Value Chain]] (AMD reframes that
 map: same upstream suppliers as [[Nvidia (NVDA)]] but **competing for the same
 scarce capacity**, and Nvidia moves from subject to chief rival). **Research,
 not advice** — position decisions are Mathew's.
+
+Snapshot history: [[AMD (AMD) Setup Snapshots]].
+
+## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
+
+**No driver changed status.** Eight verified or clearly labeled reported rows
+were appended to `Dossier Feed!A351:M358` from a 233-post roster rerun; the
+@TheTranscript_ portion remains partial because X rate-limited before its prior
+watermark.
+
+- **A1:** Amazon's Q2 AWS acceleration reinforces the existing demand backdrop,
+  not AMD-specific accelerator traction.
+- **A2/A5:** Samsung and SK hynix evidence confirms ongoing memory tightness and
+  HBM4 progress, but it does not identify AMD allocation or a signed final
+  Samsung supply contract.
+- **A4:** Arm data-center royalties more than doubled year over year, already
+  recorded as the quantified A4 re-test. This rerun confirms the source and
+  does not provide the second data point required to re-score A4.
+
+The off-thesis sweep found no newly verified AMD-specific disconfirming event.
+
+## Delta since the 07-29 KST run (run of 2026-07-29, US close) — MSFT/META prints, and an A4 threat gets its first number
+
+**No driver changed status, but A4 took its first quantified hit and it lands
+exactly on a pre-named falsifier.** From a 76-row batch (14 Confirmed / 62
+Reported / 0 Rumor) scraped through a live session after the Hermes bot's X pass
+failed. Most of the batch is NVDA-side and lives in [[Nvidia (NVDA)]]; what
+follows is only what reads to A1–A5.
+
+### 1. A4 — ARM data-centre royalties **more than doubled YoY**, which is the falsifier this dossier named
+
+The conviction read's "what would change the read" list has said since 07-21:
+**"ARM taking further hyperscaler CPU share (undermines A4, the funding leg)."**
+This is the first *quantified* datapoint against it.
+
+ARM Q1 FY27: **data-centre royalties more than doubled year over year**, total
+royalty revenue **$715M** vs $700.2M est, and the CEO on record that demand for
+the **Arm AGI CPU** "has continued to exceed our initial expectations."
+
+**Why it matters here and not just in the NVDA dossier:** A4 is not a
+nice-to-have — the conviction read explicitly calls the CPU franchise *"the
+quiet strength… what actually funds the AI ramp."* A4 is the **funding leg** of
+A1 and A2. An Arm-based server CPU taking hyperscaler share attacks the leg the
+whole AMD thesis leans on, and it does so in a segment (data-centre CPU) where
+AMD's record **46.2% x86 revenue share** is measured *against x86 only* — Arm
+share growth does not show up in that number at all.
+
+**Status: A4 stays Strengthening.** One doubling in a royalty line that starts
+from a small base is not enough to overturn record x86 share and a Venice launch
+into an Intel gap. **But the pre-committed re-test is now dated:** if AMD's
+**Aug 4** call shows server-CPU share flat-to-down *and* Arm posts a second
+consecutive doubling of data-centre royalties, **A4 moves to Contested**. That is
+written before the print, not after.
+
+*Price context: ARM fell **6% AH on the beat** — the datapoint was not rewarded,
+which says nothing about whether it is true.*
+
+### 2. A5 — three more cost datapoints, all the same direction, and one from a peer's P&L
+
+A5 is the driver where AMD buys scarce memory at rising prices to build GPUs its
+own CFO says run below corporate average. Everything new pushes the same way:
+
+- **QCOM's CEO named a "challenging memory and supply environment"** as a
+  headwind while guiding Q4 adj. EPS **$2.05–2.25 against $2.35** consensus.
+  **This is the most useful A5 datapoint in weeks** because it is not commentary
+  — it is the memory shortage arriving *inside a large fabless company's
+  guidance*. AMD buys into the same market with a worse mix.
+- **SK hynix realized blended DRAM ASP +~30% QoQ** on conventional-DRAM
+  strength. That is AMD's input cost, confirmed by the supplier.
+- **Samsung Electro-Mechanics is raising MLCC prices 30% from 2026-08-01**, and
+  **Unimicron raised 2026 ABF-substrate capex to NT$53.7B from NT$34.1B** (+58%)
+  citing long-lead equipment. Substrate and passive tightness is a second,
+  non-memory cost line on the same bill of materials.
+
+**A5 stays Contested** — but note the asymmetry building: every cost datapoint
+for four consecutive runs has pointed one way, while the offsetting evidence
+(CPU mix carrying corporate GM) will not be testable until **Aug 4**.
+
+### 3. A2 — SK hynix has now named ~10 LTA counterparties, and AMD is still not among them
+
+The 07-29 KST run logged SK hynix's LTAs with **~10 customers**. Today's call
+detail adds the **terms**: roughly **5-year** agreements that "go beyond simple
+volume commitments" and include **mechanisms that respond to price volatility**.
+
+Two readings, and they cut against each other:
+
+1. Price-adjusting LTAs **weaken the "locked-in cheap supply" bull case** for
+   whoever holds them — a contracted buyer is not insulated from the +30% ASP
+   move, only from *allocation* risk.
+2. But allocation risk is precisely AMD's binding constraint, and **AMD is still
+   not identified as one of the ~10.** Su said on 07-23 the Samsung HBM4 contract
+   was only *"almost reached."*
+
+**A2 stays Weakening / binding.** The pre-commitment from 07-27 holds and is now
+sharper: **a signed, dated Samsung HBM4 contract is the cleanest A2 resolver, and
+its continued absence past Aug 4 is itself informative** — Su put it within reach
+on record twelve days ago.
+
+### 4. A1 — indirect only, and it is a share-of-wallet positive
+
+Microsoft is a named Helios/Azure customer. MSFT guided **Q1 capex >$50B**, added
+**~1GW of capacity and 31 data centres** in the quarter, and said demand
+"continues to exceed available supply." That expands the pool AMD is competing
+for; it says nothing about AMD's share of it. **A1 unchanged**; the real test is
+the Aug 4 re-falsifier already on the books.
+
+### 5. Panel refresh — nothing AMD-owned was due
+
+`AMD-DC-REV` next moves on **Aug 4**. `META-CAPEX-Q` and `MSFT-CAPEX-Q` moved but
+are D1 metrics owned by [[Nvidia (NVDA)]]. No AMD-relevant threshold existed to
+breach — and per the standing rule, none was invented mid-run.
+
+### 6. Off-thesis sweep — the policy gap is now 28 days old
+
+**Section 232 Phase 2 is still unpublished, now 28 days past its 2026-07-01
+statutory report date**, with **memory chips and semiconductor manufacturing
+equipment** in the scope under discussion — i.e. exactly the cost line A5
+tracks. **AMD still has no driver that owns this** (gap named 07-27, re-flagged
+here for the third run running, per the standing-candidate rule).
+
+Also logged: the FOMC held at 3.50–3.75% **9–3 with three dissents for a hike**,
+and the 30-year UST hit **5.21%**. Not an AMD driver test — recorded so the tape
+into **Aug 4** is not misread as a verdict on the quarter.
 
 ## Delta since 2026-07-28 (run of 2026-07-29 KST) — SK hynix Q2 primary release
 
@@ -478,7 +601,7 @@ sector-wide sentiment rather than anything company-specific.
 | A1 AI accelerator traction | **Strengthening** *(moved from Contested 07-23 — tiebreaker fired)* | Demand side includes **all three frontier labs**: OpenAI 6GW, Meta 6GW, **Anthropic 2GW (Confirmed 07-22)**, plus Oracle 50k MI450s, $10B HUMAIN JV, Microsoft as a Helios/Azure customer. **Timing dispute now resolves toward AMD:** at the pre-committed tiebreaker (Su keynote, Jul 23) AMD said **Helios is in full production, shipments at end of Q3, ramping through Q4** — dated and on record. Residual: AMD said "MI450" and the disputed SKU is MI455X, so it is narrowed rather than formally closed. **Re-falsifier, pre-committed:** if the **Aug 4** Q2 call does not carry a Q3 data-center step-up consistent with end-of-Q3 shipments, A1 goes back to Contested. |
 | A2 Supply access           | **Weakening / binding constraint** | The real bottleneck. CoWoS + HBM sold out through 2026; Nvidia holds ~60% of CoWoS with top-3 >85%, leaving AMD fighting for ~15%. No disclosed AMD allocation. Commitments may exceed physical capacity to deliver. **[07-29] SK hynix now confirms HBM4 mass shipments, 2026 sold out and LTAs with ~10 customers**—the capacity backdrop is real, but this does not identify AMD as a contracted customer. Su said on 07-23 the Samsung HBM4 final contract is only **"almost reached"** (March MOU still the only signature), while SK Hynix committed multi-year HBM4 to Nvidia and Samsung committed HBM4/HBM4E + 2nm to Broadcom. AMD remains the only one of the three large accelerator buyers without a signed multi-year memory contract. |
 | A3 Software / ecosystem    | **Strengthening**                  | Historic bear case genuinely eroding: MLPerf Inference 6.0 put MI355X within single digits of B200; Training 6.0 showed 3.5x gain since MI300X. Still ~5–7% accelerator share vs Nvidia ~80%+.                       |
-| A4 CPU franchise           | **Strengthening**                  | Record 46.2% x86 server revenue share, 33.2% units; Turin >50% of server mix; Venice (2nm, 256-core) ships Q3-26 into an Intel gap (Diamond Rapids slipped to 2027). This funds the AI build.                        |
+| A4 CPU franchise           | **Strengthening** — *first quantified threat logged 07-29* | Record 46.2% x86 server revenue share, 33.2% units; Turin >50% of server mix; Venice (2nm, 256-core) ships Q3-26 into an Intel gap (Diamond Rapids slipped to 2027). This funds the AI build. **[07-29] ARM data-centre royalties more than DOUBLED YoY** with the CEO saying Arm AGI CPU demand exceeds expectations — the falsifier this dossier named on 07-21. Note AMD's 46.2% is share *of x86 only*, so Arm gains do not appear in it at all. Not enough to move the status from one doubling off a small base; **re-test pre-committed to Aug 4.** |
 | A5 Margins / economics     | **Contested — the catch**          | GM improving (55%→~56% guided) **but CFO explicitly says MI450 and MI308 run below corporate average**. AI mix is a margin *headwind* being offset by CPU, not a tailwind. HBM +20%, DRAM +130% YoY compounds it.    |
 
 **Net read:** AMD's story flipped from "can they win customers?" to "can they
@@ -514,8 +637,8 @@ driver is a dossier-schema change for a live session, not a headless run.
 ## Catalyst calendar
 
 - ~~Jul 23, 2026 — Lisa Su Advancing AI keynote~~ **DONE**: Helios in full production, shipments end of Q3, ramp through Q4; MI500 roadmap previewed; $1.4T accelerator TAM by 2030. **Moved A1 to Strengthening.**
-- **Jul 28–29, 2026 — FOMC.** ~33% market-implied odds of a **hike** (3.50–3.75% now; Sept hike odds ~82%; Chair Warsh, no forward guidance). **Not an AMD driver test** — logged so the tape into Aug 4 isn't misread as a verdict on the quarter.
-- **Jul 29–30, 2026 — MSFT / META / AMZN capex prints.** Reads A1 demand indirectly (share-of-wallet, not whether they're spending).
+- ~~Jul 28–29, 2026 — FOMC~~ **DONE:** held 3.50–3.75% but **9–3, with three dissents favouring a HIKE**; 30-yr UST hit **5.21%** (~19-yr high). Hawkish. **Not an AMD driver test** — logged so the tape into Aug 4 isn't misread as a verdict on the quarter.
+- ~~Jul 29, 2026 — MSFT / META capex prints~~ **DONE and they SPLIT:** both raised, **MSFT +8% / META −8%**. MSFT guided Q1 capex **>$50B**, added ~1GW and 31 data centres, Azure **+43% ex-FX**; META narrowed FY26 to **$130–145B** with Q2 capex **$31.1B** and FCF of just **$784M**, and declined to guide 2027 at all. Reads A1 indirectly (share-of-wallet expands); the resolution belongs to [[Nvidia (NVDA)]] open question 6. **AMZN Jul 30 still pending.**
 - ~~Jul 29, 2026 — SK hynix Q2 / `HBM-STATUS`~~ **DONE:** HBM4 mass shipments began in Q2; HBM4E samples completed in 1H26; 2026 supply is sold out, shortage expected through 2027; LTAs finalized with ~10 customers. This confirms tightness but not AMD allocation, so **A2 stays Weakening / binding**.
 - **Aug 4, 2026 — AMD Q2 2026 earnings. Now the A1 re-falsifier, pre-committed:** guide ~$11.2B (+46% YoY), GM ~56%. If Q3 guidance carries no data-center step-up consistent with end-of-Q3 Helios shipments, **A1 returns to Contested**. Also the A5 test: does corporate GM hold as MI450 mix arrives? **[ADDED 07-24] Now an A4 test too:** does AMD's record server-CPU share hold as Intel's DCAI re-accelerates (+59% YoY in Q2)?
 - **Q3 2026** — MI450 ramp begins; Oracle 50k-GPU supercluster; EPYC Venice launch
@@ -526,7 +649,8 @@ driver is a dossier-schema change for a live session, not a headless run.
 - **Undated / overdue — Section 232 Phase 2.** Commerce owed the President a report by **2026-07-01** on the data-center semiconductor market, deciding whether to escalate beyond the 25% advanced-computing-chip tariff live since 2026-01-15. **[UPDATED 07-28] Still no published outcome — now 27 days overdue.** The Phase-2 scope under discussion adds **memory chips and semiconductor manufacturing equipment**, i.e. the exact cost line A5 tracks. No AMD driver currently watches this.
 - **Jul 29, 2026 — FOMC decision.** Hike odds eased to ~1-in-3 (from ~40% on 07-23) on an oil pullback. Not an AMD driver test; logged so the tape into Aug 4 isn't read as a verdict on the quarter.
 - **Aug 1, 2026** — Korea full-July exports (`KR-SEMI-EXP`; Jul 1–20 interim ran +180.6% YoY). Reads A2/A5.
-- **Undated — a signed Samsung HBM4 supply contract** (Su: "almost reached", 07-23). The single cleanest A2 resolver; its absence past Aug 4 is itself a datapoint.
+- **Undated — a signed Samsung HBM4 supply contract** (Su: "almost reached", 07-23). The single cleanest A2 resolver; its absence past Aug 4 is itself a datapoint. **[SHARPENED 07-29]** SK hynix has now named **~10 LTA counterparties** on ~5-year terms with price-volatility mechanisms, and **AMD is not identified among them** — so the absence is now an absence against a known denominator.
+- **[NEW 07-29] Aug 4 also carries an A4 re-test.** ARM's data-centre royalties **more than doubled YoY** in Q1 FY27 — the first quantified instance of the "ARM takes hyperscaler CPU share" falsifier this dossier has listed since 07-21. **Pre-committed: if AMD's Aug 4 call shows server-CPU share flat-to-down *and* ARM posts a second consecutive doubling of data-centre royalties, A4 moves to Contested.**
 
 ## Evidence ledger
 
@@ -586,6 +710,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-27 | *Logged, NOT scored — **Rumor**:* **Samsung expanding Hwaseong DRAM capacity 15% by year-end** via line consolidation. Single-sourced Korean-media relay; no Samsung statement, no tier-1 outlet. Directionally consistent with documented Pyeongtaek/Hwaseong NAND→DRAM conversions (Digitimes), but the number is unverified. **It would be A2-supportive if true, which is exactly why it is not scored and not written to the panel.** Ages out **~2026-08-10** | A2 | (none) | **Rumor** | @jukan05 |
 | 2026-07-29 KST | **SK hynix 2Q26: HBM4 mass shipments began in Q2 and will ramp through 2H26; HBM4E samples completed in 1H; 2026 capacity is sold out with a shortage expected through 2027.** Long-term supply agreements are finalized with about **10 customers**, including strategic partners, to secure mid-to-long-term stability; DRAM ASP rose ~**30% QoQ**. **Read separately:** this confirms the physical HBM4 ramp but also makes allocations more valuable. AMD is not named and has no disclosed allocation or final Samsung contract, so it **does not improve A2**; it reinforces the supply constraint and A5 input-cost backdrop. | A2/A5 | − (AMD access) | C | [SK hynix 2Q26 release](https://www.prnewswire.com/news-releases/sk-hynix-announces-2q26-financial-results-302837085.html) |
 
+| 2026-07-29 | **SK hynix disclosed the *terms* of its ~10 long-term agreements:** roughly **5-year** contracts that "go beyond simple volume commitments" and include **mechanisms that respond to price volatility**. Two-sided for A2: price-adjusting LTAs mean a contracted buyer is insulated from **allocation** risk but *not* from the +30% ASP move — while **AMD is still not identified as one of the ~10**. Su said on 07-23 the Samsung HBM4 contract was only "almost reached." The absence now sits against a known denominator | A2 | − | C | SK hynix 2Q26 call, 2026-07-29 KST |
+
 ### Software / ecosystem (ROCm vs CUDA)
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
@@ -612,6 +738,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026 Q1 | **ARM servers >45% of datacenter CPU revenue** (IDC); ARM crossed **50% of hyperscaler CPU compute**; Graviton >50% of new AWS deployments | A4 | − | R | [Tom's Hardware](https://www.tomshardware.com/desktops/servers/arm-servers-capture-over-45-percent-of-data-center-market-revenue-gpu-clusters-and-high-end-ai-infrastructure-fuel-a-tectonic-shift-away-from-x86) |
 | 2026 | Nvidia projecting **~$20B Grace/Vera CPU revenue** (~4M units) — analysts note this would outsell AMD's *and* Intel's CPU revenue | A4 | − | R | [Tom's Hardware](https://www.tomshardware.com/pc-components/cpus/analyst-says-nvidia-poised-to-capture-two-thirds-of-the-x86-server-cpu-market-from-intel-and-amd-with-expected-usd20-billion-in-revenue-nvidia-is-already-on-track-to-deliver-4-million-vera-cpus-in-fy2027) |
 
+| 2026-07-29 | **ARM Q1 FY27: data-centre royalties MORE THAN DOUBLED YoY.** Total royalty revenue **$715M** (est. $700.2M), revenue $1.29B (est. $1.26B), adj. GM 98.1%. CEO on record: demand for the **Arm AGI CPU** "has continued to exceed our initial expectations." **This is the first quantified instance of the A4 falsifier this dossier named on 2026-07-21** ("ARM taking further hyperscaler CPU share undermines A4, the funding leg"). Note AMD's record **46.2% share is of x86 only** — Arm gains are invisible in that metric. *Price context: ARM −6% AH on the beat* | A4 | − | R | ARM Q1 FY27 release + CEO quote relay, 2026-07-29 |
+
 ### Margins / economics
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
@@ -630,6 +758,11 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-28 | **Cost pass-through is now confirmed at the consumer end of the same supply chain AMD buys from.** **Qualcomm notified customers of a double-digit price increase on all shipments after 2026-09-01** (customer letter, Bloomberg-relayed), citing wafer fab, assembly/test, **advanced packaging and substrates**, plus AI-driven capacity tightening; **MediaTek** flagship SoC increases corroborated by Digitimes. *Framing note: the feed said "Q3"; the letter applies to shipments after Sept 1.* **What it is:** corroboration that the input-cost curve behind A5 is still rising, from two companies competing with AMD for the same wafer/packaging/substrate capacity. **What it is not:** an AMD margin datapoint. The A5 test is unchanged — **does corporate GM hold ~56% as MI450 mix arrives, read on Aug 4** | A5 | − | R | Bloomberg via Android Central, igor'sLAB, XenoSpectrum; Digitimes |
 | 2026-07-24/25 | **Nvidia raised GeForce GPU kit prices 20–30%** to board partners on **GDDR7 3GB modules at $60–70 each**, extended from flagship to mainstream. *Framing note: the post called it 2026's third hike; outlets describe July as the **second** notification.* **Read-through is gaming, not data center** — logged as further evidence of DRAM cost reaching end products, and relevant to AMD's own Gaming segment rather than to MI-series margins | A5 | − (weak, gaming) | R | TechPowerUp, PC Gamer, TweakTown, TechTimes, Techaeris |
 | 2026-Q2 | Supporting the same cost read, from the triage's verification of the rows above: **TrendForce LPDDR5X ASPs +78–83% QoQ in Q2**, and **2nm wafers approaching $30,000**. AMD is a 2nm HPC customer ramping into both | A5 | − | R | TrendForce (via triage verification) |
+
+| 2026-07-29 | **QCOM's CEO names a "challenging memory and supply environment"** as a headwind while guiding FQ4 adj. EPS **$2.05–2.25 against $2.35** consensus; FQ3 revenue $9.95B **−4% YoY**, handset **−20% YoY**. **The strongest A5 read-across available** — this is not commentary about memory prices, it is the memory shortage landing *inside a large fabless company's guidance*. AMD buys the same scarce supply with an accelerator mix its own CFO says runs below corporate average | A5 | − | R | QCOM FQ3'26 release + call relay, 2026-07-29 |
+| 2026-07-29 | **SK hynix realized blended DRAM ASP +~30% QoQ** in 2Q26, driven by **conventional** DRAM pricing strength (not mix). Supplier-confirmed input cost for AMD. *Note the panel tension: `DRAM-CONTRACT` carries TrendForce forward contract growth decelerating to +13–18% QoQ while the largest supplier realized +30% — different instruments, flagged in [[Nvidia (NVDA)]]* | A5 | − | C | SK hynix 2Q26 call, 2026-07-29 KST |
+| 2026-07-29 | **Samsung Electro-Mechanics notified customers of a 30% MLCC price increase from 2026-08-01**, citing structural growth in electronics demand. Second component-cost line after memory; MLCCs sit on the same bill of materials as the accelerator boards | A5 | − | R | @jukan05 relaying the customer notice, 2026-07-28/29 |
+| 2026-07-29 | **Unimicron raised 2026 capex to NT$53.7B from NT$34.1B (+58%)** to buy long-lead ABF-substrate equipment; Q2 net profit rose **441x YoY**. **Macronix** separately raised 2026 capex to **NT$37.8B from NT$22B** with Q2 net profit **+706%**. Substrate/packaging tightness is a third non-memory cost line, and the capex response confirms it is capacity-bound rather than transient | A5/A2 | − (cost) / + (capacity coming) | R | Taiwan media via @dnystedt, 2026-07-29 |
 
 ### Policy / macro — *no owning driver (gap named 2026-07-27)*
 

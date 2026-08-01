@@ -8,7 +8,7 @@ them.
 ## Memory Reads
 
 - Read `USER.md` when user context or working preferences matter.
-- Start durable knowledge lookup at `wiki/index.md` and follow only relevant links if
+- Start durable knowledge lookup at `wiki/index.md` and follow only relevant links if 
   any.
 
 ## Memory Writes

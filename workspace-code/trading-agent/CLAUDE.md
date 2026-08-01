@@ -4,16 +4,21 @@ Guidance for Claude Code when working inside `workspace-code/trading-agent/`.
 For whole-repo context see the root [../../CLAUDE.md](../../CLAUDE.md); for the
 knowledge base see [../../wiki/CLAUDE.md](../../wiki/CLAUDE.md).
 
+Use `../../wiki/index.md` as shared long-term memory when relevant; follow only
+relevant links and its write workflow for durable facts, decisions, and
+relationships. This project's files remain authoritative for current behavior.
+
 ## What this is
 
 The **trading-research agent** — the logic half of `sabubot`. It gathers and
 triages investment evidence from the web and X/Twitter so Mathew can build
-conviction and decide for himself. It is packaged as two Claude Code skills:
+conviction and decide for himself. It is packaged as three Claude Code skills:
 
 ```
 trading-agent/
 ├── twitter-research/SKILL.md    ← the feed monitor (flow)
-└── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
+├── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
+└── setup-snapshot/SKILL.md      ← dated records for later outcome analysis
 ```
 
 **This directory is the source of truth.** The repo's `.claude/skills/` entries
@@ -23,9 +28,9 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
 > **Overriding guardrail: research, never advice.** Gather, verify, organize —
 > never give buy/sell/size/timing calls, never authenticate or transact as
 > Mathew, never open "signal group" / copy-trading scam links. This is written
-> into both skills; keep it intact in any edit.
+> into every skill; keep it intact in any edit.
 
-## The two skills and how they relate
+## The skills and how they relate
 
 - **`twitter-research`** — watches X sources through Mathew's own logged-in
   Chrome (the Claude-in-Chrome extension) and turns posts into triaged,
@@ -43,6 +48,11 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   *leading-indicator panel*, and a per-run *delta report* of which drivers
   moved. It writes durable pages into `wiki/pages/`. This is the **product**;
   the feed only decorates it.
+- **`setup-snapshot`** — turns the dossier's settled evidence into a small,
+  append-only dataset of dated thesis state, estimate revisions, valuation,
+  market behavior, catalysts, and later outcomes. It is for evaluating whether
+  patterns are descriptively useful; it never emits advice or an execution
+  instruction.
 
 The relationship: `twitter-research` is a fast discovery layer, but **every feed
 item must be traced to a primary/secondary source (the verification gate) before
@@ -61,6 +71,8 @@ framing check.
 
 Order of operations for a dossier run: **panel refresh → scrape → driver-filter
 → verify → price context → paste → report the delta → update wiki + memory.**
+When a setup-snapshot refresh is due, create it after the dossier update so it
+captures the frozen state reached by that run.
 
 ## Where the run state lives
 

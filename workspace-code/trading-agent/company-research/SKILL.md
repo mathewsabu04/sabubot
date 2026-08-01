@@ -141,7 +141,11 @@ against it.
    Chain.md`, and check mapped names that have gone quiet. Propose additions
    and dormancy flags in the run report — never edit the layers yourself. See
    "Ecosystem map maintenance" below.
-9. **Report the delta in chat.** Lead with **panel movement first**, then
+9. **Refresh a setup snapshot when due.** After the dossier is settled, invoke
+   `setup-snapshot` for its weekly or material-event row. It copies the settled
+   thesis and panel state, then records market/estimate fields and later
+   outcomes without making a trading recommendation.
+10. **Report the delta in chat.** Lead with **panel movement first**, then
    driver movement ("D2 supply: TSMC monthly +21% YoY, third consecutive month
    above 20%; Korea exports decelerating — panel says intact but slowing"),
    then the notable new datapoints, then open questions, then any **map
@@ -149,7 +153,7 @@ against it.
    for the batch and call out any datapoint whose price context came back *not
    yet reflected* or *contradicted*. Keep the full tables in the wiki and the
    sheet; chat gets the read.
-10. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
+11. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
     <Ticker> dossier update` entry to `log.md`.
 
 ## Verification gate (added 2026-07-21)

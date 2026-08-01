@@ -2,6 +2,46 @@
 
 Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
 
+## [2026-08-01] ingest | Roster rerun, verification, and Dossier Feed export
+
+Ran the `twitter-research` and `company-research` workflows. Collected 233
+exact-author posts across the seven-account NVDA/AMD roster; six profiles
+reached their prior watermarks, while @TheTranscript_ rate-limited before its
+watermark. Triaged the batch and appended eight verified or clearly labeled
+reported rows to `Dossier Feed!A351:M358` (five Confirmed, three Reported).
+No NVDA or AMD driver status changed. The off-thesis sweep found continuing
+China-export scrutiny and AI-infrastructure funding risk, but no new
+driver-specific evidence that cleared the verification gate.
+
+## [2026-08-01] ingest | Partial weekly X intake and first setup snapshots
+
+Collected 111 exact-author posts from the standing NVDA/AMD roster dated from
+2026-07-26, but marked the run partial after X rate-limited subsequent timeline
+reads. Verified only decision-relevant items: Amazon's reported AWS acceleration
+and $220B 2026 capital-spending plan reinforced existing demand evidence; the
+Microsoft print was already represented in the prior dossier run. The Moonshot
+cluster, full-July Korea export, and OpenAI-user claims did not meet the
+verification bar for a driver change. Created [[Nvidia (NVDA) Setup Snapshots]]
+and [[AMD (AMD) Setup Snapshots]] with frozen 2026-07-31 rows; estimates,
+valuation, and price-behavior fields remain explicitly unavailable pending an
+authorized provider.
+
+## [2026-08-01] maintenance | Workspace verification
+
+The workspace verification test was completed on 2026-08-01.
+
+## [2026-08-01] ingest | Project intake for Hermes and Trading Agent
+
+Registered `hermes/` and `workspace-code/trading-agent/` as connected workspace
+projects after a read-only documentation intake. Added project profiles and linked wiki
+summaries; no project implementation files changed.
+
+## [2026-07-31] setup | Workspace memory foundation
+
+Added the portable user profile, workspace routing page, schema, inbox, raw-source
+directory, project registry, skills directory, and outputs directory. Existing
+AI-infrastructure research pages and their evidence ledgers were preserved.
+
 ## [2026-07-23] ingest | AMD A1 resolves; Alphabet's capex raise gets sold
 
 Full run of both skills end to end. [[twitter-research]] scraped all 7 dossier
@@ -737,3 +777,70 @@ not-tallied note — **no layer edited**), `wiki/index.md`.
 ## [2026-07-29] ingest | AMD dossier update — SK hynix 2Q26 capacity read
 
 AMD follow-up to the evening NVDA batch, using the **SK hynix primary 2Q26 release** (2026-07-29 KST). **No AMD driver changed status.** The company confirms HBM4 mass shipments began in Q2, HBM4E samples completed in 1H, 2026 capacity is sold out with a shortage expected through 2027, and LTAs are finalized with about **10 customers**; DRAM ASP rose ~30% QoQ. The conclusion is deliberately narrow: it validates HBM tightness and the cost backdrop, but does not identify AMD as a contracted customer or disclose an AMD allocation. With Su still describing the Samsung contract as only “almost reached,” **A2 stays Weakening / binding**. `HBM-STATUS` has a Confirmed new observation but its sheet append remains deferred to a live session; no threshold is set, so no breach is claimed. Catalyst calendar updated: SK hynix Q2 is done; AMD Aug 4 and TSMC monthly revenue ~Aug 10 are next.
+
+## [2026-07-29] ingest | NVDA + AMD dossier update — MSFT/META prints; open question 6 resolved
+
+Full producer run (twitter-research → company-research) executed from a **live
+session** after the Hermes bot's `!run` failed on its X pass ("no page open in
+the research Chrome"). Scraped all 7 roster accounts via Mathew's own logged-in
+Chrome: **237 raw posts → 76 driver-filtered rows** pasted to
+`Dossier Feed!A275:M350` (sheet 273 → **349**, verified by gviz `count(C)`).
+**Confidence split: 14 Confirmed / 62 Reported / 0 Rumor** — the first
+zero-rumor batch in this ledger; earnings releases dominated the window.
+
+**No driver changed status in either dossier.** Two things did move:
+
+1. **[[Nvidia (NVDA)]] open question 6's pre-committed falsifier fired and
+   SPLIT.** MSFT and META both raised capex; **MSFT +8%, META −8%**. The
+   question ("is a capex raise now a negative catalyst?") is **retired as too
+   coarse** and replaced with a sharper, pre-committed successor: capex is
+   punished when it is *not* covered by visibly accelerating revenue. MSFT
+   beat this dossier's pre-committed **~36% cc Azure bogey at +43% ex-FX**;
+   META missed on EPS ($6.18 vs ~$7.14) with FCF of **$784M** against $31.1B of
+   quarterly capex and declined to guide 2027 capex at all. The 07-27 FOMC
+   confound **resolved in the read's favour** — a hawkish hold (9–3, three
+   dissents for a hike) is a *common* shock and cannot explain the *split*.
+   **Successor falsifier: AMZN on 07-30 raises capex, posts accelerating AWS,
+   and sells off anyway.**
+2. **[[AMD (AMD)]] A4 took its first quantified hit**, landing on a falsifier
+   named 07-21: **ARM data-centre royalties more than doubled YoY**. Status
+   held at Strengthening (one doubling off a small base), with an **Aug 4
+   re-test pre-committed**. Noted: AMD's record 46.2% share is **x86-only**, so
+   Arm gains are structurally invisible in it.
+
+**Deliberately not scored:** the MSFT FY27 capex marker (~$220B, set 07-21) is
+recorded **UNRESOLVED** — the company disclosed only "expected to grow YoY", and
+the $255–260B figure circulating in preview coverage **could not be traced to the
+release**. A marker that cannot be scored because the company declined to
+quantify is a finding about disclosure, not about capex.
+
+**Panel:** `META-CAPEX-Q` moved (Q2 2026 **$31.1B** incl. finance leases, +57%
+QoQ); `MSFT-CAPEX-Q` partially (Q1 FY27 guide **>$50B**; Q4 FY26 actual not in
+the captured material — flagged, not estimated); **`OPENAI-RR`'s PLATEAUED read
+is contradicted but not replaced** (OpenAI CFO told staff July ARR exceeded all
+of Q2 — CNBC — but gave **no number**, so no value row). A
+**panel-interpretation gap** was named and left for Mathew: `DRAM-CONTRACT`
+carries TrendForce forward contract growth decelerating to +13–18% QoQ while SK
+hynix realized **blended DRAM ASP +~30% QoQ** — different instruments, but the
+panel carries only the decelerating one.
+
+**Financing produced the run's most consequential datapoint for the fourth run
+running:** CoreWeave had to **sweeten a $2.6B loan** (spread widened up to
+1.25pp to **5.5pp** over benchmark, priced **97c vs 99c**, 5-yr CDS **up >50%
+this month**) — the second CDS-based datapoint in three days after NVDA's own on
+07-27. All five NVDA drivers still measure demand and supply; the gap is
+**restated, not patched** (a sixth driver is a schema change for Mathew).
+
+**Framing checks that changed a read:** MSFT extended data-centre useful life
+**15→25 years from FY27** (lowers depreciation, raises reported earnings)
+alongside future leases going **$197B → $329B**; the feed's META EPS consensus
+($7.22) drifted from CNBC's ($7.14); SK hynix's OP miss was **5.9%**, not the
+5.4% relayed; and the Taiwan prosecutors who detained an Nvidia employee
+**did not name Nvidia**, with the wider Supermicro probe dating to 06-29.
+
+Files touched: `wiki/pages/Nvidia (NVDA).md` (new delta section, catalyst
+calendar, open question 6 resolved, 15 ledger rows), `wiki/pages/AMD (AMD).md`
+(new delta section, A4 conviction-read row, catalyst calendar, 6 ledger rows),
+`wiki/pages/AI Infrastructure Value Chain.md` (**four queue tallies — ARM,
+Amphenol, Vertiv, FormFactor/Unimicron/Macronix — no layer edited**),
+`wiki/index.md`. Sheet: `Dossier Feed!A275:M350`.
