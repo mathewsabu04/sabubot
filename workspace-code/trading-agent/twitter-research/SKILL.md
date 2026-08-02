@@ -17,8 +17,11 @@ description: >-
 
 Watch an X (Twitter) source — a specific account, cashtag, keyword search, or
 list — and turn each new post into a clean, source-aware, triaged update the user
-can act on. Common use case: trading/investment research where the user gets
-signal from fintwit but the raw feed is buried in noise and scams.
+can act on. In this project, the simplified primary job is to scrape AI-infra /
+semiconductor flow, export useful posts to the `Dossier Feed` sheet, and surface
+the verified items that may matter to a large upside thesis. Common use case:
+trading/investment research where the user gets signal from fintwit but the raw
+feed is buried in noise and scams.
 
 This skill is about **ongoing monitoring**, not one-off pulls: pick a source,
 establish a watermark, and report each new post as it drops (optionally logging
@@ -55,6 +58,12 @@ These aren't legal boilerplate; they're what keeps this skill useful and safe.
 **There is one standing setup: the NVDA/AMD dossier feed** (see "Standing setup —
 NVDA/AMD dossier feed"), and it is *driver*-filtered, not sector-filtered. Start
 there unless the user names something else.
+
+For the standing setup, the default run is intentionally simple: scrape the
+roster, keep driver-relevant AI-infra posts, verify decision-relevant claims,
+append the rows to `Dossier Feed`, then report what changed by driver. Do not
+refresh the Indicator Panel or create setup snapshots from this skill unless
+Mathew explicitly asks for that extra work.
 
 The flow below is the generic pattern for a **broad news account the user names
 fresh** — seed, then go live — with an optional sector filter on top (see "Sector
@@ -651,18 +660,18 @@ Confidence as "never verified", not as "fine".
 - **L Price Context** — the one-clause market-reaction read per Step 5b, or
   `price context unavailable`. Only required for Confirmed/Reported rows.
 
-**Column M — Metric ID (appended 2026-07-21).** When a post reports a number
-that the [[company-research]] **Indicator Panel** tracks (TSMC monthly revenue,
-Korea chip exports, hyperscaler capex, AMD DC revenue, DRAM/NAND pricing…),
-stamp the panel's Metric ID here — `TSMC-REV-M`, `MSFT-CAPEX-Q`, etc. Leave it
-blank otherwise; most posts will be blank.
+**Column M — Metric ID (appended 2026-07-21; optional after 2026-08-02).** When
+a post reports a number that the [[company-research]] **Indicator Panel** tracks
+(TSMC monthly revenue, Korea chip exports, hyperscaler capex, AMD DC revenue,
+DRAM/NAND pricing…), stamp the panel's Metric ID here — `TSMC-REV-M`,
+`MSFT-CAPEX-Q`, etc. Leave it blank otherwise; most posts will be blank.
 
-This is a pointer, not a substitute. **The panel takes its value from the
-publisher, never from the tweet** — the tag only says "the feed saw this too",
-which is how the two artifacts get reconciled instead of quietly disagreeing.
-Where the post's number differs from the primary source's, that discrepancy is
-itself a finding (see the framing check, Step 5c) — report it rather than
-silently preferring either one.
+This is a pointer, not a substitute. **If the panel is refreshed, it takes its
+value from the publisher, never from the tweet** — the tag only says "the feed
+saw this too", which is how the two artifacts get reconciled instead of quietly
+disagreeing. Where the post's number differs from the primary source's, that
+discrepancy is itself a finding (see the framing check, Step 5c) — report it
+rather than silently preferring either one.
 
 **Run shape:** one-off pulls or seeds by default (scrape all 7 sequentially,
 one watermark per account); only wire into a live cron loop if the user asks.

@@ -1,24 +1,27 @@
 ---
 name: setup-snapshot
 description: >-
-  Create or refresh a versioned, research-only weekly setup snapshot for an
-  existing company dossier. Use this to turn verified thesis evidence, consensus
-  changes, price behavior, valuation, and catalysts into a comparable dated
-  record for later outcome analysis. It never issues a buy, sell, sizing, or
+  Create or refresh a versioned, research-only setup snapshot for an existing
+  company dossier only when explicitly requested. This workflow is paused by
+  default as of 2026-08-02; the normal trading-agent flow is Twitter scrape →
+  Dossier Feed export → dossier update. It never issues a buy, sell, sizing, or
   timing instruction.
 ---
 
 # Stock Setup Snapshot
+
+**Paused by default (2026-08-02).** Do not run this skill as part of a normal
+Twitter scrape or company dossier update. Use it only when Mathew explicitly
+asks for historical setup records, outcome analysis, or a snapshot refresh.
 
 Turn an existing conviction dossier into a small, repeatable historical dataset.
 The snapshot answers a narrower question than the dossier: **what was known,
 what did the market expect, and how was the stock behaving on this date?** It
 does not answer whether anyone should trade.
 
-One row is one ticker at one as-of date. The default cadence is weekly, with an
-additional row after every earnings release or material pre-announcement. Create
-snapshots only for companies that already have an active dossier; begin with
-NVDA and AMD.
+One row is one ticker at one as-of date. The old default cadence was weekly plus
+material events; that cadence is now inactive. Create snapshots only for
+companies that already have an active dossier and only after a direct request.
 
 ## Guardrails
 
@@ -34,10 +37,11 @@ NVDA and AMD.
   contemporaneous fields.
 - **Show missingness.** Write `unavailable` when a field cannot be sourced.
   Do not silently substitute a different measure or call it neutral.
-- **Use sources appropriate to the field.** Company filings and the Indicator
-  Panel own fundamentals; a licensed market-data source owns prices and
-  valuation; a documented consensus source owns estimates. A post may discover
-  a number but cannot be the sole source for a decision-relevant field.
+- **Use sources appropriate to the field.** Company filings own fundamentals; the
+  Indicator Panel may be referenced only if it has been explicitly refreshed.
+  A licensed market-data source owns prices and valuation; a documented
+  consensus source owns estimates. A post may discover a number but cannot be
+  the sole source for a decision-relevant field.
 
 ## Record location
 
@@ -56,8 +60,9 @@ the template is the contract and all unavailable fields remain explicit.
 - **Evidence trend:** `broadening` / `narrowing` / `mixed` / `unchanged` based
   on the last completed company-research run. State the number of independent
   confirmed or reported datapoints in the Notes field.
-- **Panel trend:** the relevant Indicator Panel trend labels and whether a
-  pre-committed threshold was breached.
+- **Panel trend:** if the Indicator Panel was explicitly refreshed for this
+  request, copy the relevant trend labels and whether a pre-committed threshold
+  was breached. Otherwise write `not refreshed`.
 - **Evidence freshness:** days since the newest driver-moving primary or
   reputable secondary datapoint. This prevents an old thesis from looking
   current.
@@ -99,10 +104,12 @@ the template is the contract and all unavailable fields remain explicit.
 
 ## Workflow
 
-1. Read the ticker's current dossier and the Indicator Panel. Copy driver
-   statuses, panel trends, threshold state, and links; do not re-score them.
-2. Determine the `as-of` timestamp. For a weekly row, use that day's US market
-   close. For an event row, use the first regular-session close after the event.
+1. Read the ticker's current dossier. If Mathew also requested a panel refresh,
+   read the Indicator Panel and copy trend labels, threshold state, and links;
+   otherwise mark panel fields `not refreshed`. Do not re-score them.
+2. Determine the `as-of` timestamp. For a requested dated row, use that day's US
+   market close. For an event row, use the first regular-session close after the
+   event.
 3. Collect expectations, valuation, and price data from the selected sources.
    Record their exact as-of dates, fiscal period, benchmark, and any unavailable
    value in Notes.

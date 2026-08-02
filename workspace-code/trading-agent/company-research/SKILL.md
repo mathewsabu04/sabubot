@@ -15,10 +15,13 @@ description: >-
 
 # Company Conviction Dossier
 
-Turn research into conviction the user can act on. The failure mode this skill
-exists to fix: headline feeds produce *coverage* ("here's what happened in
-tech") but no *position* ("here's what the evidence says about the 5 questions
-that decide this stock"). Conviction comes from the opposite shape of work:
+Turn research into conviction the user can act on. In the simplified 2026-08-02
+workflow, this skill starts from verified X/Twitter flow plus targeted web
+checks and asks: **did anything change the thesis enough that Mathew should pay
+attention?** The failure mode this skill exists to fix: headline feeds produce
+*coverage* ("here's what happened in tech") but no *position* ("here's what the
+evidence says about the 5 questions that decide this stock"). Conviction comes
+from the opposite shape of work:
 
 - **A small set of thesis drivers** — 4–6 falsifiable questions that actually
   determine the stock's direction over the user's horizon.
@@ -51,10 +54,10 @@ The unit of work is a **datapoint scored against a driver**, never a headline.
   without ever implying what to do about it.
 - **Honest nulls.** "No driver moved this run" is a valid and useful result.
   Never manufacture movement to justify the run.
-- **An unchanged metric is an observation, not a skipped row.** Panel metrics
-  get logged on their cadence whether or not the number moved. A flat month is
-  evidence; a missing month is a hole that quietly biases the series toward
-  whatever was eventful enough to get written down.
+- **Panel work is optional.** The Indicator Panel is no longer a mandatory part
+  of every dossier run. Use it only when Mathew asks for a panel refresh or when
+  a feed item directly points to a panel metric that needs primary-source
+  confirmation.
 
 ## The dossier model
 
@@ -99,15 +102,17 @@ against it.
 
 ## Running an update
 
-1. **Read the existing dossier first** (and `index.md`, and the indicator
-   panel). Know the current driver statuses, the newest ledger date, and which
-   panel metrics are due, so the run hunts for *changes*, not a re-derivation.
-2. **Refresh the indicator panel before touching the feed.** Any metric whose
-   next-release date has passed gets fetched from its primary source now — see
-   "Leading-indicator panel" below. The panel leads the run; the X feed
-   decorates it. Doing this second lets whatever happened to be loud on Twitter
-   set the agenda, which is the failure mode this whole skill exists to fix.
-3. **Fan out the gathering — delegate to cheaper models.** Spawn 1–3
+1. **Read the existing dossier first** (and `index.md`). Know the current driver
+   statuses, the newest ledger date, and the open questions so the run hunts for
+   *changes*, not a re-derivation.
+2. **Start with the Dossier Feed / X scrape.** Pull the newest driver-relevant
+   rows from the standing roster, or run `twitter-research` first if the feed has
+   not been scraped yet. The feed is the discovery surface; only verified items
+   can become dossier evidence.
+3. **Run a targeted web sweep.** Search for primary or high-quality secondary
+   sources behind the feed claims, plus one deliberate disconfirming sweep for
+   bearish/off-thesis evidence and candidate tickers the roster may miss.
+4. **Fan out the gathering only when useful.** Spawn 1–3
    `general-purpose` subagents (model: `sonnet` for structured gathering;
    `opus` if the run needs judgment-heavy synthesis), splitting along the
    value-chain map (e.g. supply side vs. demand/competition/policy). The
@@ -119,41 +124,40 @@ against it.
    source ranking (primary > reputable outlet > rumor, labeled — and the label
    must reflect the source they actually found, never how credible the claim
    sounds); an instruction to report single-sourced claims *as* single-sourced
-   rather than dropping or upgrading them; and the no-advice guardrail. Run them in parallel in the background and do other
-   work (or synthesis prep) while they run.
-4. **Filter hard.** Keep only datapoints that are (a) new relative to the
+   rather than dropping or upgrading them; and the no-advice guardrail. Run them
+   in parallel in the background and do other work (or synthesis prep) while
+   they run.
+5. **Filter hard.** Keep only datapoints that are (a) new relative to the
    ledger, (b) quantitative or verifiably factual, and (c) attributable to a
    driver. Drop vibes, unattributable "analysts say", and anything already
    logged.
-5. **Run the verification gate.** Every surviving datapoint that could move a
+6. **Run the verification gate.** Every surviving datapoint that could move a
    driver gets an explicit verification attempt and an earned Confidence label
    before it's scored — see "Verification gate" below. Nothing enters the ledger
    with an unearned label.
-6. **Add price context.** For each Confirmed/Reported survivor, fetch the
+7. **Add price context.** For each Confirmed/Reported survivor, fetch the
    affected ticker's reaction and fill the `Price Context` column — see
    "Price context" below.
-7. **Score and reconcile.** Append survivors to the ledger; update each
+8. **Score and reconcile.** Append survivors to the ledger; update each
    driver's status only when the evidence justifies it, and say *why* in the
    conviction read. Update the catalyst calendar (next earnings dates, policy
    deadlines, product milestones).
-8. **Reconcile the ecosystem map.** Tally names that showed up in this run's
+9. **Reconcile the ecosystem map.** Tally names that showed up in this run's
    verified evidence but sit on no layer of `pages/AI Infrastructure Value
    Chain.md`, and check mapped names that have gone quiet. Propose additions
    and dormancy flags in the run report — never edit the layers yourself. See
    "Ecosystem map maintenance" below.
-9. **Refresh a setup snapshot when due.** After the dossier is settled, invoke
-   `setup-snapshot` for its weekly or material-event row. It copies the settled
-   thesis and panel state, then records market/estimate fields and later
-   outcomes without making a trading recommendation.
-10. **Report the delta in chat.** Lead with **panel movement first**, then
-   driver movement ("D2 supply: TSMC monthly +21% YoY, third consecutive month
-   above 20%; Korea exports decelerating — panel says intact but slowing"),
-   then the notable new datapoints, then open questions, then any **map
-   proposals or dormancy flags** from step 8. Include the **confidence split**
-   for the batch and call out any datapoint whose price context came back *not
-   yet reflected* or *contradicted*. Keep the full tables in the wiki and the
-   sheet; chat gets the read.
-11. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
+10. **Refresh optional surfaces only when asked.** Do not refresh the Indicator
+   Panel or invoke `setup-snapshot` as part of the default run. If Mathew asks
+   for either, do it after the dossier is settled so it copies the verified
+   state rather than shaping it.
+11. **Report the delta in chat.** Lead with driver movement and the highest
+   signal verified datapoints, then open questions, price-context gaps, and any
+   **map proposals or dormancy flags** from step 9. Include the **confidence
+   split** for the batch and call out any datapoint whose price context came back
+   *not yet reflected* or *contradicted*. Keep the full tables in the wiki and
+   the sheet; chat gets the read.
+12. **Close the books:** update `index.md`, append a `## [YYYY-MM-DD] ingest |
     <Ticker> dossier update` entry to `log.md`.
 
 ## Verification gate (added 2026-07-21)
@@ -232,7 +236,12 @@ it as an observation about evidence vs. price and stop there. **Never** write
 as a recommendation — a divergence is a question to investigate, not a signal,
 and the buy/sell/size/timing call is never yours to make.
 
-## Leading-indicator panel (added 2026-07-21)
+## Optional leading-indicator panel (added 2026-07-21; paused by default 2026-08-02)
+
+The Indicator Panel is retained as a reference surface, but it is no longer part
+of the default dossier workflow. Refresh it only when Mathew explicitly asks, or
+when a feed item reports a panel-tracked metric and the primary source needs to
+be checked before promoting the item into the dossier.
 
 The evidence ledger is event-driven: it fills up when something is announced.
 That makes it **lagging** — by the time a result is a headline, it is in the
@@ -369,7 +378,7 @@ anonymously-sourced article everyone else recycled is `Rumor`, whatever the
 number. Mark `TOKEN-VOL` as a soft proxy in Notes every time; it is directionally
 interesting and not ledger-grade.
 
-### Running a panel refresh
+### Running a panel refresh when requested
 
 1. Check the Release Calendar block for metrics whose `Next Release` has passed.
 2. Fetch each from its **primary** source — TSMC IR, MOTIE, the filing — not
