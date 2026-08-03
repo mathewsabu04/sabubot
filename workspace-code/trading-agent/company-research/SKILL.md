@@ -148,9 +148,8 @@ against it.
    and dormancy flags in the run report — never edit the layers yourself. See
    "Ecosystem map maintenance" below.
 10. **Refresh optional surfaces only when asked.** Do not refresh the Indicator
-   Panel or invoke `setup-snapshot` as part of the default run. If Mathew asks
-   for either, do it after the dossier is settled so it copies the verified
-   state rather than shaping it.
+   Panel as part of the default run. If Mathew asks for it, do it after the
+   dossier is settled so it copies the verified state rather than shaping it.
 11. **Report the delta in chat.** Lead with driver movement and the highest
    signal verified datapoints, then open questions, price-context gaps, and any
    **map proposals or dormancy flags** from step 9. Include the **confidence

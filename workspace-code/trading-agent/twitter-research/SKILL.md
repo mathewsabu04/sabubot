@@ -62,8 +62,8 @@ there unless the user names something else.
 For the standing setup, the default run is intentionally simple: scrape the
 roster, keep driver-relevant AI-infra posts, verify decision-relevant claims,
 append the rows to `Dossier Feed`, then report what changed by driver. Do not
-refresh the Indicator Panel or create setup snapshots from this skill unless
-Mathew explicitly asks for that extra work.
+refresh the Indicator Panel from this skill unless Mathew explicitly asks for
+that extra work.
 
 The flow below is the generic pattern for a **broad news account the user names
 fresh** — seed, then go live — with an optional sector filter on top (see "Sector

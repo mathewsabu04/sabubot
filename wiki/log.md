@@ -2,6 +2,21 @@
 
 Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
 
+## [2026-08-02] dossier seed | Microsoft and Amazon
+
+Created [[Microsoft (MSFT)]] and [[Amazon (AMZN)]] as active conviction
+dossiers from already-verified AI-infra evidence in the Dossier Feed, NVDA/AMD
+read-through notes, and primary company releases. No fresh scrape was run.
+MSFT is framed as the cleanest current "AI capex covered by visible revenue"
+case: FY26 Q4 revenue $90.007B, Microsoft Cloud $59.3B (+27%), Azure +43%,
+commercial RPO $678B (+84%), and >30M M365 Copilot paid seats, with capex,
+leases, useful-life accounting, and OpenAI dependency as the main risks. AMZN is
+framed as positive but more two-sided: AWS Q2 sales $42.2B (+37%) to a $169B
+run rate, AWS AI and chips each above $25B run rates, and Trainium multi-GW lab
+commitments, offset by TTM FCF outflow of $7.6B from AI-related P&E spend and a
+large Anthropic-related non-operating gain in net income. Updated `index.md` to
+link both dossiers.
+
 ## [2026-08-01] ingest | Roster rerun, verification, and Dossier Feed export
 
 Ran the `twitter-research` and `company-research` workflows. Collected 233
@@ -844,3 +859,19 @@ calendar, open question 6 resolved, 15 ledger rows), `wiki/pages/AMD (AMD).md`
 `wiki/pages/AI Infrastructure Value Chain.md` (**four queue tallies — ARM,
 Amphenol, Vertiv, FormFactor/Unimicron/Macronix — no layer edited**),
 `wiki/index.md`. Sheet: `Dossier Feed!A275:M350`.
+## [2026-08-02] ingest | NVDA + AMD partial X catch-up
+
+Ran the simplified trading-agent workflow from Codex: X roster scrape -> driver
+filter -> verification -> `Dossier Feed` export -> dossier delta. Deep scrape
+captured **82 raw posts**; six accounts hit the scroll limit before reaching the
+bot's stale watermarks, so coverage is partial and only @dylan522p's watermark
+was advanced. Appended **20 triaged rows** to `Dossier Feed!A359:M378`.
+Confidence split: **5 Confirmed / 9 Reported / 5 Rumor / 1 Opinion**.
+
+**No driver changed status** in [[Nvidia (NVDA)]] or [[AMD (AMD)]]. Main reads:
+AMZN's **+15%** post-earnings reaction sharpens NVDA open question 6's capex
+coverage framing versus META's selloff; DLR supports the quality of AI demand
+by locating large capacity with investment-grade hyperscalers; TSMC/Korea/
+TEL/Kioxia/Ardentec rows reinforce a tight supply chain; MediaTek and Qualcomm
+custom-silicon rows keep the AMD/NVDA ASIC-competition threat alive. Indicator
+Panel and setup snapshots were not run.

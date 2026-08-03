@@ -19,7 +19,7 @@ packaged as three Claude Code skills:
 trading-agent/
 ├── twitter-research/SKILL.md    ← the feed monitor (flow)
 ├── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
-└── setup-snapshot/SKILL.md      ← paused historical records, only on request
+└── analysis-agent/SKILL.md      ← dossier analysis → action-agent inputs
 ```
 
 **This directory is the source of truth.** The repo's `.claude/skills/` entries
@@ -49,34 +49,60 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   (falsifiable questions), a dated/sourced/quantified *evidence ledger*, and a
   per-run *delta report* of which drivers moved. It writes durable pages into
   `wiki/pages/`. This is the **durable research artifact** behind the feed.
-- **`setup-snapshot`** — paused as of 2026-08-02. Keep the skill for historical
-  analysis if Mathew explicitly asks for it, but do not run it as part of the
-  default workflow.
+- **`analysis-agent`** — reads existing dossiers, ledgers, and related wiki
+  pages to produce a research-only judgment report: driver strength, freshness,
+  confidence mix, contradictions, price context, and structured inputs for a
+  future policy/action agent. It does **not** issue buy/sell/size/timing calls.
 
 The simplified relationship: `twitter-research` finds and exports the flow;
 `company-research` promotes only the verified, driver-relevant items into
-dossiers. **Every feed item must be traced to a primary/secondary source (the
-verification gate) before it can move a driver** in a dossier. The X feeds are
-never evidence on their own.
+dossiers; `analysis-agent` interprets the current dossier state and prepares
+action-agent inputs. **Every feed item must be traced to a primary/secondary
+source (the verification gate) before it can move a driver** in a dossier. The X
+feeds are never evidence on their own.
 
 ## Running them
 
-Invoke with `/twitter-research` or `/company-research` (or just describe the
-task — their `description` fields trigger them). **Read the relevant `SKILL.md`
-before running** — both encode hard-won operational detail that is easy to get
-wrong: browser scrape mechanics (X's virtualized feed, `computer`-tool scroll,
-clipboard↔`pbpaste`/`pbcopy` transfer), Google-Sheets paste gotchas, the
-per-account watermark discipline, the Step-5 verification gate, and the Step-5c
-framing check.
+Invoke with `/twitter-research`, `/company-research`, or `/analysis-agent` (or
+just describe the task — their `description` fields trigger them). **Read the
+relevant `SKILL.md` before running** — the skills encode hard-won operational
+detail that is easy to get wrong: browser scrape mechanics (X's virtualized
+feed, `computer`-tool scroll, clipboard↔`pbpaste`/`pbcopy` transfer),
+Google-Sheets paste gotchas, the per-account watermark discipline, the Step-5
+verification gate, the Step-5c framing check, and the analysis/action-agent
+boundary.
 
 Order of operations for a normal run: **scrape → driver-filter → verify → price
 context → paste to `Dossier Feed` → update dossier → report the delta → update
-wiki + memory.** Indicator Panel refreshes and setup snapshots are opt-in or
-special-purpose work, not default run steps.
+wiki + memory.** Indicator Panel refreshes are opt-in special-purpose work, not
+default run steps.
+
+Order of operations for an analysis run: **read dossier → read `Dossier Feed` →
+audit evidence freshness/confidence → find contradictions/blind spots → assess
+driver state → emit action-agent inputs.** Analysis runs do not create
+buy/sell/size/timing recommendations; the future action agent owns policy-rule
+evaluation and order execution.
+
+## Run output preference
+
+For normal requested runs, the deliverable is the **chat read**, not an
+`outputs/` report file. After a run, analyze the gathered and verified
+information directly for Mathew:
+
+- what changed since the last dossier/feed state
+- new insights by driver
+- names/tickers worth further research, framed as candidates/watchlist ideas,
+  not buy/sell/size/timing recommendations
+- confidence split, contradictions, missing datapoints, and next catalysts
+
+Only write `outputs/` artifacts when Mathew explicitly asks for a file export or
+when an automation needs a machine-readable status record. Otherwise keep durable
+state in the Google Sheet and wiki, and give Mathew the concise judgment read in
+chat.
 
 ## Where the run state lives
 
-Neither skill is self-contained — the parts that change every run live outside
+The skills are not self-contained — the parts that change every run live outside
 these files:
 
 - **Google Sheet — "First Squawk Live Log"** (id

@@ -1,7 +1,7 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-08-01
+updated: 2026-08-02
 status: active-dossier
 ---
 
@@ -14,6 +14,28 @@ scarce capacity**, and Nvidia moves from subject to chief rival). **Research,
 not advice** — position decisions are Mathew's.
 
 Snapshot history: [[AMD (AMD) Setup Snapshots]].
+
+## Delta since 2026-08-01 (run of 2026-08-02) - partial X catch-up
+
+**No AMD driver changed status.** The X pass captured **82 raw posts** and
+appended **20 triaged rows** at `Dossier Feed!A359:M378`
+(**5 Confirmed / 9 Reported / 5 Rumor / 1 Opinion**). Coverage is partial
+because six accounts hit the scroll limit before reaching the bot's stale
+watermarks.
+
+- **A1/A3:** MediaTek and Qualcomm custom-silicon rows are the most relevant AMD
+  evidence in the batch. MediaTek's **$2B+ 2026 AI data-center ASIC** target is
+  Confirmed; Qualcomm's custom data-center silicon ramp is Reported. Both keep
+  the accelerator-share threat alive, but neither is AMD-specific enough to
+  re-score A1 or A3 before AMD's own print.
+- **A2/A5:** TSMC capacity, Korea exports, Samsung LTA/price posts, and Kioxia /
+  TEL / Ardentec datapoints all reinforce the same tight supply and input-cost
+  backdrop. That is relevant to AMD allocation and margins, but the rows do not
+  identify AMD HBM allocation or a signed final Samsung contract.
+- **A4:** no new AMD CPU-franchise evidence. The pre-committed Aug 4 earnings
+  test remains the next real A4 check.
+
+No Indicator Panel refresh and no setup snapshot were run.
 
 ## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
 

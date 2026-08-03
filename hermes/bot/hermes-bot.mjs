@@ -1,7 +1,7 @@
 // Hermes interactive Discord bridge.
 //
 // Connects to Discord's gateway and, for messages FROM the owner in one of the
-// configured channels, shells out to headless `claude -p` and posts the reply
+// configured channels, shells out to headless Codex/Claude and posts the reply
 // back. Routes by channel:
 //   • hermesChannelId  -> Hermes lane: read-only over the sabubot repo, carry
 //                         never originate, research-never-advice.
@@ -11,8 +11,8 @@
 // their threads. Everything else is ignored.
 //
 // One conversation per Discord thread: a message posted in a configured channel
-// opens a NEW thread off it and starts a FRESH claude session there. Messages
-// inside that thread continue that session via claude's --resume. `!reset`
+// opens a NEW thread off it and starts a FRESH session there. Messages inside
+// that thread continue that session. `!reset`
 // inside a thread drops its context without leaving the thread.
 //
 // Config (all outside the vault):
@@ -45,9 +45,13 @@ const MAX_DISCORD_CHARS = 1900;
 const THREAD_ARCHIVE_MINUTES = 1440;   // 24h of quiet, then Discord archives it
 const MAX_THREAD_NAME = 90;            // Discord's cap is 100
 
-// Pinned so the bot doesn't silently drift with the CLI's default model.
-// Override with $HERMES_CLAUDE_MODEL if you need a one-off.
-const CLAUDE_MODEL = process.env.HERMES_CLAUDE_MODEL?.trim() || 'claude-opus-5';
+// Regular read-only Discord chat uses Codex/Terra. Producer lanes still use the
+// Claude CLI path because they rely on Claude-specific tool allowlists.
+const CODEX_BIN = process.env.HERMES_CODEX_BIN?.trim() || '/Applications/ChatGPT.app/Contents/Resources/codex';
+const CODEX_MODEL = process.env.HERMES_CODEX_MODEL?.trim() || 'gpt-5.6-terra';
+
+// Override with $HERMES_CLAUDE_MODEL if you need a one-off producer model.
+const CLAUDE_MODEL = process.env.HERMES_CLAUDE_MODEL?.trim() || 'opus';
 
 // ---- config loading ---------------------------------------------------------
 function firstMeaningfulLine(text) {
@@ -74,6 +78,15 @@ function loadSessions() {
 function saveSessions(s) {
   try { writeFileSync(SESSIONS_FILE, JSON.stringify(s, null, 2), { mode: 0o600 }); }
   catch (e) { console.error('could not persist sessions:', e.message); }
+}
+function sessionFor(channelId, engine) {
+  const s = sessions[channelId];
+  return s && typeof s === 'object' && s.engine === engine ? s.id : undefined;
+}
+function rememberSession(channelId, engine, id) {
+  if (!id) return;
+  sessions[channelId] = { engine, id };
+  saveSessions(sessions);
 }
 function writeJsonFile(file, data) {
   writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });
@@ -167,6 +180,7 @@ const BRIEF_MODE = {
   allowedTools: ['Read', 'Grep', 'Glob'],
   system: BRIEF_SYSTEM,
   timeoutMs: 6 * 60_000,
+  search: false,
 };
 
 const RESEARCH_MODE = {
@@ -224,10 +238,10 @@ const TRIAGE_MODE = {
 
 function modeForChannel(channelId) {
   if (channelId === CONFIG.hermesChannelId) {
-    return { name: 'Hermes', cwd: REPO_ROOT, allowedTools: ['Read', 'Grep', 'Glob'], system: HERMES_SYSTEM };
+    return { name: 'Hermes', cwd: REPO_ROOT, allowedTools: ['Read', 'Grep', 'Glob'], system: HERMES_SYSTEM, search: false };
   }
   if (channelId === CONFIG.generalChannelId) {
-    return { name: 'General', cwd: GENERAL_WORKDIR, allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], system: GENERAL_SYSTEM };
+    return { name: 'General', cwd: GENERAL_WORKDIR, allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], system: GENERAL_SYSTEM, search: true };
   }
   return null;
 }
@@ -268,6 +282,70 @@ function runClaude(mode, prompt, sessionId) {
       } catch (e) {
         return res({ ok: false, text: `⚠️ could not parse claude output: ${e.message}` });
       }
+    });
+  });
+}
+
+function parseCodexJsonl(stdout) {
+  let threadId = null;
+  let agentText = '';
+  for (const line of stdout.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('{')) continue;
+    try {
+      const event = JSON.parse(trimmed);
+      if (event.type === 'thread.started' && event.thread_id) threadId = event.thread_id;
+      if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
+        agentText = event.item.text || agentText;
+      }
+    } catch {}
+  }
+  return { threadId, agentText };
+}
+
+function runCodex(mode, prompt, sessionId) {
+  return new Promise((res) => {
+    mkdirSync(RUNS_DIR, { recursive: true });
+    const outputFile = join(RUNS_DIR, `codex-last-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
+    const fullPrompt = [
+      mode.system,
+      '',
+      `Allowed tool categories for this lane: ${mode.allowedTools.join(', ')}.`,
+      'Follow those lane limits even if other local tools are available.',
+      '',
+      prompt,
+    ].join('\n');
+
+    const args = ['--ask-for-approval', 'never', '--sandbox', 'read-only', '-C', mode.cwd];
+    if (mode.search) args.push('--search');
+    args.push('exec');
+    if (sessionId) args.push('resume', sessionId);
+    args.push(
+      '--model', CODEX_MODEL,
+      '--skip-git-repo-check',
+      '--output-last-message', outputFile,
+      '--json',
+      fullPrompt,
+    );
+
+    execFile(CODEX_BIN, args, {
+      cwd: mode.cwd,
+      timeout: mode.timeoutMs || CLAUDE_TIMEOUT_MS,
+      maxBuffer: 32 * 1024 * 1024,
+      env: process.env,
+    }, (err, stdout, stderr) => {
+      if (err && err.killed) return res({ ok: false, text: '⚠️ Timed out before Hermes finished. Try a narrower question.' });
+      if (err && !stdout) return res({ ok: false, text: `⚠️ codex error: ${(stderr || err.message).slice(0, 500)}` });
+
+      const parsed = parseCodexJsonl(stdout);
+      let text = parsed.agentText;
+      if (existsSync(outputFile)) {
+        try { text = readFileSync(outputFile, 'utf8').trim() || text; }
+        catch {}
+      }
+      try { rmSync(outputFile, { force: true }); } catch {}
+      if (err && !text) return res({ ok: false, text: `⚠️ codex error: ${(stderr || err.message).slice(0, 500)}` });
+      return res({ ok: true, text: text || '(no output)', sessionId: parsed.threadId || sessionId });
     });
   });
 }
@@ -443,7 +521,7 @@ async function runTwitter(channel, ui) {
   const r = await runClaude(TRIAGE_MODE, prompt, undefined);
   if (r.ok) {
     saveWatermarks(scrape.nextWatermarks);   // only now are these posts accounted for
-    if (r.sessionId) { sessions[channel.id] = r.sessionId; saveSessions(sessions); }
+    rememberSession(channel.id, 'claude', r.sessionId);
   }
 
   p.done(`🐦 **X pass** · ${scrape.posts.length} new posts · ${humanMinutes(p.elapsed())}`);
@@ -535,7 +613,7 @@ async function runResearch(channel, ticker, extra, ui, evidenceFile) {
   const r = await runClaude(RESEARCH_MODE, prompt, undefined);
   // Hand the transcript to the thread so follow-ups can interrogate the run —
   // under Hermes rules, since a follow-up message runs in the Hermes lane.
-  if (r.ok && r.sessionId) { sessions[channel.id] = r.sessionId; saveSessions(sessions); }
+  if (r.ok) rememberSession(channel.id, 'claude', r.sessionId);
 
   p.done(`🔬 **company-research — ${ticker}** · ${humanMinutes(p.elapsed())}`);
   await post(channel, r.text);
@@ -612,7 +690,7 @@ async function runBrief(channel, what) {
       `The ${what} run just finished. Compose the dispatch read for it.`,
       `Today is ${new Date().toISOString().slice(0, 10)}.`,
     ].join('\n');
-    const r = await runClaude(BRIEF_MODE, prompt, undefined);
+    const r = await runCodex(BRIEF_MODE, prompt, undefined);
     p.done(`📨 **Hermes read** · ${humanMinutes(p.elapsed())}`);
     await post(channel, r.text);
 
@@ -739,8 +817,8 @@ client.on(Events.MessageCreate, async (msg) => {
       typing = setInterval(() => channel.sendTyping().catch(() => {}), 8000);
       // Read the session at run time, not queue time, so back-to-back messages
       // in one thread chain instead of racing the same --resume.
-      const r = await runClaude(mode, content, sessions[channel.id]);
-      if (r.ok && r.sessionId) { sessions[channel.id] = r.sessionId; saveSessions(sessions); }
+      const r = await runCodex(mode, content, sessionFor(channel.id, 'codex'));
+      if (r.ok) rememberSession(channel.id, 'codex', r.sessionId);
       for (const part of chunk(r.text)) { await channel.send(part); }
     } catch (e) {
       console.error('handler error:', e);

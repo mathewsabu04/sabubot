@@ -1,7 +1,7 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-08-01
+updated: 2026-08-02
 status: active-dossier
 ---
  
@@ -14,6 +14,36 @@ this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
 
 Snapshot history: [[Nvidia (NVDA) Setup Snapshots]].
+
+## Delta since 2026-08-01 (run of 2026-08-02) - partial X catch-up
+
+**No driver changed status.** The simplified workflow ran as intended:
+X roster scrape -> driver filter -> verification -> `Dossier Feed` export.
+The deep scrape captured **82 raw posts** and appended **20 triaged rows** at
+`Dossier Feed!A359:M378` (**5 Confirmed / 9 Reported / 5 Rumor / 1 Opinion**).
+Coverage is partial: six accounts hit the scroll limit before reaching the
+bot's stale watermarks, so only @dylan522p's watermark was advanced.
+
+- **D1 demand:** the cleanest new read is the capex-reaction split getting
+  sharper, not broader. AMZN rallied **+15%** after earnings as investors
+  rewarded AWS/capex growth, while META remains the punished comparison case:
+  compute demand is real, but capex without visible earnings/FCF coverage is
+  still penalized. DLR adds a quality read: large AI capacity is still
+  concentrated with investment-grade hyperscalers, not only speculative
+  neoclouds.
+- **D2 supply:** TSMC advanced-node capacity, Korea semiconductor exports,
+  Ardentec testing, TEL/Kioxia memory-equipment reads, and Korea DRAM/NAND price
+  posts all point toward a still-tight supply chain. This reinforces D2 but does
+  not move it; several rows are Reported or Rumor and need primary-source
+  follow-up before they can carry more weight.
+- **D3 competition:** MediaTek and Qualcomm custom-silicon datapoints keep the
+  ASIC threat alive. They pressure the long-run share story, but they do not
+  newly falsify NVDA dominance.
+- **D5 monetization:** Meta Business Agent crossing **1M active businesses** is
+  Confirmed and useful, but it is not enough to offset the same run's META
+  capex/FCF concern.
+
+No Indicator Panel refresh and no setup snapshot were run.
 
 ## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
 

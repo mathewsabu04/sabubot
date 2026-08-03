@@ -1,14 +1,14 @@
 # Hermes interactive Discord bot
 
 An always-on bridge: it listens on Discord's gateway and, for messages **from
-you** in one of **two configured channels**, shells out to headless `claude -p`
+you** in one of **two configured channels**, shells out to headless Codex/Claude
 and posts the reply back. Routes by channel:
 
 | Channel | Mode | What it can do |
 |---|---|---|
-| `hermesChannelId` (your briefs channel) | **Hermes lane** | Reads the sabubot repo (dossiers, `wiki/log.md`, memory) and answers / composes briefs. Carry-only: no web, no verification, no thesis/panel edits, research-never-advice. Tools: `Read Grep Glob`. |
-| `hermesChannelId` + `!run` / `!twitter` / `!research` | **Producer lane** | Scrapes X and/or runs the real `company-research` skill, and writes the wiki. See [Running the producers](#running-the-producers-from-discord). |
-| `generalChannelId` | **General assistant** | Ask anything; can `WebSearch`/`WebFetch`. Runs in a neutral workdir, not the trading context. |
+| `hermesChannelId` (your briefs channel) | **Hermes lane** | Uses Codex `gpt-5.6-terra` in read-only mode. Reads the sabubot repo (dossiers, `wiki/log.md`, memory) and answers / composes briefs. Carry-only: no web, no verification, no thesis/panel edits, research-never-advice. |
+| `hermesChannelId` + `!run` / `!twitter` / `!research` | **Producer lane** | Uses the existing Claude CLI producer path for write-capable skill runs. Scrapes X and/or runs the real `company-research` skill, and writes the wiki. See [Running the producers](#running-the-producers-from-discord). |
+| `generalChannelId` | **General assistant** | Uses Codex `gpt-5.6-terra` in read-only mode with web search enabled. Runs in a neutral workdir, not the trading context. |
 
 It responds **only to your user id**, **only in those two channels** (and threads
 underneath them). Everything else is ignored.
@@ -139,10 +139,15 @@ a failed run re-reads those posts instead of losing them.
 - **This reads X's page structure**, which X reshuffles periodically. When they
   do, extraction breaks and needs a patch. Not if — when.
 
-**Model:** pinned to `claude-opus-5` via `--model`, so the bot doesn't silently
-drift when the CLI's default changes. Override for a one-off run with
-`HERMES_CLAUDE_MODEL=<model-id> node hermes-bot.mjs`; to change it permanently,
-edit `CLAUDE_MODEL` in [hermes-bot.mjs](hermes-bot.mjs) and restart the agent.
+**Models:** regular Hermes/general Discord chat and post-run Hermes briefs use
+Codex `gpt-5.6-terra` via `codex exec`. Override with
+`HERMES_CODEX_MODEL=<model-id> node hermes-bot.mjs`.
+
+Producer commands (`!run`, `!twitter`, `!research`) still use the Claude CLI
+`opus` alias because those write-capable runs rely on Claude-specific tool
+allowlists. Override with `HERMES_CLAUDE_MODEL=<model-id> node hermes-bot.mjs`.
+To change either default permanently, edit `CODEX_MODEL` or `CLAUDE_MODEL` in
+[hermes-bot.mjs](hermes-bot.mjs) and restart the agent.
 
 ## What only you can do (one-time Discord setup)
 
