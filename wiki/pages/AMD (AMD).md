@@ -1,7 +1,7 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-08-02
+updated: 2026-08-03
 status: active-dossier
 ---
 
@@ -13,7 +13,23 @@ map: same upstream suppliers as [[Nvidia (NVDA)]] but **competing for the same
 scarce capacity**, and Nvidia moves from subject to chief rival). **Research,
 not advice** — position decisions are Mathew's.
 
-Snapshot history: [[AMD (AMD) Setup Snapshots]].
+## Delta since 2026-08-02 (run of 2026-08-03) - in-chat runner and shadow discovery
+
+**No AMD driver changed status.** The latest batch did not add a direct AMD
+customer, shipment, gross-margin, or server-share datapoint. It did reinforce
+the same risk stack already in the dossier: scarce inputs and margin pressure.
+
+- **A2 supply access:** DRAM/HBM sold-out commentary and Apple memory-cost
+  pressure support the view that AMD is buying into a scarce-input cycle. They
+  do not prove AMD-specific CoWoS/HBM allocation improved.
+- **A5 margins:** memory-cost pressure remains negative for accelerator
+  economics unless AMD can pass it through or offset it with CPU margin. No new
+  AMD gross-margin print landed in this run.
+- **A1/A4:** unchanged pending the Aug 4 Q2 earnings test: Helios/MI450 timing
+  needs to show up in Q3 data-center guidance, and server-CPU momentum needs to
+  hold after Intel's stronger DCAI print.
+
+**Price context:** no AMD-specific price-context row was refreshed.
 
 ## Delta since 2026-08-01 (run of 2026-08-02) - partial X catch-up
 
@@ -35,7 +51,7 @@ watermarks.
 - **A4:** no new AMD CPU-franchise evidence. The pre-committed Aug 4 earnings
   test remains the next real A4 check.
 
-No Indicator Panel refresh and no setup snapshot were run.
+No Indicator Panel refresh was run.
 
 ## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
 
@@ -616,7 +632,9 @@ bullish A1 datapoint in the dossier — which is exactly why it isn't here.
 off its June high**, going into Advancing AI. The move was attributed to
 sector-wide sentiment rather than anything company-specific.
 
-## Conviction read (as of 2026-07-29)
+## Conviction read (as of 2026-08-03)
+
+Reviewed in the 2026-08-03 run; no driver status changed.
 
 | Driver                     | Status                             | One-line read                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

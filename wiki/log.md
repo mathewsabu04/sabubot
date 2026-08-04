@@ -2,6 +2,30 @@
 
 Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
 
+## [2026-08-03] ingest + analysis | Codex in-chat runner — shadow roster added, 12 rows exported
+
+Ran the in-chat workflow against the active `Dossier Feed` using Chrome DevTools
+port 9333. Scraped the 7 core dossier accounts plus the two newly approved
+shadow discovery accounts (`@aleabitoreddit`, `@amitisinvesting`): **353 fresh
+posts** past known watermarks, narrowed to **144 keyword candidates**, then
+verified/deduped against rows already visible in the Sheet.
+
+The sheet already contained a newer block at `Dossier Feed!A351:M380`, so the
+runner skipped duplicates and appended **12 rows at `Dossier Feed!A386:M397`**
+(2 Confirmed / 7 Reported / 3 Rumor). Driver mix: D1 demand 3, D2 supply 4,
+D3 competition 1, discovery candidates 4. Material rows: POWL data-center order
+>$400M, cloud-capex consensus/Morgan Stanley figure (Rumor until sourced),
+Reuters/CXMT second Beijing DRAM fab, 2027 DRAM/HBM capacity sold out
+(DigiTimes relay), Apple memory-cost pressure, Nvidia Spectrum-X
+Ethernet Photonics/CPO in production, Google TPU/Intel EMIB rumor, onsemi AI
+data-center revenue doubling, and optical/photonics candidates LITE/FORM/GFS/AXTI.
+
+Analysis output was delivered in chat rather than written as a separate report.
+No active dossier driver changed status from this batch. Net read: AI-infra
+demand and supply-tightness evidence strengthened at the ecosystem level, but
+NVDA D3 competition remains the main fresh watch item and the new shadow rows
+are discovery evidence, not promotion evidence yet.
+
 ## [2026-08-02] dossier seed | Microsoft and Amazon
 
 Created [[Microsoft (MSFT)]] and [[Amazon (AMZN)]] as active conviction

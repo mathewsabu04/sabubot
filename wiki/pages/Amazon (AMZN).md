@@ -1,7 +1,7 @@
 ---
 tags: [dossier, amzn, aws, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-02
+updated: 2026-08-03
 status: active-dossier
 ---
 
@@ -36,6 +36,14 @@ ahead of demand.
 | Z5 Retail/ads operating ballast | **Stable / supportive** | Q2 operating income rose 43%; advertising grew 26%; retail speed and fulfillment improvements provide non-AWS ballast. | Retail or ads margin weakness absorbs the cash needed for AWS/AI infrastructure. |
 
 ## Latest Delta
+
+### 2026-08-03 analysis pass
+
+No AMZN driver changed status. The latest feed reinforced the broader
+AI-infrastructure demand and supply-tightness backdrop but did not add a direct
+Amazon row beyond what the 2026-08-02 seed already captured. AMZN remains the
+"capex can be rewarded if AWS accelerates" dossier, with Z3 still Contested
+because FCF durability is the load-bearing question.
 
 ### 2026-08-02 seed
 

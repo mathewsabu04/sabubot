@@ -1,21 +1,23 @@
 ---
 tags: [ai-infra, value-chain, ecosystem, stocks]
 created: 2026-07-19
-updated: 2026-07-28
+updated: 2026-08-03
 ---
 
 # AI Infrastructure Value Chain
 
 Shared ecosystem map for company dossiers in the AI-infrastructure space.
-Currently used by [[Nvidia (NVDA)]], [[AMD (AMD)]] and [[Oracle (ORCL)]]. The
+Currently used by [[Nvidia (NVDA)]], [[AMD (AMD)]], [[Oracle (ORCL)]],
+[[Microsoft (MSFT)]], and [[Amazon (AMZN)]]. The
 point of this page: half the best evidence about any one name lives in the
 numbers of the companies around it. Each layer lists who to watch and *which
 metric leads*.
 
-**Note the dual roles.** [[Oracle (ORCL)]] appears in the *demand* layer (a buyer
-of NVDA/AMD GPUs) but is itself a *supplier* of that compute to OpenAI — so its
-RPO/backlog is both a confirming read on NVDA/AMD demand and the chain's most
-concentrated bet on the downstream "does AI capex monetize?" question.
+**Note the dual roles.** [[Oracle (ORCL)]], [[Microsoft (MSFT)]], and
+[[Amazon (AMZN)]] appear in the *demand* layer as buyers of AI hardware, but
+each is also a supplier of compute to downstream AI customers — so cloud growth,
+RPO/backlog, and capex quality are both confirming reads on NVDA/AMD demand and
+direct tests of the downstream "does AI capex monetize?" question.
 
 **Read it relative to whichever company you're researching.** The layers are
 roles, not fixed lists — a name moves between them depending on the subject:

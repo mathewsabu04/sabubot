@@ -1,7 +1,7 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-08-02
+updated: 2026-08-03
 status: active-dossier
 ---
  
@@ -13,7 +13,31 @@ for the other side of the D3 competition driver. **Research, not advice** —
 this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
 
-Snapshot history: [[Nvidia (NVDA) Setup Snapshots]].
+## Delta since 2026-08-02 (run of 2026-08-03) - in-chat runner and shadow discovery
+
+**No driver changed status.** The Codex in-chat runner scraped the 7 core roster
+accounts plus the new shadow discovery accounts (`@aleabitoreddit`,
+`@amitisinvesting`): **353 fresh posts** past known watermarks, narrowed to
+**144 keyword candidates**, then deduped against the Sheet block already visible
+at `Dossier Feed!A351:M380`. The run appended **12 rows at
+`Dossier Feed!A386:M397`** (2 Confirmed / 7 Reported / 3 Rumor).
+
+- **D1 demand:** Powell's post-Q2 data-center order above **$400M** and onsemi's
+  AI data-center revenue commentary both reinforce the same demand picture. The
+  Morgan Stanley cloud-capex figure stays **Rumor** until sourced directly.
+- **D2 supply:** Nvidia Spectrum-X Ethernet Photonics / CPO production adds a
+  Confirmed supply-chain-readiness datapoint for Vera Rubin. DRAM/HBM sold-out
+  commentary, Apple memory-cost pressure, and CXMT second-fab reporting keep the
+  memory backdrop tight near term while preserving longer-dated China-supply
+  risk.
+- **D3 competition:** the Google TPU / Intel EMIB item is a watch item only
+  because it remained Rumor in this run.
+- **Discovery:** Lumentum, FormFactor, GlobalFoundries, and AXT surfaced through
+  the shadow roster as optical/photonics value-chain candidates. These are not
+  NVDA thesis changes yet.
+
+**Price context:** mostly unavailable for the appended rows, so this is evidence
+movement only.
 
 ## Delta since 2026-08-01 (run of 2026-08-02) - partial X catch-up
 
@@ -43,7 +67,7 @@ bot's stale watermarks, so only @dylan522p's watermark was advanced.
   Confirmed and useful, but it is not enough to offset the same run's META
   capex/FCF concern.
 
-No Indicator Panel refresh and no setup snapshot were run.
+No Indicator Panel refresh was run.
 
 ## Delta since 2026-07-29 (run of 2026-08-01) - roster rerun and verification
 
@@ -1175,7 +1199,9 @@ account, ages out 2026-08-04), a DigitalOcean GPU price hike (no announcement or
 coverage found), and two second-hand analyst inferences. Logged in the sheet,
 kept out of this ledger deliberately.
 
-## Conviction read (as of 2026-07-21)
+## Conviction read (as of 2026-08-03)
+
+Reviewed in the 2026-08-03 run; no driver status changed.
 
 | Driver | Status | One-line read |
 |---|---|---|

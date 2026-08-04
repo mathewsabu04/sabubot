@@ -1,7 +1,7 @@
 ---
 tags: [dossier, msft, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-02
+updated: 2026-08-03
 status: active-dossier
 ---
 
@@ -35,6 +35,14 @@ the upside.
 | M5 AI supply chain / accelerator access | **Stable, tight** | Microsoft is a major buyer in the same constrained GPU, CPU, memory, and data-center supply chain tracked in [[Nvidia (NVDA)]] and [[AMD (AMD)]]. It also has AMD Helios/Azure exposure. | Capacity additions miss schedule, component pricing worsens materially, or non-Nvidia accelerator adoption becomes a visible performance/cost advantage. |
 
 ## Latest Delta
+
+### 2026-08-03 analysis pass
+
+No MSFT driver changed status. The latest feed added a cloud-capex estimate that
+is relevant to M3, but the exact Morgan Stanley figure stayed **Rumor** during
+verification. MSFT remains the cleanest current dossier for AI capex paired with
+visible revenue coverage; the next test is whether Azure/Copilot growth keeps
+covering capex, lease obligations, and depreciation.
 
 ### 2026-08-02 seed
 
