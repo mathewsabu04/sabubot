@@ -590,12 +590,12 @@ history, not an input. Don't delete the rows.
 
 **The coverage gap this leaves, stated plainly:** the dossier roster is 7 chip/AI
 specialists, so it **tilts bullish** and the driver filter **excludes macro**.
-Nothing now watches for a tech-relevant shock outside NVDA/AMD/ORCL (export
-controls, antitrust, tariffs) or surfaces a **candidate new ticker**. That is
-handled **actively, during a `company-research` run, by deliberate WebSearch for
-disconfirming and off-thesis evidence** — not by a passive feed. If a run comes
-back uniformly positive, say so and go hunting; absence of bearish evidence is a
-property of the roster, not a finding about the world.
+It is now supplemented by the **shadow discovery roster** below, but that roster
+is still AI-infra/Fintwit flow rather than a general-market shock detector. Tech-
+relevant shocks outside NVDA/AMD/ORCL/MSFT/AMZN (export controls, antitrust,
+tariffs) still require deliberate WebSearch for disconfirming and off-thesis
+evidence. If a run comes back uniformly positive, say so and go hunting; absence
+of bearish evidence is a property of the roster, not a finding about the world.
 
 ### Standing setup — NVDA/AMD dossier feed (added 2026-07-21; the only live setup)
 
@@ -623,9 +623,37 @@ domestic politics — so his keep-rate is low, roughly 2 of 7 on a typical day. 
 low keep-rate is not a reason to cut a source; the two that survive tend to be
 primary-grade macro like the June export-orders record.)*
 
-**Driver filter (replaces the tech-sector filter for this setup).** Keep a post
-only if it maps to a driver of either dossier; drop generic tech news that
-doesn't. The drivers (authoritative list lives in the wiki pages):
+### Shadow discovery roster — AI-infra expansion (added 2026-08-03)
+
+These accounts are **added to the scrape**, but they are not part of the
+pre-committed 7-account dossier roster above. Treat them as discovery sources:
+use them to surface candidate evidence, new tickers, and supply-chain angles;
+do not let their posts move a dossier driver until Step 5 verification traces the
+claim to a primary or quality secondary source.
+
+Scrape these **after** the 7 core accounts, in this order:
+
+| Handle | Who | Discovery Coverage | Notes |
+|---|---|---|---|
+| @aleabitoreddit | Serenity | AI/semi supply-chain chokepoints: CPO, optics, lasers, HBM, substrates, obscure upstream AI-infra names | Highest expected value for AI-infra driver discovery. High retail impact; treat as Reported/Rumor until independently verified. |
+| @amitisinvesting | Amit | Broad tech/AI market narrative, earnings recaps, hyperscaler capex, memory, PLTR/software AI themes | Useful breadth, but high volume and broader than AI infra; use a strict driver/off-thesis filter. |
+
+**Labeling rule:** when a shadow-roster post survives filtering, keep the normal
+`Source` handle and prefix the `Driver` value with `Discovery ·`, for example
+`Discovery · NVDA · D2 supply`, `Discovery · AMZN · AM3 capex`, or
+`Discovery · Candidate ticker`. This keeps the rows visible without blurring the
+core-roster evidence base.
+
+**Promotion rule:** a shadow post can enter a dossier ledger only after
+verification. If it remains an unverified claim, use it as a search lead and
+report it as `Rumor`/`Opinion`; never upgrade it because the account is popular.
+
+**Driver filter (replaces the tech-sector filter for this setup).** For the 7
+core accounts, keep a post only if it maps to an NVDA/AMD driver; drop generic
+tech news that doesn't. For the shadow discovery accounts, also keep posts that
+map to any active AI-infra dossier driver (ORCL/MSFT/AMZN) or a plausible
+candidate ticker / supply-chain bottleneck. The drivers' authoritative lists
+live in the wiki pages:
 
 - **D1 Demand** — hyperscaler/neocloud/sovereign AI capex (MSFT AMZN GOOGL META
   guides, CRWV/ORCL backlog, sovereign deals).
@@ -640,7 +668,7 @@ doesn't. The drivers (authoritative list lives in the wiki pages):
 
 Err toward inclusion when a post plausibly maps to a driver; drop it when it's
 tech-but-not-thesis (e.g. generic cybersecurity, consumer gadgets, EV news).
-Tag ticker relevance too: NVDA, AMD, or Both.
+Tag ticker relevance too: NVDA, AMD, ORCL, MSFT, AMZN, Both, or Candidate.
 
 **Sheet:** the **"Dossier Feed"** tab of the First Squawk Live Log workbook (the
 workbook keeps its original name; the squawk tab it was named for is now a dead
@@ -673,14 +701,15 @@ disagreeing. Where the post's number differs from the primary source's, that
 discrepancy is itself a finding (see the framing check, Step 5c) — report it
 rather than silently preferring either one.
 
-**Run shape:** one-off pulls or seeds by default (scrape all 7 sequentially,
-one watermark per account); only wire into a live cron loop if the user asks.
+**Run shape:** one-off pulls or seeds by default (scrape all 7 core accounts
+sequentially, then the 2 shadow discovery accounts, one watermark per account);
+only wire into a live cron loop if the user asks.
 Low-volume accounts (@dylan522p, @SKundojjala) may contribute 0–2 posts per day
 — that's expected, not a scrape failure.
 
 #### The scrape-and-export procedure (validated end-to-end 2026-07-22)
 
-Run the six accounts **one at a time**, finishing each before starting the next —
+Run the accounts **one at a time**, finishing each before starting the next —
 the single automation tab can't hold two profiles, and per-account state on
 `window` is wiped by navigation.
 
