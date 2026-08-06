@@ -1,11 +1,31 @@
 ---
 tags: [dossier, msft, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-03
+updated: 2026-08-06
 status: active-dossier
+last_run: 2026-08-06
+last_run_status: complete
 ---
 
 # Microsoft (MSFT) — Conviction Dossier
+
+> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+
+## 2026-08-06 /run delta
+
+**No Microsoft driver changed status.** There was no company-specific Azure,
+Copilot, capex/lease, or accelerator-access disclosure. OpenAI's Georgia power
+arrangement is project-level capacity context, not Microsoft deployment or
+monetization evidence, so M1–M5 are unchanged. Price context is unavailable.
+
+## 2026-08-05 /run delta (partial)
+
+**No Microsoft driver changed status.** No verified company-specific Azure,
+Copilot, lease/capex, or accelerator-access disclosure landed in the observable
+roster. AMD's new Q2 result confirms that a named Azure/Helios supplier is
+ramping, but it supplies no Microsoft deployment, capacity, or monetization
+figure and remains a watch item for M5 rather than ledger evidence. Price
+context was not refreshed.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence is
 drawn from Microsoft itself plus the [[AI Infrastructure Value Chain]], where

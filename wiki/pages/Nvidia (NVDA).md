@@ -1,17 +1,73 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-08-03
+updated: 2026-08-06
 status: active-dossier
+last_run: 2026-08-06
+last_run_status: complete
 ---
  
 # Nvidia (NVDA) — Conviction Dossier
+
+> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence drawn
 from NVDA itself plus the [[AI Infrastructure Value Chain]]. See [[AMD (AMD)]]
 for the other side of the D3 competition driver. **Research, not advice** —
 this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
+
+## Delta — 2026-08-06 /run
+
+**No NVDA driver changed status.** [Southern Company's announced Georgia
+arrangement](https://southerncompany.mediaroom.com/2026-07-22-Georgia-Power-to-serve-OpenAI-project-in-Effingham-County)
+confirms up to 1GW of flexible demand response for the previously announced
+OpenAI project, supporting D1's broad capacity context but providing no Nvidia
+order, allocation, delivery schedule, or revenue. The circulating Vera Rubin
+64GB SOCAMM claim remains Rumor; secondary reporting only corroborates the
+earlier 192GB-to-96GB revision. Reported server-sales and memory-lead-time items
+are indirect. D1–D5 are unchanged; price context is unavailable.
+
+## Delta since 2026-08-04 (run of 2026-08-05)
+
+**No NVDA driver changed status.** The prior SpaceX/Nvidia assertion is now
+corroborated as **Reported** rather than left as X-only: [Axios](https://www.axios.com/2026/08/04/spacex-earnings-elon-musk)
+reports that Musk said SpaceX would build its infrastructure exclusively with
+Nvidia and described Vera Rubin as the preferred architecture. Axios also
+reports a plan for more than **2GW** of compute by year-end and up to **10GW** by
+end-2027. This is a supportive D1/D3 read-through, but not a disclosed Nvidia
+order, delivery schedule, or revenue figure; D1 stays Strengthening and D3
+stays Weakening for NVDA. The prospective Chinese-optics restriction remains a
+Reported supply-chain/policy watch item, not a published rule. Price context is
+unavailable for both items.
+
+## Delta since 2026-08-03 (run of 2026-08-04)
+
+**No NVDA driver changed status.** The shared roster pass was partial because
+the linked Google Sheets account is signed out, so no rows were read or
+appended to `Dossier Feed`; the verified items below were kept in this ledger
+instead of being treated as feed evidence.
+
+- **D1 demand / complements:** onsemi's primary Q2 release confirmed **$1.604B**
+  of revenue (+9% YoY), called AI data center its fastest-growing business, and
+  said it expects that business's revenue to **more than double in 2026**. It
+  also cited an expanded NVIDIA MGX role and platform wins. This is a useful
+  second-angle power-component read on AI-infrastructure buildout, but it does
+  not disclose Nvidia purchases, capacity, or a customer contract; D1 therefore
+  remains Strengthening rather than being re-scored.
+- **D4/policy watch:** Reuters reported that the administration is *drafting*
+  restrictions on new Chinese data-center devices, including optical
+  transceivers. This is prospective policy, not a published rule, and it does
+  not answer Nvidia's China-revenue/export-control question. It remains a
+  Reported supply-chain watch item, not a D4 movement.
+- **Unverified:** an X post attributed to SpaceX's earnings call said the
+  company would build exclusively on Nvidia's Vera architecture. At the time
+  checked, search surfaced only SpaceX's pre-announced Aug. 4 results notice,
+  not a company release or transcript corroborating the statement. It stays
+  Rumor and moves no driver.
+
+**Price context:** unavailable for the cross-chain onsemi release; no price
+inference is made from this update.
 
 ## Delta since 2026-08-02 (run of 2026-08-03) - in-chat runner and shadow discovery
 
@@ -1261,6 +1317,7 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-04 | SpaceX earnings-call reporting: company intends to build infrastructure **exclusively with Nvidia**; targets >**2GW** compute by year-end and up to **10GW** by end-2027. Intent and a customer read-through, not a disclosed Nvidia purchase order or revenue schedule. | D1/D3 | + | R | [Axios](https://www.axios.com/2026/08/04/spacex-earnings-elon-musk) |
 | 2026-04-26 (rep. May 20) | Q1 FY27 revenue **$81.6B** (+85% YoY, +20% QoQ); Data Center **$75.2B** (+92% YoY) | D1 | + | C | [Nvidia IR](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2027) |
 | 2026-04-26 | Gross margin GAAP 74.9% / non-GAAP 75.0% | D2 | + | C | Nvidia IR (above) |
 | 2026-05-20 | Q2 FY27 guide **$91.0B ± 2%**, GM ~75%; explicitly assumes **$0 China DC compute** | D1/D4 | · | C | Nvidia IR (above) |
@@ -1390,6 +1447,9 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 | 2026-07-29 | **MSFT Copilot revenue +60% QoQ; >30M M365 Copilot paid seats; GitHub 225M users / Copilot 50M.** Strongest **paid-seat** monetization datapoint in this ledger — D5's weakness has been that adoption numbers were surveys, not billed seats | D5 | + | R (CEO remarks relay) | MSFT FY26 Q4 call, 2026-07-29 |
 | 2026-07-29 | **Framing check — MSFT extended the useful life of data centres and office buildings from 15 to 25 years, effective FY27.** This **lowers depreciation and raises reported earnings** from FY27 onward. It lands alongside **future lease obligations rising from $197B to $329B**. Neither is a demand datapoint; both change how the reported economics of the buildout should be read. The feed carried the change without the earnings-quality implication | D5 | · (accounting) | R (CEO call quote) | MSFT FY26 Q4 call, 2026-07-29 |
 | 2026-07-29 | **Disney is dropping GitHub Copilot for OpenAI Codex** (US-only, from August) while **retaining Anthropic's Claude Enterprise and Cursor**, and dropping **Amazon's Kiro and Q**. First *named enterprise vendor-displacement* datapoint here: evidence that AI tooling spend is real and contested at the account level, not that any chip driver moved | D5 | · | R (Business Insider via feed) | Business Insider via @wallstengine, 2026-07-29 |
+
+| 2026-08-03 | **onsemi Q2: revenue $1.604B (+9% YoY); AI data center is its fastest-growing business and is expected to more than double in 2026.** The release also cites an expanded NVIDIA MGX role and AI-data-center platform wins. This is a Confirmed complement/power read on the buildout, not evidence of Nvidia purchase volume, customer capacity, or a new contract. | D1 | + (supportive read-through) | C | [onsemi Q2 2026 release](https://www.onsemi.com/company/newsroom/news-and-insights/onsemi-reports-second-quarter-2026-results) |
+| 2026-08-04 | **SpaceX Q2: $7.8B revenue (+92% YoY), $3.5B adjusted EBITDA (+191%), and $14.1B of new Cloud Services Agreements.** This confirms a material new cloud-contract base and makes SpaceX a tracked demand-side entity. It does **not** identify Nvidia purchase volume, architecture, delivery timing, revenue recognition, or margin, so it reinforces D1 without changing its status; the X-only exclusive-Vera claim remains unverified. | D1 / D5 | + (demand) / unproven (conversion/funding) | C | [SpaceX Q2 2026 results](https://ir.spacex.com/files/doc_financials/2026/q2/SpaceX-Reports-Second-Quarter-2026-Results.pdf) |
 
 ### Competition
 

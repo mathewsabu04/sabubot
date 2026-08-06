@@ -1,11 +1,50 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-08-03
+updated: 2026-08-06
 status: active-dossier
+last_run: 2026-08-06
+last_run_status: complete
 ---
 
 # AMD (AMD) — Conviction Dossier
+
+> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+
+## Delta — 2026-08-06 /run
+
+**No AMD driver changed status.** Reported Inventec server sales and Winbond's
+multi-year EUV-lead-time commentary support the broad demand and memory-tightness
+backdrop, but neither identifies AMD allocation, shipment volume, or accelerator
+economics. No A2 allocation evidence or A5 unit-margin evidence emerged; A1, A4,
+and A5 remain unchanged. Price context is unavailable.
+
+## Delta — 2026-08-05 /run (partial)
+
+**No AMD driver changed status.** The pre-committed Aug. 4 A1 re-falsifier did
+not fire: [AMD's Q2 release](https://ir.amd.com/news-events/press-releases/detail/1295/amd-reports-second-quarter-2026-financial-results)
+reported record revenue of **$11.536B (+50% YoY)**, Data Center revenue of
+**$6.7B (+107% YoY)**, and Q3 revenue guidance of **$13.0B ±$0.3B** with
+non-GAAP gross margin held at **~56%**. Management says Data Center sales should
+accelerate in 2H as Helios begins to ramp.
+
+- **A1 stays Strengthening.** The quarter and outlook are consistent with the
+  previously dated Helios ramp; the release does not provide a separate Q3 GPU
+  revenue number, so it is confirmation of momentum rather than proof of a
+  specific MI450 shipment volume.
+- **A4 stays Strengthening, with the re-test incomplete.** EPYC contributed to
+  the Data Center result, but AMD did not disclose a new server-CPU share figure
+  and there is no second Arm data-centre-royalty print. The pre-committed
+  "flat-to-down share plus a second Arm doubling" condition therefore did not
+  resolve.
+- **A5 stays Contested.** Corporate non-GAAP gross margin held at the prior
+  guide through the Q2 mix, which removes an immediate deterioration signal,
+  but it does not disclose accelerator unit economics or an AMD-specific HBM
+  allocation. The memory-cost and below-corporate-margin questions remain open.
+
+The roster also surfaced reported memory and optical-policy items, but neither
+identifies AMD allocation, volume, or economics. Price context is unavailable:
+no reliable release-day reaction source was captured.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence drawn
 from AMD itself plus the [[AI Infrastructure Value Chain]] (AMD reframes that
@@ -701,6 +740,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-04 (Q2) | Revenue **$11.536B (+50% YoY, +13% QoQ)**; Data Center **$6.7B (+107% YoY)**, driven by EPYC and Instinct; management expects Data Center sales to accelerate in 2H as Helios begins to ramp | A1/A4 | + | C | [AMD IR](https://ir.amd.com/news-events/press-releases/detail/1295/amd-reports-second-quarter-2026-financial-results) |
+| 2026-08-04 (Q2/Q3 guide) | GAAP GM **54%** and non-GAAP GM **56%**; Q3 revenue guide **$13.0B ±$0.3B** with non-GAAP GM **~56%** | A5/A1 | + / · | C | AMD IR (above) |
 | 2026-05-05 (Q1) | Total revenue **$10.3B (+38% YoY)**; GAAP EPS $0.84, non-GAAP $1.37 (+43% YoY) | A1 | + | C | [AMD IR](https://ir.amd.com/news-events/press-releases/detail/1284/amd-reports-first-quarter-2026-financial-results) |
 | 2026 Q1 | **Data Center revenue $5.8B (+57% YoY)** vs $3.7B PY; segment op income $1.6B vs $932M | A1 | + | C | [AMD 10-Q](https://www.sec.gov/Archives/edgar/data/0000002488/000000248826000076/amd-20260328.htm) |
 | 2026 Q1 | Gross margin GAAP 53% / non-GAAP 55% (+170bps YoY, but −2pts QoQ) | A5 | · | C | AMD IR (above) |

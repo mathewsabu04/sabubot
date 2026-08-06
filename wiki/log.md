@@ -2,6 +2,44 @@
 
 Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
 
+## [2026-08-04] ingest | SpaceX (SPCX) dossier seed
+
+Created [[SpaceX (SPCX)]] as an `active-dossier`, so the `/run` orchestrator
+will discover it automatically. The seed uses SpaceX's Q2 release, its
+bond-pricing release, and its SEC S-1/A: Q2 revenue **$7.8B (+92% YoY)**,
+adjusted EBITDA **$3.5B (+191%)**, $14.1B of Cloud Services Agreements,
+two Starship V3 flight tests, and >$6B of multi-year Starshield contracts.
+
+The counterweight is explicit in the new S5 driver: Q2 still carried a $541M
+net loss; SpaceX priced $25B of unsecured notes; it announced a $60B Cursor
+agreement; and the IPO filing gives Elon Musk ~82.4% of the voting power. No
+Indicator Panel or ecosystem-map layer changed. The Q2 cloud-contract figure
+was added to [[Nvidia (NVDA)]] as a Confirmed D1/D5 read-through, without
+validating the unverified X-only claim about exclusive Nvidia Vera use.
+
+## [2026-08-04] ingest + analysis | Full dossier run — partial shared-feed access
+
+Run set: [[AMD (AMD)]], [[Amazon (AMZN)]], [[Microsoft (MSFT)]],
+[[Nvidia (NVDA)]], [[Oracle (ORCL)]]. The in-app X session was available; the
+linked Google account was signed out, so `Dossier Feed` could not be read or
+appended and no watermark-based counts can be asserted.
+
+The live roster sample surfaced three driver-relevant candidates. One was
+Confirmed and promoted: [onsemi's Q2 release](https://www.onsemi.com/company/newsroom/news-and-insights/onsemi-reports-second-quarter-2026-results)
+reported **$1.604B** of revenue (+9% YoY), called AI data center its
+fastest-growing business, and expects that revenue to **more than double in
+2026**. It supports NVDA D1 only as a power-component read-through; it does not
+identify Nvidia purchases, capacity, or a new customer contract. Reuters'
+report that the administration is drafting restrictions on Chinese data-center
+devices remains Reported and prospective, not a published rule. A SpaceX/Nvidia
+Vera claim seen on X lacked an independent company release or transcript and
+was left Rumor.
+
+No driver status changed in any active dossier. AMD's Aug. 4 earnings remains
+the next direct A1/A4/A5 test; the Amazon, Microsoft, and Oracle passes found no
+new company-specific evidence. No Indicator Panel or ecosystem-map layer was
+changed. The onsemi datapoint was appended to [[Nvidia (NVDA)]].
+
 ## [2026-08-03] ingest + analysis | Codex in-chat runner — shadow roster added, 12 rows exported
 
 Ran the in-chat workflow against the active `Dossier Feed` using Chrome DevTools
@@ -899,3 +937,45 @@ by locating large capacity with investment-grade hyperscalers; TSMC/Korea/
 TEL/Kioxia/Ardentec rows reinforce a tight supply chain; MediaTek and Qualcomm
 custom-silicon rows keep the AMD/NVDA ASIC-competition threat alive. Indicator
 Panel and setup snapshots were not run.
+
+## [2026-08-05] ingest | Full active-dossier run (partial)
+
+Discovered and processed six active dossiers: [[AMD (AMD)]], [[Amazon (AMZN)]],
+[[Microsoft (MSFT)]], [[Nvidia (NVDA)]], [[Oracle (ORCL)]], and [[SpaceX (SPCX)]].
+The signed-in X roster was observable (**139** roster-authored posts inspected;
+**41** keyword candidates), but the Google Sheet could not be accessed. No
+`Dossier Feed` rows were read or appended and no watermark was advanced, so the
+collection is partial and cannot be compared mechanically with the prior feed.
+
+Verification yielded two material updates. AMD's primary Q2 release confirmed
+**$11.536B** revenue (+50% YoY), **$6.7B** Data Center revenue (+107% YoY), Q3
+guidance of **$13.0B ±$0.3B**, and non-GAAP GM of **~56%**. AMD's pre-committed
+A1 re-falsifier did not fire; A1 remained Strengthening, A4's share re-test
+remained incomplete, and A5 remained Contested. Axios corroborated SpaceX's
+stated Nvidia-only infrastructure plan, its >**2GW** year-end / up-to-**10GW**
+end-2027 compute targets, and **$15.8B** quarterly AI-infrastructure spending.
+That is Reported vendor intent, not a disclosed Nvidia order, delivery schedule,
+or economics; no SpaceX or Nvidia driver changed.
+
+The off-thesis sweep confirmed a Reuters-sourced prospective FCC restriction on
+new Chinese optical transceivers. It is draft policy, not a published rule, and
+remains a supply-chain watch item. No new map candidate reached the three-run
+threshold and no map layer was changed. Indicator Panel was not refreshed.
+
+## [2026-08-06] ingest | Full active-dossier run
+
+Discovered and processed all six active dossiers: [[AMD (AMD)]], [[Amazon
+(AMZN)]], [[Microsoft (MSFT)]], [[Nvidia (NVDA)]], [[Oracle (ORCL)]], and
+[[SpaceX (SPCX)]]. The shared X refresh yielded **36** newer author posts, **22**
+keyword candidates, and **7** driver-relevant rows exported to `Dossier
+Feed!A412:M418` (**1 Confirmed / 3 Reported / 3 Rumor**). The Sheet was then
+read back and all seven post IDs were present.
+
+No driver changed status. Southern Company's announced up-to-**1GW** flexible
+demand-response arrangement for the previously announced OpenAI project is
+confirmed capacity context, not a GPU allocation, order, delivery schedule, or
+revenue disclosure. The current Vera Rubin 64GB SOCAMM claim remained Rumor;
+only the earlier 192GB-to-96GB revision had secondary coverage. Reported Inventec
+server sales and Winbond capex/lead-time commentary remain indirect. Off-thesis
+sweep found no verified driver-breaker; power, tariffs, and funding constraints
+remain watch items. No map layer or Indicator Panel changed.

@@ -1,11 +1,29 @@
 ---
 tags: [dossier, amzn, aws, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-03
+updated: 2026-08-06
 status: active-dossier
+last_run: 2026-08-06
+last_run_status: complete
 ---
 
 # Amazon (AMZN) — Conviction Dossier
+
+> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+
+## 2026-08-06 /run delta
+
+**No Amazon driver changed status.** The refreshed roster contained no direct
+AWS, Trainium, free-cash-flow, or AI-services disclosure. General server-demand
+and memory-supply signals remain indirect context and do not re-score Z1–Z5.
+Price context is unavailable.
+
+## 2026-08-05 /run delta (partial)
+
+**No Amazon driver changed status.** The roster contained no new,
+company-specific verified AWS, Trainium, FCF, or AI-services datapoint. The
+shared memory/optical-supply and AMD demand reads remain indirect context only;
+they do not re-score Z1–Z5. Price context was not refreshed.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence is
 drawn from Amazon itself plus the [[AI Infrastructure Value Chain]], where

@@ -1,11 +1,15 @@
 ---
 tags: [dossier, orcl, ai-infra, cloud, stocks]
 created: 2026-07-24
-updated: 2026-08-03
+updated: 2026-08-06
 status: active-dossier
+last_run: 2026-08-06
+last_run_status: complete
 ---
 
 # Oracle (ORCL) — Conviction Dossier
+
+> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
 
 Company-centric thesis ledger per the `company-research` skill. Oracle is a
 special case in the [[AI Infrastructure Value Chain]]: it sits in the **demand**
@@ -15,6 +19,22 @@ health is a *leading read on a chunk of NVDA/AMD demand durability* — and the
 single most concentrated public bet on the "does AI capex monetize?" question the
 NVDA dossier files under D5. **Research, not advice** — position decisions are
 Mathew's.
+
+## Delta — 2026-08-06 /run
+
+**No Oracle driver changed status.** Southern Company's announced power
+arrangement for the previously disclosed OpenAI project is supportive capacity
+context, not Oracle RPO conversion, customer economics, financing, or OCI-margin
+evidence. No direct O1–O5 re-falsifier or confirmation appeared; price context
+is unavailable.
+
+## Delta since 2026-08-04 (run of 2026-08-05)
+
+**No Oracle driver changed status.** The observable roster supplied no
+Oracle-specific RPO-conversion, financing, OpenAI-concentration, OCI-margin, or
+database-apps disclosure. AMD's Q2 momentum and the SpaceX/Nvidia compute plan
+remain broad demand context, not evidence that Oracle can convert RPO or fund
+its build; O1–O5 therefore remain unchanged. Price context was not refreshed.
 
 ## Delta since 2026-07-24 (run of 2026-08-03)
 
