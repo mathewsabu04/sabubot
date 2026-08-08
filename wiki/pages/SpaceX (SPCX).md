@@ -1,15 +1,15 @@
 ---
 tags: [dossier, spacex, spcx, space, connectivity, ai, stocks]
 created: 2026-08-04
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
 
 # SpaceX (SPCX) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
 
 Company-centric thesis ledger for Space Exploration Technologies Corp. SpaceX
 combines launch, Starlink connectivity, government contracts, and a new
@@ -17,6 +17,14 @@ cloud/AI business. It is also a demand-side read-through for [[Nvidia (NVDA)]]:
 the company reported new cloud-service contracts but has not disclosed GPU
 purchase volume, architecture, or vendor allocation. **Research, not advice**
 — this page records evidence and uncertainty, not a trade view.
+
+## Delta — 2026-08-07 /run
+
+**No SpaceX driver changed status.** A renewed specialist forecast for 10GW of
+Nvidia-GPU use by end-2027 is not a company contract, offtake, architecture, or
+revenue-recognition disclosure; it remains Rumor. No new SpaceX operating,
+contract-conversion, launch, or financing fact changed S1–S5. Price context is
+unavailable.
 
 ## Delta — 2026-08-06 /run
 

@@ -979,3 +979,23 @@ only the earlier 192GB-to-96GB revision had secondary coverage. Reported Invente
 server sales and Winbond capex/lead-time commentary remain indirect. Off-thesis
 sweep found no verified driver-breaker; power, tariffs, and funding constraints
 remain watch items. No map layer or Indicator Panel changed.
+
+## [2026-08-07] ingest | Full active-dossier run
+
+Discovered and processed all six active dossiers: [[AMD (AMD)]], [[Amazon
+(AMZN)]], [[Microsoft (MSFT)]], [[Nvidia (NVDA)]], [[Oracle (ORCL)]], and
+[[SpaceX (SPCX)]]. The shared X roster yielded **61** newer posts, **33**
+keyword candidates (**28** roster-authored), and **7** labelled rows appended at `Dossier
+Feed!A419:M425` (**1 Confirmed / 5 Reported / 1 Rumor**); the post IDs were
+read back from the Sheet.
+
+No driver changed status. Taalas's statement that it agreed to join AMD supports
+inference-ecosystem breadth but supplies no terms, timing, or revenue effect.
+Akamai's reported four-year **$600M** GPU-services win and sold-out GPU capacity
+support the broad demand backdrop without identifying Nvidia hardware or units.
+The refreshed 10GW SpaceX view is a specialist forecast, not a company order,
+and remains Rumor. Optical supply observations were kept as discovery context.
+
+Off-thesis sweep: no new verified driver-breaker. OpenAI/Nvidia financing remains
+a reported circular-funding and counterparty-risk watch item; AI power-cost and
+tariff constraints persist. No ecosystem-map layer or Indicator Panel changed.

@@ -1,15 +1,21 @@
 ---
 tags: [dossier, amzn, aws, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
 
 # Amazon (AMZN) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+
+## 2026-08-07 /run delta
+
+**No Amazon driver changed status.** No verified company-specific AWS, Trainium,
+FCF, or Bedrock disclosure appeared. Broad GPU and optical-demand observations
+remain indirect, and do not re-score Z1–Z5. Price context is unavailable.
 
 ## 2026-08-06 /run delta
 

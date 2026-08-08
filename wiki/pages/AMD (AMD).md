@@ -1,15 +1,24 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
 
 # AMD (AMD) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+
+## Delta — 2026-08-07 /run
+
+**No AMD driver changed status.** Taalas stated that it has agreed to join AMD,
+supporting A3's inference-stack breadth, but terms, commercial timing, and
+revenue impact are undisclosed. The CFO's operating-leverage intent is supportive
+of expense discipline, not evidence that accelerator gross margin or HBM
+allocation has improved; A2 and A5 remain unresolved. Price context is
+unavailable.
 
 ## Delta — 2026-08-06 /run
 
@@ -740,6 +749,8 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-06 | **Taalas agreed to join AMD**; the inference-silicon startup says it designs hardware around the model. Financial terms, close timing, customer commitments, and revenue impact are undisclosed. Supports the breadth of AMD's inference ecosystem, but does not quantify a product or revenue contribution. | A3 | + (unquantified) | C | [Taalas statement](https://x.com/taalas_inc/status/2085458427757937097), reposted by @dnystedt |
+| 2026-08-07 | CFO said AMD expects OpEx to grow below top-line revenue, describing the intended operating-leverage model. This is an expense-discipline statement, **not** a gross-margin or HBM-allocation disclosure. | A5 | + (limited) | R | @TheTranscript_ relay of AMD call, [post](https://x.com/TheTranscript_/status/2085818267126702469) |
 | 2026-08-04 (Q2) | Revenue **$11.536B (+50% YoY, +13% QoQ)**; Data Center **$6.7B (+107% YoY)**, driven by EPYC and Instinct; management expects Data Center sales to accelerate in 2H as Helios begins to ramp | A1/A4 | + | C | [AMD IR](https://ir.amd.com/news-events/press-releases/detail/1295/amd-reports-second-quarter-2026-financial-results) |
 | 2026-08-04 (Q2/Q3 guide) | GAAP GM **54%** and non-GAAP GM **56%**; Q3 revenue guide **$13.0B ±$0.3B** with non-GAAP GM **~56%** | A5/A1 | + / · | C | AMD IR (above) |
 | 2026-05-05 (Q1) | Total revenue **$10.3B (+38% YoY)**; GAAP EPS $0.84, non-GAAP $1.37 (+43% YoY) | A1 | + | C | [AMD IR](https://ir.amd.com/news-events/press-releases/detail/1284/amd-reports-first-quarter-2026-financial-results) |

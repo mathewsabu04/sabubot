@@ -15,6 +15,14 @@ Catalog of all pages in `pages/`. Updated on every ingest. See `CLAUDE.md` for c
 
 ## Entities
 
+> **Latest full run (2026-08-07):** all six active dossiers completed with no
+> driver status change. The shared roster produced 61 newer posts, 33 keyword
+> candidates (28 roster-authored),
+> and 7 labelled rows in `Dossier Feed!A419:M425` (1 Confirmed / 5 Reported /
+> 1 Rumor). AMD's Taalas agreement and an Akamai GPU-services win were the
+> highest-signal additions; neither resolves the active allocation, unit-economics,
+> order, or financing blockers.
+
 - [[Nvidia (NVDA)]] — active conviction dossier: 5 thesis drivers, evidence ledger (~173 dated rows), catalyst calendar. Last run **2026-08-06: no driver changed status (complete).** The full roster refresh exported seven labelled rows to `Dossier Feed!A412:M418`; Southern's OpenAI power arrangement supports broad demand context but discloses no Nvidia allocation or order, while the current Rubin 64GB claim remains Rumor.
 - [[SpaceX (SPCX)]] — active conviction dossier seeded **2026-08-04**, updated **2026-08-06**. Q2 revenue **$7.8B (+92% YoY)**, adjusted EBITDA **$3.5B (+191%)**, and **$14.1B** of cloud-service contracted sales establish operating and demand momentum. The complete 2026-08-06 refresh added no SpaceX-specific driver evidence.
 - [[AMD (AMD)]] — active conviction dossier: 5 thesis drivers (AI traction / supply access / software / CPU franchise / margins), evidence ledger (~89 dated rows). Last run **2026-08-06: no driver changed status (complete).** Q2 revenue was **$11.536B (+50% YoY)**, Data Center revenue **$6.7B (+107%)**, and Q3 guide **$13.0B ±$0.3B** with non-GAAP GM **~56%**; the new indirect demand/supply rows do not resolve allocation or accelerator-margin questions.

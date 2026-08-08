@@ -1,15 +1,22 @@
 ---
 tags: [dossier, msft, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
 
 # Microsoft (MSFT) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+
+## 2026-08-07 /run delta
+
+**No Microsoft driver changed status.** A specialist forecast naming Microsoft
+as a potential large SpaceX inference offtaker has no company confirmation,
+deployment detail, or economics and was not promoted. No Azure, Copilot, lease,
+or accelerator-access disclosure changed M1–M5. Price context is unavailable.
 
 ## 2026-08-06 /run delta
 

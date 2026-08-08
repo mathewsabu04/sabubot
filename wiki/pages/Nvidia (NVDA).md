@@ -1,21 +1,30 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
  
 # Nvidia (NVDA) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence drawn
 from NVDA itself plus the [[AI Infrastructure Value Chain]]. See [[AMD (AMD)]]
 for the other side of the D3 competition driver. **Research, not advice** —
 this page tracks what the evidence says about each driver; position decisions
 are Mathew's.
+
+## Delta — 2026-08-07 /run
+
+**No NVDA driver changed status.** Akamai's reported $600M, four-year GPU
+services win and sold-out GPU capacity are another D1 demand read-through, but
+do not identify Nvidia hardware, units, or delivery schedule. The renewed
+SpaceX 10GW commentary is a specialist forecast rather than a disclosed order
+and remains Rumor. Optical-component supply commentary supports a tight
+complements backdrop without changing D1–D5. Price context is unavailable.
 
 ## Delta — 2026-08-06 /run
 
@@ -1317,6 +1326,7 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-06 | Akamai CFO said a four-year **$600M** GPU-services deal with a robotics-focused U.S. technology company lifted major wins signed this year above **$2.8B**; subsequent commentary said existing GPU capacity is sold out. Validates GPU-cloud demand, but no vendor, GPU count, or delivery schedule is disclosed. | D1 | + (indirect) | R | @TheTranscript_ relay of Akamai call, [post](https://x.com/TheTranscript_/status/2085501490383241677) |
 | 2026-08-04 | SpaceX earnings-call reporting: company intends to build infrastructure **exclusively with Nvidia**; targets >**2GW** compute by year-end and up to **10GW** by end-2027. Intent and a customer read-through, not a disclosed Nvidia purchase order or revenue schedule. | D1/D3 | + | R | [Axios](https://www.axios.com/2026/08/04/spacex-earnings-elon-musk) |
 | 2026-04-26 (rep. May 20) | Q1 FY27 revenue **$81.6B** (+85% YoY, +20% QoQ); Data Center **$75.2B** (+92% YoY) | D1 | + | C | [Nvidia IR](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2027) |
 | 2026-04-26 | Gross margin GAAP 74.9% / non-GAAP 75.0% | D2 | + | C | Nvidia IR (above) |

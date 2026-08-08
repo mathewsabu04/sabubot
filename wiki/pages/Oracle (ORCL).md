@@ -1,15 +1,15 @@
 ---
 tags: [dossier, orcl, ai-infra, cloud, stocks]
 created: 2026-07-24
-updated: 2026-08-06
+updated: 2026-08-07
 status: active-dossier
-last_run: 2026-08-06
+last_run: 2026-08-07
 last_run_status: complete
 ---
 
 # Oracle (ORCL) — Conviction Dossier
 
-> **Last /run:** 2026-08-06 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A412:M418`. No driver status changed.
+> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
 
 Company-centric thesis ledger per the `company-research` skill. Oracle is a
 special case in the [[AI Infrastructure Value Chain]]: it sits in the **demand**
@@ -19,6 +19,13 @@ health is a *leading read on a chunk of NVDA/AMD demand durability* — and the
 single most concentrated public bet on the "does AI capex monetize?" question the
 NVDA dossier files under D5. **Research, not advice** — position decisions are
 Mathew's.
+
+## Delta — 2026-08-07 /run
+
+**No Oracle driver changed status.** The refreshed evidence offered no Oracle
+RPO conversion, financing, OpenAI-counterparty, OCI-margin, or database-apps
+disclosure. AI power and GPU-services wins are broad context only; O1–O5 remain
+unchanged. Price context is unavailable.
 
 ## Delta — 2026-08-06 /run
 
