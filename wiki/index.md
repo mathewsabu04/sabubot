@@ -15,25 +15,40 @@ Catalog of all pages in `pages/`. Updated on every ingest. See `CLAUDE.md` for c
 
 ## Entities
 
-> **Latest full run (2026-08-07):** all six active dossiers completed with no
-> driver status change. The shared roster produced 61 newer posts, 33 keyword
-> candidates (28 roster-authored),
-> and 7 labelled rows in `Dossier Feed!A419:M425` (1 Confirmed / 5 Reported /
-> 1 Rumor). AMD's Taalas agreement and an Akamai GPU-services win were the
-> highest-signal additions; neither resolves the active allocation, unit-economics,
-> order, or financing blockers.
+> **Latest full run (2026-08-10, desktop fresh X intake):** all seven active
+> dossiers completed with no driver-status change. META completed its first
+> analysis packet from primary disclosures. Fresh roster posts were unrelated or
+> duplicate coverage of the already-logged NVIDIA financing-platform
+> announcement; the paywalled Maia headline remains Reported context only. The
+> configured Dossier Feed URL returned Google’s "Page Not Found" response, so
+> no feed row was read or written. Alpaca supplied completed adjusted
+> daily/two-hour bars for NVDA, AMD, MSFT, AMZN, ORCL, and META; all remain
+> research-gated. SPCX has only 39 daily / 117 two-hour completed bars, below
+> the required minimums. The paper action policy returned NO_ACTION for every
+> ticker; no order was submitted.
 
-- [[Nvidia (NVDA)]] — active conviction dossier: 5 thesis drivers, evidence ledger (~173 dated rows), catalyst calendar. Last run **2026-08-06: no driver changed status (complete).** The full roster refresh exported seven labelled rows to `Dossier Feed!A412:M418`; Southern's OpenAI power arrangement supports broad demand context but discloses no Nvidia allocation or order, while the current Rubin 64GB claim remains Rumor.
-- [[SpaceX (SPCX)]] — active conviction dossier seeded **2026-08-04**, updated **2026-08-06**. Q2 revenue **$7.8B (+92% YoY)**, adjusted EBITDA **$3.5B (+191%)**, and **$14.1B** of cloud-service contracted sales establish operating and demand momentum. The complete 2026-08-06 refresh added no SpaceX-specific driver evidence.
-- [[AMD (AMD)]] — active conviction dossier: 5 thesis drivers (AI traction / supply access / software / CPU franchise / margins), evidence ledger (~89 dated rows). Last run **2026-08-06: no driver changed status (complete).** Q2 revenue was **$11.536B (+50% YoY)**, Data Center revenue **$6.7B (+107%)**, and Q3 guide **$13.0B ±$0.3B** with non-GAAP GM **~56%**; the new indirect demand/supply rows do not resolve allocation or accelerator-margin questions.
-- [[Microsoft (MSFT)]] — active conviction dossier seeded **2026-08-02**, reviewed **2026-08-03**. Five drivers: Azure AI demand/capacity conversion, Copilot monetization, capex/leases/earnings quality, OpenAI dependency, and supply-chain/accelerator access. Current read: the cleanest example of **AI capex covered by visible revenue** — FY26 Q4 revenue **$90.007B**, Microsoft Cloud **$59.3B +27%**, Azure **+43%**, commercial RPO **$678B +84%**, and **>30M** M365 Copilot paid seats. Risk is the scale and accounting of the buildout: Q1 FY27 capex guide above **$50B**, future leases **$197B -> $329B**, and useful-life extension **15 -> 25 years** from FY27.
-- [[Amazon (AMZN)]] — active conviction dossier seeded **2026-08-02**, reviewed **2026-08-03**. Five drivers: AWS reacceleration, Trainium/custom silicon, capex/FCF durability, AI software/services monetization, and retail/ads ballast. Current read: positive but two-sided — AWS Q2 sales **$42.2B +37%** to a **$169B** run rate, AWS AI and chips each **>$25B** run rate, Trainium has multi-year multi-GW frontier-lab commitments, and AMZN's **+15%** reaction showed the market rewarding capex with growth. Risk: trailing-twelve-month FCF moved to a **$7.6B outflow** from AI-related property/equipment spend, and Q2 net income included a **$53.4B** Anthropic-related non-operating gain.
+- [[Nvidia (NVDA)]] — active conviction dossier: 5 thesis drivers. Last run **2026-08-10: no driver changed status.** Six financing-platform MOUs target >$500B but remain subject to final agreements; TSMC July revenue printed NT$467.58B (+44.7% YoY). D1 remains Strengthening; D3 Weakening and D4/D5 Contested.
+- [[SpaceX (SPCX)]] — active conviction dossier, updated **2026-08-10**: no driver status changed. Flight 13 added re-entry evidence but not repeatable reuse; Flight 14 remains subject to regulatory approval. S3 conversion and S5 funding/governance remain blockers.
+- [[AMD (AMD)]] — active conviction dossier: 5 thesis drivers. Last run **2026-08-10: no driver changed status.** TSMC/Tower/Infineon confirm the shared chain, not AMD allocation or economics; A2 and A5 remain the binding blockers.
+- [[Microsoft (MSFT)]] — active conviction dossier updated **2026-08-10**: no driver changed status. Azure's ~45% CC guide supports M1; $35.802B Q4 P&E additions, >$50B Q1 capex, and a Reported 65–70% OpenAI AI-business concentration estimate keep M3/M4 Contested.
+- [[Amazon (AMZN)]] — active conviction dossier, updated **2026-08-10**: no driver status changed. AWS Q2 operating margin was ~39.3% with 37% growth, but AI-specific profitability remains undisclosed and trailing FCF is a $7.6B outflow; Z3 remains Contested.
 
-- [[Oracle (ORCL)]] — active conviction dossier seeded **2026-07-24**: 5 drivers (backlog conversion / funding / OpenAI concentration / OCI margins / database ballast). The AI-infra chain's most levered single bet on "does AI capex monetize?" — a hyperscaler's capex ($90–95B FY27 guide, **RPO $638B**) on a **BBB-** balance sheet (FCF −$23.7B, debt >$100B), with **~half the backlog a single OpenAI 2027 contract**. Striking evidence-vs-price divergence: record backlog, stock at **52-week lows (~$126–140), down ~60% from its $346 high**. Load-bearing risks are funding (O2) and OpenAI counterparty (O3); the ~32%-vs-~14–16% OCI-margin gap (O4) decides the equity value. Directly coupled to [[Nvidia (NVDA)]]/[[AMD (AMD)]] demand.
+- [[Oracle (ORCL)]] — active conviction dossier, updated **2026-08-10**: no driver status changed. Project Jupiter is physically progressing, not yet converting RPO to revenue; O2 remains Weakening and O3/O4 Contested.
+- [[Meta (META)]] — active conviction dossier, seeded **2026-08-10** from primary Q2 disclosures: Q2 revenue was **$60.80B (+28%)**, while **$31.08B** of capex and **$784M** of free cash flow keep the AI-buildout return and cash-conversion questions contested.
 
 ## Research Datasets
 
 - [[Weekly X Research Intake 2026-08-01]] — partial, author-validated X collection and verification outcomes for the standing NVDA/AMD roster; no driver moved.
+
+## Analysis Packets
+
+- [[Nvidia (NVDA) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[AMD (AMD) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[Oracle (ORCL) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[Microsoft (MSFT) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[Amazon (AMZN) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[SpaceX (SPCX) Analysis]] — 2026-08-10 research read: Contested; technical data unavailable.
+- [[Meta (META) Analysis]] — 2026-08-10 research read: Contested; core advertising is strong, but AI capital-return and monetization evidence is insufficient.
 
 ## Concepts
 

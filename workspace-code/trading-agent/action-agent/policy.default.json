@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "mode": "paper_only",
+  "allowed_sides": ["buy", "sell"],
+  "allow_shorting": false,
+  "max_position_pct_of_equity": 0.1,
+  "cash_reserve_pct_of_equity": 0.25,
+  "max_analysis_age_days": 5,
+  "require_technical_confirmation_for_entry": true,
+  "require_rule_readiness": "ready_for_policy_check",
+  "sell_only_on_invalidation": true
+}

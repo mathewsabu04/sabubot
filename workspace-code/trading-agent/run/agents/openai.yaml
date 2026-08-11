@@ -1,0 +1,4 @@
+interface:
+  display_name: "Run Trading Research"
+  short_description: "Run research, policy checks, and paper-only execution."
+  default_prompt: "Use $run to run the full research-first workflow and paper-only action policy for a ticker or all active dossiers."

@@ -1,15 +1,79 @@
 ---
 tags: [dossier, amd, ai-infra, semis, stocks]
 created: 2026-07-19
-updated: 2026-08-07
+updated: 2026-08-10
 status: active-dossier
-last_run: 2026-08-07
+last_run: 2026-08-10
 last_run_status: complete
 ---
 
 # AMD (AMD) — Conviction Dossier
 
-> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+> **Last /run:** 2026-08-10 — complete from the Hermes verified-feed handoff plus targeted web checks. No driver status changed.
+
+## Delta — 2026-08-10 /run (desktop full run)
+
+**No AMD driver changed status.** The fresh roster supplied no new allocation,
+MI-series shipment, customer-conversion, or unit-economics fact; shared-chain
+posts and the existing AMD–Microsoft Helios announcement do not resolve A2 or
+A5. A2 remains **Weakening / binding** and A5 **Contested**. Alpaca context is
+**mixed** daily and **not_supportive** two-hour, with IEX volume inconclusive;
+the research gate remains **blocked_by_research** independently of the chart.
+
+## Delta — 2026-08-10 /run (fresh X intake)
+
+**No AMD driver changed status.** The fresh roster contained no new AMD
+allocation, MI-series shipment, customer-conversion, or unit-economics fact.
+The Microsoft Maia report is competition/supply context only and does not
+identify AMD capacity. A targeted disconfirming sweep produced no qualifying
+AMD disclosure. A2 remains **Weakening / binding constraint** and A5 remains
+**Contested**; technical state is **unavailable**.
+
+## Delta — 2026-08-10 /run (Hermes handoff)
+
+**No AMD driver changed status.** The handoff supplied 11 `Both` rows relevant
+to the NVDA/AMD research surface: **4 Confirmed / 7 Rumor**. TSMC's primary July
+revenue print of **NT$467.58B (+5.6% MoM, +44.7% YoY)** confirms strong foundry
+demand, while Tower Semiconductor's silicon-photonics ramp and Infineon's
+**€4.172B** quarter confirm adjacent optics/power demand. None identifies AMD
+CoWoS/HBM allocation, MI-series shipment volume, customer drawdown, or unit
+economics, so none resolves A2 or A5 and no ledger promotion is warranted.
+
+The Microsoft Maia 300 one-million-unit/TSMC-capacity claim and six other
+shared items remained Rumor after explicit verification attempts; they move no
+driver. The targeted disconfirming sweep found no post-baseline primary or
+quality-secondary AMD allocation, MI450 timing, or margin disclosure. The
+March Samsung HBM4 MOU therefore remains the latest primary supply disclosure,
+and the absence of a signed dated final allocation contract remains the main
+blocker. Price context was unavailable. No Indicator Panel or map layer changed;
+the new map bookkeeping is recorded on [[AI Infrastructure Value Chain]].
+
+## Delta — 2026-08-10 /run (earlier web-only pass)
+
+**No AMD driver changed status.** [AP reported on 2026-08-05](https://apnews.com/article/stocks-markets-rates-oil-prices-53179dc1c0148c5afeb47379b8f5b5c5)
+that AMD fell **7%** after SpaceX announced it would exclusively use Nvidia chips
+for AI, reversing Musk's prior statement that SpaceX and Tesla would use both
+vendors. This is a negative **A1** competitive/context datapoint, but it does
+not disclose an AMD order, capacity allocation, shipment volume, term, or a
+lost contract; it is **Reported** and cannot move A1 alone. Its price context is
+the same event-driven decline, not evidence that AMD's 2026-08-04 Q2 results
+were rejected.
+
+The next shared supply pulse remains pending: as of 2026-08-10, TSMC's official
+2026 monthly-revenue table still has no July figure. The March Samsung–AMD HBM4
+MOU remains the latest primary allocation disclosure; no signed, dated final
+AMD HBM4 contract was found in this sweep. No Indicator-Panel reading was
+written or inferred. The required off-thesis sweep found no new verified
+AMD-specific policy, demand, or margin breaker.
+
+## Delta — 2026-08-09 /run
+
+**No AMD driver changed status.** Reported CXMT capacity pressure adds only a
+shared memory-scarcity read; it does not disclose AMD HBM allocation, accelerator
+shipments, or gross margin. The new Samsung HBM4 yield claim remains Rumor, and
+the X-cited WSTS forecast is Contested against the public WSTS release. The
+off-thesis sweep found no fresh AMD-specific evidence to resolve A2's allocation
+constraint or A5's economics question. Price context is unavailable.
 
 ## Delta — 2026-08-07 /run
 
@@ -680,9 +744,9 @@ bullish A1 datapoint in the dossier — which is exactly why it isn't here.
 off its June high**, going into Advancing AI. The move was attributed to
 sector-wide sentiment rather than anything company-specific.
 
-## Conviction read (as of 2026-08-03)
+## Conviction read (as of 2026-08-10)
 
-Reviewed in the 2026-08-03 run; no driver status changed.
+Reviewed in the 2026-08-10 Hermes-handoff run; no driver status changed.
 
 | Driver                     | Status                             | One-line read                                                                                                                                                                                                        |
 | -------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -732,7 +796,7 @@ driver is a dossier-schema change for a live session, not a headless run.
 - **Q3 2026** — MI450 ramp begins; Oracle 50k-GPU supercluster; EPYC Venice launch
 - **Q4 2026** — MI450 scales (the margin stress test); first OpenAI 1GW tranche due
 - **2H 2026** — Helios racks in production; Meta first 1GW custom MI450
-- **~Aug 10, 2026** — TSMC monthly revenue (CoWoS capacity pulse — read for A2)
+- ~~**Aug 10, 2026 — TSMC monthly revenue (CoWoS capacity pulse — read for A2)**~~ **DONE:** TSMC reported **NT$467.58B, +5.6% MoM and +44.7% YoY**. It confirms a strong/tight shared foundry backdrop but does not disclose AMD allocation, so A2 remains Weakening/binding. The bot already wrote the `TSMC-REV-M` feed row; no Indicator Panel write was made.
 - **Early 2027** — Intel 18A yields reach standard levels (A4 threat returns)
 - **Undated / overdue — Section 232 Phase 2.** Commerce owed the President a report by **2026-07-01** on the data-center semiconductor market, deciding whether to escalate beyond the 25% advanced-computing-chip tariff live since 2026-01-15. **[UPDATED 07-28] Still no published outcome — now 27 days overdue.** The Phase-2 scope under discussion adds **memory chips and semiconductor manufacturing equipment**, i.e. the exact cost line A5 tracks. No AMD driver currently watches this.
 - **Jul 29, 2026 — FOMC decision.** Hike odds eased to ~1-in-3 (from ~40% on 07-23) on an oil pullback. Not an AMD driver test; logged so the tape into Aug 4 isn't read as a verdict on the quarter.
@@ -749,6 +813,7 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-05 | **SpaceX said it would exclusively use Nvidia chips for AI; AP reported AMD fell 7% on the announcement**, after Musk had previously said SpaceX and Tesla would use both AMD and Nvidia. This is a competitive/context negative, **not** evidence of a disclosed AMD order, allocation, shipment volume, term, or lost contract. **Price context:** AMD's 7% decline is attributable in the report to the SpaceX announcement rather than a clean reaction to AMD's Q2 results. | A1 | − (limited; unquantified) | R | [Associated Press, 2026-08-05](https://apnews.com/article/stocks-markets-rates-oil-prices-53179dc1c0148c5afeb47379b8f5b5c5) |
 | 2026-08-06 | **Taalas agreed to join AMD**; the inference-silicon startup says it designs hardware around the model. Financial terms, close timing, customer commitments, and revenue impact are undisclosed. Supports the breadth of AMD's inference ecosystem, but does not quantify a product or revenue contribution. | A3 | + (unquantified) | C | [Taalas statement](https://x.com/taalas_inc/status/2085458427757937097), reposted by @dnystedt |
 | 2026-08-07 | CFO said AMD expects OpEx to grow below top-line revenue, describing the intended operating-leverage model. This is an expense-discipline statement, **not** a gross-margin or HBM-allocation disclosure. | A5 | + (limited) | R | @TheTranscript_ relay of AMD call, [post](https://x.com/TheTranscript_/status/2085818267126702469) |
 | 2026-08-04 (Q2) | Revenue **$11.536B (+50% YoY, +13% QoQ)**; Data Center **$6.7B (+107% YoY)**, driven by EPYC and Instinct; management expects Data Center sales to accelerate in 2H as Helios begins to ramp | A1/A4 | + | C | [AMD IR](https://ir.amd.com/news-events/press-releases/detail/1295/amd-reports-second-quarter-2026-financial-results) |

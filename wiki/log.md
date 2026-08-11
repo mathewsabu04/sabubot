@@ -2,6 +2,55 @@
 
 Append-only record of ingests, queries, and lint passes. See `CLAUDE.md` for the entry format.
 
+## [2026-08-10] dossier seed | Meta (META)
+
+Created [[Meta (META)]] as an `active-dossier`, so future `/run` workflows will
+discover it automatically. The seed used current primary Meta disclosures only;
+no X scrape or `Dossier Feed` read/write occurred. The initial five drivers are
+AI-assisted advertising, Business Agent monetization, capital intensity/FCF and
+financing, infrastructure execution, and legal/Reality Labs drag. Q2 revenue
+was **$60.801B (+28%)**, with ad impressions **+14%** and price per ad **+12%**;
+the counterweight is **$31.08B** of quarterly capex, only **$784M** of FCF, and
+2026 capex guidance of **$130–145B**. Business Agent had more than **1M**
+business users, but paid monetization remains a future offering rather than a
+disclosed revenue stream. No Indicator Panel, Dossier Feed, or ecosystem-map
+change was made.
+
+## [2026-08-10] ingest + analysis | Fresh full dossier run
+
+Completed fresh nine-source X/feed intake for [[Nvidia (NVDA)]], [[AMD (AMD)]],
+[[Microsoft (MSFT)]], [[Amazon (AMZN)]], [[Oracle (ORCL)]], and [[SpaceX (SPCX)]].
+The batch added one row at `Dossier Feed!A423:M423`: a **Reported** The
+Information headline about Microsoft's homegrown AI-chip effort. Its paywalled
+article exposed no independently accessible quantity, allocation, deployment
+date, or economics, so it was not promoted into the ledger and moved no driver.
+
+Targeted disconfirming sweeps found no fresh driver-moving primary or quality
+secondary fact for any dossier. All six research states remain **Contested** and
+research-gated; no Indicator Panel or ecosystem-map layer changed. Technical
+state is **unavailable** throughout because no adjusted daily/two-hour OHLCV
+source is configured.
+
+## [2026-08-10] ingest | MSFT dossier update
+
+Completed an MSFT-only, headless web-only company-research update. No X posts or
+Google Sheet rows were read, written, or inferred. A targeted WebSearch/WebFetch
+sweep found six new-to-ledger, primary Microsoft datapoints, all **Confirmed**:
+Q4 FY26 P&E additions **$35.802B** (vs **$17.079B** YoY), Q1 FY27 capex guide
+**>$50B** including reclassification, Azure Q1 guide **~45% CC** with demand
+still exceeding supply, planned M365 Commercial-cloud acceleration via Copilot
+and usage-based billing, FY26 OpenAI-investment gain **$4.963B**, and nonexclusive
+OpenAI-model licensing / multi-cloud permission under the amended agreement.
+
+No MSFT driver changed status: M1/M2 remain Strengthening, M3/M4 Contested, and
+M5 Stable, tight. [AP](https://apnews.com/article/microsoft-earnings-results-ai-f7dff4fb9d51a2bdec56a13e5da1053d) reported MSFT **+~9% after hours** on the July 29 print,
+but no current price series was available. Off-thesis sweep found no new verified
+MSFT-specific policy, capacity, or demand breaker. No Indicator-Panel or
+value-chain-map layer was changed. Live-session-only panel proposal: reconcile
+the definition, then append the primary **$35.802B** Q4 P&E observation and the
+separate **>$50B** Q1 FY27 guide to existing `MSFT-CAPEX-Q`. Map review: no
+candidate reached threshold; Mistral had no quantified economic/deployment fact.
+
 ## [2026-08-04] ingest | SpaceX (SPCX) dossier seed
 
 Created [[SpaceX (SPCX)]] as an `active-dossier`, so the `/run` orchestrator
@@ -999,3 +1048,161 @@ and remains Rumor. Optical supply observations were kept as discovery context.
 Off-thesis sweep: no new verified driver-breaker. OpenAI/Nvidia financing remains
 a reported circular-funding and counterparty-risk watch item; AI power-cost and
 tariff constraints persist. No ecosystem-map layer or Indicator Panel changed.
+
+## [2026-08-09] ingest | Full active-dossier run
+
+Completed the six active dossiers: [[Nvidia (NVDA)]], [[AMD (AMD)]], [[Oracle
+(ORCL)]], [[Microsoft (MSFT)]], [[Amazon (AMZN)]], and [[SpaceX (SPCX)]]. The
+nine-source X intake was compared with per-handle Sheet watermarks and appended
+three labelled context rows at `Dossier Feed!A420:M422`: **1 Reported / 1
+Contested / 1 Rumor**. The IDs were selected in Sheets as `A420:M422`.
+
+No driver changed status. The Reported CXMT capacity / Apple-sourcing item is
+shared memory context, not an allocation, order, margin, or customer-conversion
+fact for an active dossier. The WSTS figures in an X post could not be reconciled
+with WSTS's public Spring 2026 release and were recorded as Contested. A Samsung
+HBM4 yield claim remains Rumor. The off-thesis sweep found no new verified
+driver-breaker; existing export, competition, funding, free-cash-flow, and
+conversion risks remain. No ecosystem-map layer or Indicator Panel changed.
+
+Created first-pass research packets for all six dossiers. Every research gate is
+`blocked_by_research` because each dossier retains a material Weakening,
+Contested, or unproven driver. Technical analysis is `unavailable`: no configured
+adjusted-OHLCV provider supplied the required completed daily and two-hour bars.
+
+## [2026-08-10] ingest | AMD dossier update
+
+Completed an AMD-only, headless web-only update. No X posts or Google Sheet rows
+were read, written, or inferred. One late-captured **Reported** datapoint was
+added: [Associated Press, 2026-08-05](https://apnews.com/article/stocks-markets-rates-oil-prices-53179dc1c0148c5afeb47379b8f5b5c5)
+reported that AMD fell **7%** after SpaceX said it would exclusively use Nvidia
+chips for AI. The report gives no AMD order, allocation, shipment, term, or lost
+contract; it is a limited A1 competitive/context negative and did not move a
+driver.
+
+The targeted primary-source check found TSMC's [2026 monthly-revenue table](https://investor.tsmc.com/english/monthly-revenue/2026)
+still blank for July as of 2026-08-10, so no `TSMC-REV-M` panel observation was
+inferred. The off-thesis sweep found no new verified AMD-specific policy, demand,
+or margin breaker. No Indicator-Panel or value-chain-map layer was changed; no
+candidate reached proposal threshold. Panel/map decisions remain deferred to a
+live session with Mathew.
+
+## [2026-08-10] ingest | AMZN dossier update
+
+Completed an AMZN-only, headless web-only update. No X posts or Google Sheet
+rows were read, written, or inferred. Targeted WebSearch/WebFetch found no
+post-2026-08-09 quantitative AWS, Trainium, free-cash-flow, or AI-services
+disclosure that clears the ledger gate. Amazon's press archive after the July 30
+Q2 release contained qualitative customer cases only.
+
+One **Confirmed** late-captured datapoint was added from Amazon's
+[Q2 2026 release](https://ir.aboutamazon.com/news-release/news-release-details/2026/Amazon-com-Announces-Second-Quarter-Results/): Q3 consolidated net-sales
+guidance of **$197.0B–$202.0B** (+9–12% YoY) and operating-income guidance of
+**$22.5B–$26.5B**, versus $17.4B in Q3 2025. It is not an AWS or FCF guide, so
+Z1–Z5 did not change status. The off-thesis sweep found no new verified
+Amazon-specific policy, demand, or margin breaker; tariff/shipping-cost risk
+reported by [AP on 2026-07-30](https://apnews.com/article/amazon-second-quarter-earnings-cloud-b4ce02b4666a35b8975823c5c22072ee) is existing context.
+
+Indicator Panel and map layers were not changed. Live-session proposal: append
+the primary Q2 **$54.208B** property-and-equipment purchases observation to the
+existing `AMZN-CAPEX-Q` metric, and separately verify the reported ~$220B 2026
+cash-capex plan against primary call materials before entering it. No unmapped
+verified entity appeared and no map candidate reached the proposal threshold.
+
+## [2026-08-10] ingest | NVDA dossier update
+
+Completed an NVDA-only, headless web-only update. No X posts or Google Sheet
+rows were read, written, or inferred. Targeted WebSearch/WebFetch found no
+post-2026-08-09 quantitative Nvidia demand, supply, competition, or published
+export-control datapoint that cleared the ledger gate; **no driver changed
+status**.
+
+One **Confirmed monitoring/catalyst check** was recorded, not scored as supply
+evidence: TSMC's primary [2026 monthly-revenue table](https://investor.tsmc.com/english/monthly-revenue/2026)
+was still blank for July, while its primary [financial calendar](https://investor.tsmc.com/english/financial-calendar)
+listed July sales for **2026-08-10 13:30 Taipei**. Nvidia's primary
+[IR notice](https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Sets-Conference-Call-for-Second-Quarter-Financial-Results/default.aspx)
+confirms its Q2 FY27 call on **2026-08-26 at 2:00 p.m. PT**. Batch confidence:
+**1 Confirmed monitoring check / 0 Reported / 0 Rumor / 0 driver-moving
+datapoints**.
+
+The off-thesis sweep found no post-baseline published Nvidia-specific BIS rule
+or verified policy/demand/competition breaker. Indicator-Panel refresh and
+write remain deferred to a live session: after TSMC visibly publishes July
+sales, propose appending that primary observation to the existing `TSMC-REV-M`
+metric and assess its trend/threshold. No roster change, map-layer change, map
+candidate tally, or price-context entry was made; existing Intel and CXMT map
+proposals remain awaiting Mathew.
+
+## [2026-08-10] ingest | ORCL dossier update
+
+Completed an ORCL-only, headless web-only update. No X posts or Google Sheet
+rows were read, written, or inferred. One new **Confirmed** ledger datapoint
+was added from Oracle's [2026-07-28 Project Jupiter release](https://www.oracle.com/news/announcement/project-jupiter-2026-07-28/): nearly **700** New Mexico residents had worked onsite at the Doña Ana County site; Oracle had funded **80%** of its **$50M** water-infrastructure commitment; and Jan–May tax revenue was **$39.9M**. This confirms construction/capacity progress but not OCI revenue, RPO conversion, customer drawdown, completion, or margin, so **no driver changed status**. The release makes projections conditional on air-permit and pipeline approval.
+
+Contemporaneous WebSearch price context recorded ORCL at **$121.12**, **+1.0%** from the prior close on 2026-07-28; causality and one-month trend were not verified. Oracle IR's FAQ says FY27 Q1 (ending Aug. 31) will be announced in mid-September. Off-thesis sweep found no post-baseline, verified Oracle-specific policy, funding, or counterparty breaker. No Indicator-Panel row or roster was changed; live-session work is deferred. The map layer was not changed: Bloom Energy’s existing review-queue tally advanced to **2** on a second distinct run, below the 3-run proposal threshold.
+
+## [2026-08-10] ingest | SPCX dossier update
+
+Completed an SPCX-only, headless web-only update. No X posts or Google Sheet
+rows were read, written, or inferred. Two new sourced ledger datapoints were
+added: **Confirmed** [FAA project-page guidance, updated 2026-08-04](https://www.faa.gov/space/stakeholder_engagement/spacex_starship)
+that the additional Starship re-entry/landing assessment's public-comment period
+closed on 2026-08-03 and that a permit and/or operator license is required; and
+**Reported** [Space.com, 2026-08-07](https://www.space.com/space-exploration/launches-spacecraft/not-looking-good-right-now-starship-likely-to-be-lost-at-sea-2-weeks-after-epic-13th-test-flight-elon-musk-says)
+that Flight 13's Ship recovery to port was unlikely after its July 24 splashdown,
+though the company obtained heat-shield and engine images.
+
+Neither datapoint establishes repeatable reuse, approval, a launch delay, cloud
+contract conversion, or a financing change, so **no driver changed status**. AP
+price context recorded SPCX at **$114.92, +6.1% on 2026-08-06**, after more than
+**900M** shares became tradable and a nearly **14%** prior-day drop; causality
+was not assigned. Off-thesis sweep: no new, verified SPCX-specific breaker. No
+Indicator-Panel row or roster, map layer, or map-review tally was changed. No
+panel/map proposal is made; all such changes remain deferred to a live session.
+
+## [2026-08-10] ingest | Full active-dossier run from Hermes handoff
+
+Completed [[Nvidia (NVDA)]], [[AMD (AMD)]], [[Oracle (ORCL)]], [[Microsoft
+(MSFT)]], [[Amazon (AMZN)]], and [[SpaceX (SPCX)]] from the verified Hermes TSV.
+Step 3 was accepted as complete: **14** rows had already been verified and
+written to `Dossier Feed` (**7 Confirmed / 7 Rumor**), so no X scrape, login, or
+Sheet write was repeated.
+
+No driver changed status. Claim-level deduplication reduced the Confirmed feed
+evidence to four unique items: NVIDIA's six non-binding financing-platform MOUs
+targeting **>$500B** of third-party capital; TSMC July revenue of **NT$467.58B
+(+5.6% MoM, +44.7% YoY)**; Tower's Q2/silicon-photonics ramp; and Infineon's
+Q3/high-AI-power-demand print. Nvidia's announcement strengthens financing
+access but also deepens circular-funding and counterparty exposure. The TSMC,
+Tower, and Infineon prints confirm the shared chain but do not identify AMD or
+Nvidia allocation, orders, or shipments. Seven Rumor rows moved nothing.
+
+The disconfirming sweep added a Reported Microsoft/OpenAI concentration
+estimate and an aggregate hyperscaler-backlog concentration read; it also
+showed AWS Q2 operating margin near **39.3%**, while AI-specific profit remains
+undisclosed. Existing competition, allocation, unit-economics, funding,
+concentration, conversion, and governance blockers remain.
+
+All six [[Nvidia (NVDA) Analysis|analysis]], [[AMD (AMD) Analysis|analysis]],
+[[Oracle (ORCL) Analysis|analysis]], [[Microsoft (MSFT) Analysis|analysis]],
+[[Amazon (AMZN) Analysis|analysis]], and [[SpaceX (SPCX) Analysis|analysis]]
+packets were updated. Every research gate is `blocked_by_research`. The local
+Alpaca adapter was invoked for all six symbols, but this runtime could not reach
+the provider, so daily and two-hour technical states are `unavailable`; no EMA,
+pattern, or RSI-volume change was inferred.
+
+No Indicator Panel or ecosystem-map layer changed. Review-queue bookkeeping
+advanced BlackRock and Blackstone to two runs and added Apollo/Brookfield/
+Goldman Sachs/KKR, Tower, and Infineon at one run each. Existing Intel and CXMT
+proposals remain awaiting Mathew; the ~90-day dormancy window is not yet open.
+## [2026-08-10] ingest + analysis | Desktop full dossier run
+
+Fresh X pass across the seven core and two shadow accounts produced no new
+driver-relevant feed row: items were unrelated, duplicate finance-platform
+coverage, or unverified context. Targeted/off-thesis verification found no
+fresh driver-moving fact across NVDA, AMD, MSFT, AMZN, ORCL, or SPCX. All six
+dossiers and analysis packets were refreshed; no driver status changed and all
+remain research-gated. Alpaca returned completed adjusted daily/two-hour data
+for the five listed equities (IEX volume inconclusive); SPCX history remains
+insufficient. No Indicator Panel or map-layer change was made.

@@ -5,7 +5,7 @@
 // nothing else, so the debugging port's blast radius is that one account.
 //
 // Deliberately NOT an MCP server: the bot's Node process does the scraping and
-// hands Claude a finished JSON array. Claude never touches the browser, never
+// hands Codex a finished JSON array. Codex never touches the browser, never
 // gets Bash, and can't reach anything this file doesn't hand it.
 //
 // Chrome must expose a debugging port. We spawn it ourselves if it's not up.
@@ -169,7 +169,13 @@ export async function isLoggedIn(page) {
   await page.send('Page.navigate', { url: 'https://x.com/home' });
   for (let i = 0; i < 20; i++) {
     await sleep(500);
-    if (await page.evaluate(`!!document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')`)) return true;
+    // X has changed the account-switcher markup more than once. The home-nav
+    // control is present only in the signed-in shell, so accept either stable
+    // signed-in marker rather than incorrectly treating an active session as
+    // logged out.
+    if (await page.evaluate(`!!document.querySelector(
+      '[data-testid="SideNav_AccountSwitcher_Button"], [data-testid="AppTabBar_Home_Link"]'
+    )`)) return true;
   }
   return false;
 }

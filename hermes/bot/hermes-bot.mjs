@@ -1,7 +1,7 @@
 // Hermes interactive Discord bridge.
 //
 // Connects to Discord's gateway and, for messages FROM the owner in one of the
-// configured channels, shells out to headless Codex/Claude and posts the reply
+// configured channels, shells out to headless Codex and posts the reply
 // back. Routes by channel:
 //   • hermesChannelId  -> Hermes lane: read-only over the sabubot repo, carry
 //                         never originate, research-never-advice.
@@ -28,6 +28,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scrapeRoster, loadWatermarks, saveWatermarks } from './x-scrape.mjs';
 import { appendToDossierFeed } from './sheet-write.mjs';
+import { analyzeOhlcv } from '../../workspace-code/trading-agent/scripts/technical-analysis.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');           // sabubot/
@@ -36,22 +37,25 @@ const TOKEN_FILE = join(CFG_DIR, 'discord-bot-token');
 const CONFIG_FILE = join(CFG_DIR, 'bot.json');
 const SESSIONS_FILE = join(CFG_DIR, 'bot-sessions.json');
 const GENERAL_WORKDIR = join(CFG_DIR, 'general-workdir');
-const RUNS_DIR = join(CFG_DIR, 'runs');            // scraped batches handed to Claude
+const RUNS_DIR = join(CFG_DIR, 'runs');            // scraped batches handed to Codex
 
-const CLAUDE_TIMEOUT_MS = 180_000;
+// Codex starts a fresh agent turn for every ordinary Discord message and may
+// need to read the repo instructions before it can answer. Three minutes made
+// normal Hermes chat fail under routine service latency, so give it a useful
+// interactive budget without changing the longer producer caps below.
+const CODEX_TIMEOUT_MS = 8 * 60_000;
 const RESEARCH_TIMEOUT_MS = 25 * 60_000;  // a dossier run gathers for a long time
+const FULL_RUN_TIMEOUT_MS = 90 * 60_000;  // canonical /run may update every active dossier
 const RESEARCH_TICK_MS = 120_000;         // how often the "still working" note updates
 const MAX_DISCORD_CHARS = 1900;
 const THREAD_ARCHIVE_MINUTES = 1440;   // 24h of quiet, then Discord archives it
 const MAX_THREAD_NAME = 90;            // Discord's cap is 100
 
-// Regular read-only Discord chat uses Codex/Terra. Producer lanes still use the
-// Claude CLI path because they rely on Claude-specific tool allowlists.
+// Every Discord lane uses Codex. Sol provides the strongest reasoning for both
+// carry-only Hermes replies and the research producer lanes; the Node process
+// retains browser/sheet I/O.
 const CODEX_BIN = process.env.HERMES_CODEX_BIN?.trim() || '/Applications/ChatGPT.app/Contents/Resources/codex';
-const CODEX_MODEL = process.env.HERMES_CODEX_MODEL?.trim() || 'gpt-5.6-terra';
-
-// Override with $HERMES_CLAUDE_MODEL if you need a one-off producer model.
-const CLAUDE_MODEL = process.env.HERMES_CLAUDE_MODEL?.trim() || 'opus';
+const CODEX_MODEL = process.env.HERMES_CODEX_MODEL?.trim() || 'gpt-5.6-sol';
 
 // ---- config loading ---------------------------------------------------------
 function firstMeaningfulLine(text) {
@@ -113,7 +117,7 @@ const HERMES_SYSTEM = [
   "Preserve the producers' labels exactly — a Rumor stays a Rumor, a Contested item stays Contested;",
   'compression must never upgrade confidence. If something needs live scraping (the X feed) or a',
   'decision, say it needs a live session / is Mathew\'s call, and name the producer skill',
-  '(/twitter-research or /company-research). Never change the Indicator-Panel roster; only carry proposals.',
+  '(/twitter-research or /company-research). Carry the producer artifacts without changing them.',
   '',
   'RESEARCH, NEVER ADVICE — never give buy/sell/size/timing calls.',
   'You are on Discord: be concise, plain text, no huge dumps. Lead with the answer.',
@@ -137,17 +141,16 @@ const RESEARCH_SYSTEM = [
   '',
   'HEADLESS LIMITS — you are running unattended, with no browser and no Mathew:',
   '• You have NO browser, so you cannot scrape X or read/write the Google Sheet yourself.',
-  '  Do the panel refresh and evidence gathering via WebSearch/WebFetch only, and never',
+  '  Do evidence gathering via WebSearch/WebFetch only, and never',
   '  guess at sheet contents. (The bot writes Dossier-Feed rows on its own after a',
-  '  `!twitter` pass; INDICATOR PANEL updates are still deferred — list them for a live session.)',
+  '  `!twitter` pass.)',
   '• Gather INLINE. Do not spawn subagents — Mathew has not asked for the fan-out.',
-  '• Propose, never apply, for anything human-curated: the Indicator-Panel roster and',
-  '  the layers of the AI Infrastructure Value Chain map. Put proposals in the report.',
+  '• Propose, never apply, changes to the layers of the AI Infrastructure Value Chain map.',
   '',
   'Write your findings to the wiki as the skill specifies (the dossier page, index.md,',
   'log.md) — the wiki is the deliverable, not this message. Then reply with the DELTA',
-  'READ only: panel movement, driver movement, notable new datapoints, the confidence',
-  'split, open questions, map/panel proposals, and what you deferred for a live session.',
+  'READ only: driver movement, notable new datapoints, the confidence split, open questions,',
+  'map proposals, and what you deferred for a live session.',
   'Keep it under ~250 words and plain text — it is going into a Discord thread.',
   '',
   'RESEARCH, NEVER ADVICE — no buy/sell/size/timing calls. Honest nulls are fine:',
@@ -162,12 +165,30 @@ const BRIEF_SYSTEM = [
   '',
   'A producer run just finished and wrote to the repo. Compose the DISPATCH READ for it.',
   'Look at what changed: the newest entries in wiki/log.md, the dossier pages they touched,',
-  'and hermes/dispatch-log.md for what was already delivered (do not repeat old news).',
+  'hermes/dispatch-log.md for what was already delivered (do not repeat old news), and the newest',
+  'workspace-code/trading-agent/outputs/action-agent audit report created by this run.',
   '',
-  'Rank it the way a Hermes brief is always ranked: threshold breaches → panel movement →',
-  'driver movement → unresolved/aging → awaiting-Mathew → catalysts → coverage gaps.',
+  'Rank it the way a Hermes brief is always ranked: driver movement → unresolved/aging →',
+  'awaiting-Mathew → catalysts → coverage gaps.',
   'Lead with the single most important thing. Skip empty sections entirely rather than',
   'printing headers with nothing under them.',
+  '',
+  'For every touched dossier, state an explicit **Conviction change**: Raised, Unchanged,',
+  'Lowered, or Insufficient evidence. Explain why using only fresh, verified driver evidence;',
+  'say `none` when conviction did not change. Never infer a raise from a favorable chart alone.',
+  '',
+  'Also state **Policy-review readiness** from the persisted analysis-agent packet: ready for',
+  'Mathew\'s policy review, or blocked (and name the blocker). Use its research gate, driver',
+  'state, and technical-confirmation result exactly. A supportive chart may add confirmation only',
+  'after fresh strengthening research; a mixed, adverse, or unavailable chart is not a research',
+  'blocker. Never call a stock investable, recommend an investment, or give buy/sell/size/timing advice.',
+  '',
+  'When the audit report contains an order result, add one factual **Paper action** line: ticker,',
+  'BUY or SELL, shares, broker status, and fill price when available. A completed SELL may state',
+  'its broker-derived realized P/L before fees. A completed BUY must say amount spent and',
+  '`unrealized P/L pending`; a pending or rejected order must not be called a completed trade.',
+  'For an open scoped position with broker-reported unrealized P/L, include that current P/L even',
+  'when no new order was submitted. This is an execution receipt, not investment advice.',
   '',
   'You are summarising, NOT re-researching. Carry the producer\'s Confidence labels exactly.',
   'If the run genuinely moved nothing, say so in one line — that is a real and useful answer.',
@@ -181,6 +202,7 @@ const BRIEF_MODE = {
   system: BRIEF_SYSTEM,
   timeoutMs: 6 * 60_000,
   search: false,
+  sandbox: 'read-only',
 };
 
 const RESEARCH_MODE = {
@@ -189,27 +211,108 @@ const RESEARCH_MODE = {
   allowedTools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'],
   system: RESEARCH_SYSTEM,
   timeoutMs: RESEARCH_TIMEOUT_MS,
+  search: true,
+  sandbox: 'workspace-write',
 };
 
-// The scrape already happened in this Node process — Claude only ever sees a
+// `!run` is the Discord transport for the project's canonical `/run` skill.
+// The one intentional transport exception is X/Sheets: the bot already did
+// that authenticated browser work before this mode starts, then hands its
+// triaged result to the skill for the remaining authoritative steps.
+const FULL_RUN_SYSTEM = [
+  'You are executing the canonical project-level `/run` workflow for Mathew.',
+  'Read workspace-code/trading-agent/run/SKILL.md in full before acting, then follow it exactly.',
+  'Also read the complete instructions for company-research, technical-analysis, analysis-agent, and action-agent',
+  'that the run skill requires, together with the repository and wiki instructions it names.',
+  '',
+  'DISCORD HANDOFF: Hermes already completed `/run` step 3 in its dedicated authenticated',
+  'browser: X collection, whole-feed triage, material-claim verification, Dossier Feed append, and watermark handling.',
+  'The prompt supplies the resulting triaged TSV. Do not scrape X, attempt login, or write the sheet.',
+  'Treat that successful handoff as the completed feed-intake step and continue with canonical steps 4–8.',
+  '',
+  'For an explicit ticker, process only that dossier. With no ticker, process every active dossier',
+  'listed by the canonical workflow. Use the skill’s local Alpaca technical-data adapter; if it lacks',
+  'usable credentials or data, report technical availability honestly and keep research unchanged.',
+  'Persist each analysis-agent packet, including its wiki index and log updates, as `/run` requires.',
+  'Then invoke action-agent only for this run\'s selected ticker scope. `/run` is authorized to execute',
+  'only policy-approved orders against the Alpaca paper endpoint. Carry ticker, side, shares, broker',
+  'status, fill price, and the correct realized/unrealized P/L label from the broker receipt.',
+  'Run the action command from workspace-code/trading-agent so it can resolve its local policy and .env.',
+  'Gather inline; do not spawn subagents. Never make a discretionary trading recommendation.',
+  'Reply only with the canonical concise end-of-run read for Discord.',
+].join('\n');
+
+const FULL_RUN_MODE = {
+  name: 'Full run',
+  cwd: REPO_ROOT,
+  allowedTools: ['Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'Shell', 'TodoWrite'],
+  system: FULL_RUN_SYSTEM,
+  timeoutMs: FULL_RUN_TIMEOUT_MS,
+  search: true,
+  sandbox: 'workspace-write',
+};
+
+// This is a read-only interpretation pass over a completed dossier update and
+// a locally computed chart packet. It owns the research gate; the chart packet
+// cannot create a research-supported result by itself.
+const ANALYSIS_SYSTEM = [
+  'You are running a research-first analysis packet for Mathew after a completed company-research run.',
+  'Invoke the `analysis-agent` skill and follow its guardrails. Read the repo CLAUDE.md and',
+  'workspace-code/trading-agent/CLAUDE.md first.',
+  '',
+  'HEADLESS LIMITS: no browser, no Google Sheet, and no web search. Read the current dossier and',
+  'the technical JSON file named in the prompt. The dossier update that just completed is the',
+  'research source of truth for this pass. Do not invent feed coverage you cannot inspect.',
+  '',
+  'Apply the research gate FIRST. Weakening, Contested, Stale, Insufficient, or materially adverse',
+  'verified research means `blocked_by_research`; no chart result can change that. Only fresh,',
+  'Strengthening research may receive technical confirmation. If research is supported but technicals',
+  'are mixed, adverse, missing, or unavailable, say `no technical confirmation` and leave the',
+  'research result unchanged. Never treat a negative chart as a blocker.',
+  '',
+  'Reply with a concise Technical Analysis section: research gate, daily state, two-hour state,',
+  '9/20 EMA, RSI, volume, pattern candidates/confirmations, technical-confirmation status, and',
+  'data limitations. Under 180 words, plain text for Discord. Do not write wiki files and do not',
+  'give buy/sell/size/timing advice.',
+].join('\n');
+
+const ANALYSIS_MODE = {
+  name: 'Analysis',
+  cwd: REPO_ROOT,
+  allowedTools: ['Skill', 'Read', 'Grep', 'Glob'],
+  system: ANALYSIS_SYSTEM,
+  timeoutMs: 6 * 60_000,
+  search: false,
+  sandbox: 'read-only',
+};
+
+// The scrape already happened in this Node process — Codex only ever sees a
 // finished JSON file. It gets no browser and no shell.
 const TRIAGE_SYSTEM = [
   'You are running the triage half of `twitter-research` for Mathew, triggered from Discord.',
-  'Invoke the `twitter-research` skill for its filtering and verification rules. Read the repo',
-  'CLAUDE.md, workspace-code/trading-agent/CLAUDE.md and wiki/CLAUDE.md first.',
+  'Do NOT invoke the `twitter-research` skill: its full workflow begins a live-browser scrape,',
+  'which already happened in the bot process. Read the repo CLAUDE.md,',
+  'workspace-code/trading-agent/CLAUDE.md and wiki/CLAUDE.md first. You may read the skill file',
+  'only for its whole-feed triage and verification rules, never to run its browser or sheet steps.',
   '',
   'The scrape is ALREADY DONE. A JSON file of new posts is named in the prompt — Read it.',
   'Do not try to open a browser or visit X; you have neither. Those posts are your raw batch.',
+  'The bot has already completed X authentication, so never report an X login problem.',
   '',
   'Your job is steps 4 onward of the skill:',
-  '• Driver-filter against the active dossiers (NVDA, AMD, ORCL) — drop anything that maps to no driver.',
-  '• Run the verification gate on every survivor that could move a driver: WebSearch the claim,',
+  '• Triage every unique raw post against the active dossiers named in the wiki: classify it as',
+  '  existing-driver evidence, disconfirming/emerging risk, possible new driver/ecosystem implication,',
+  '  or irrelevant. Retain every row in the TSV. Use the Driver field labels from twitter-research:',
+  '  normal/Discovery driver tags, `Review · <ticker> · disconfirming|emerging risk|new driver`, or',
+  '  `Ignored · outside active research scope`. Do not drop a post merely because it has no current driver.',
+  '• Run the verification gate on every non-ignored row that could materially move a driver or',
+  '  justify a new one: WebSearch the claim,',
   '  WebFetch the primary source where one plausibly exists, and EARN the Confidence label',
   '  (Confirmed / Reported / Rumor / Contested). Never assign a label by how credible it feels.',
   '  A Rumor never moves a driver alone. Report single-sourced claims AS single-sourced.',
   '• X posts are never evidence on their own — the traced primary/secondary source is.',
   '',
-  'Write the surviving rows as TSV to hermes/pending/dossier-feed-<today>.tsv, creating it if',
+  'Write every triaged row as TSV to hermes/pending/dossier-feed-<today>.tsv, creating it if',
   'needed. Read hermes/pending/README.md for the exact 13-column order; no header row. The bot',
   'pastes that file into the Dossier Feed tab itself once you finish, so write it carefully —',
   'but do NOT try to open the sheet yourself; you have no browser.',
@@ -221,9 +324,10 @@ const TRIAGE_SYSTEM = [
   'row, trailing empties included. The bot validates and pads the file afterwards and will flag',
   'any row it cannot fix, so do not try to work around a missing Bash tool.',
   '',
-  'Then reply with the read only: how many raw posts were scanned, how many survived and why the',
-  'rest were dropped, the confidence split, the notable items with their traced sources, and',
-  'anything that needs Mathew. Under ~250 words, plain text, for a Discord thread.',
+  'Then reply with the read only: how many raw posts were scanned; counts for existing-driver,',
+  'disconfirming/emerging, possible-new-driver, and irrelevant rows; the confidence split for',
+  'material rows; notable items with traced sources; and anything that needs Mathew. Under ~250',
+  'words, plain text, for a Discord thread.',
   '',
   'RESEARCH, NEVER ADVICE — no buy/sell/size/timing. An empty batch is a fine result; say so.',
 ].join('\n');
@@ -231,17 +335,19 @@ const TRIAGE_SYSTEM = [
 const TRIAGE_MODE = {
   name: 'Triage',
   cwd: REPO_ROOT,
-  allowedTools: ['Skill', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'],
+  allowedTools: ['Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'TodoWrite'],
   system: TRIAGE_SYSTEM,
   timeoutMs: RESEARCH_TIMEOUT_MS,
+  search: true,
+  sandbox: 'workspace-write',
 };
 
 function modeForChannel(channelId) {
   if (channelId === CONFIG.hermesChannelId) {
-    return { name: 'Hermes', cwd: REPO_ROOT, allowedTools: ['Read', 'Grep', 'Glob'], system: HERMES_SYSTEM, search: false };
+    return { name: 'Hermes', cwd: REPO_ROOT, allowedTools: ['Read', 'Grep', 'Glob'], system: HERMES_SYSTEM, search: false, sandbox: 'read-only' };
   }
   if (channelId === CONFIG.generalChannelId) {
-    return { name: 'General', cwd: GENERAL_WORKDIR, allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], system: GENERAL_SYSTEM, search: true };
+    return { name: 'General', cwd: GENERAL_WORKDIR, allowedTools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], system: GENERAL_SYSTEM, search: true, sandbox: 'read-only' };
   }
   return null;
 }
@@ -251,39 +357,6 @@ function modeForChannel(channelId) {
 function modeForMessage(msg) {
   const lane = msg.channel?.isThread?.() ? msg.channel.parentId : msg.channelId;
   return lane ? modeForChannel(lane) : null;
-}
-
-// ---- claude invocation ------------------------------------------------------
-function runClaude(mode, prompt, sessionId) {
-  return new Promise((res) => {
-    const args = [
-      '-p', prompt,
-      '--model', CLAUDE_MODEL,
-      '--output-format', 'json',
-      '--append-system-prompt', mode.system,
-      '--allowedTools', mode.allowedTools.join(' '),
-    ];
-    if (sessionId) args.push('--resume', sessionId);
-
-    execFile('claude', args, {
-      cwd: mode.cwd,
-      timeout: mode.timeoutMs || CLAUDE_TIMEOUT_MS,
-      maxBuffer: 32 * 1024 * 1024,
-      env: process.env,
-    }, (err, stdout, stderr) => {
-      if (err && err.killed) return res({ ok: false, text: mode.name === 'Research'
-        ? `⚠️ The run hit the ${Math.round((mode.timeoutMs || CLAUDE_TIMEOUT_MS) / 60000)}-minute cap before finishing. Anything it already wrote to the wiki is saved — check \`wiki/log.md\`. Try scoping it to one driver.`
-        : '⚠️ Timed out before Hermes finished. Try a narrower question.' });
-      if (err && !stdout) return res({ ok: false, text: `⚠️ claude error: ${(stderr || err.message).slice(0, 300)}` });
-      try {
-        const d = JSON.parse(stdout);
-        if (d.is_error) return res({ ok: false, text: `⚠️ ${String(d.result || 'error').slice(0, 500)}` });
-        return res({ ok: true, text: d.result || '(no output)', sessionId: d.session_id });
-      } catch (e) {
-        return res({ ok: false, text: `⚠️ could not parse claude output: ${e.message}` });
-      }
-    });
-  });
 }
 
 function parseCodexJsonl(stdout) {
@@ -305,6 +378,7 @@ function parseCodexJsonl(stdout) {
 
 function runCodex(mode, prompt, sessionId) {
   return new Promise((res) => {
+    const startedAt = Date.now();
     mkdirSync(RUNS_DIR, { recursive: true });
     const outputFile = join(RUNS_DIR, `codex-last-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
     const fullPrompt = [
@@ -316,7 +390,7 @@ function runCodex(mode, prompt, sessionId) {
       prompt,
     ].join('\n');
 
-    const args = ['--ask-for-approval', 'never', '--sandbox', 'read-only', '-C', mode.cwd];
+    const args = ['--ask-for-approval', 'never', '--sandbox', mode.sandbox || 'read-only', '-C', mode.cwd];
     if (mode.search) args.push('--search');
     args.push('exec');
     if (sessionId) args.push('resume', sessionId);
@@ -328,13 +402,16 @@ function runCodex(mode, prompt, sessionId) {
       fullPrompt,
     );
 
-    execFile(CODEX_BIN, args, {
+    const child = execFile(CODEX_BIN, args, {
       cwd: mode.cwd,
-      timeout: mode.timeoutMs || CLAUDE_TIMEOUT_MS,
+      timeout: mode.timeoutMs || CODEX_TIMEOUT_MS,
       maxBuffer: 32 * 1024 * 1024,
       env: process.env,
     }, (err, stdout, stderr) => {
-      if (err && err.killed) return res({ ok: false, text: '⚠️ Timed out before Hermes finished. Try a narrower question.' });
+      if (err && err.killed) {
+        console.error(`codex ${mode.name} timed out after ${humanMinutes(Date.now() - startedAt)} (limit ${humanMinutes(mode.timeoutMs || CODEX_TIMEOUT_MS)})`);
+        return res({ ok: false, text: `⚠️ Hermes reached its ${Math.round((mode.timeoutMs || CODEX_TIMEOUT_MS) / 60000)}-minute response limit. Try again, or send \`!reset\` in this thread if it keeps happening.` });
+      }
       if (err && !stdout) return res({ ok: false, text: `⚠️ codex error: ${(stderr || err.message).slice(0, 500)}` });
 
       const parsed = parseCodexJsonl(stdout);
@@ -347,6 +424,9 @@ function runCodex(mode, prompt, sessionId) {
       if (err && !text) return res({ ok: false, text: `⚠️ codex error: ${(stderr || err.message).slice(0, 500)}` });
       return res({ ok: true, text: text || '(no output)', sessionId: parsed.threadId || sessionId });
     });
+    // Codex receives its prompt as an argument. Closing stdin prevents it from
+    // waiting for additional input when Hermes runs under launchd.
+    child.stdin?.end();
   });
 }
 
@@ -372,7 +452,7 @@ function chunk(text, max = MAX_DISCORD_CHARS) {
 // ---- commands ---------------------------------------------------------------
 const HELP = [
   '**Commands** — briefs channel',
-  '`!run` — everything: scrape X, paste the rows, then update **every** active dossier.',
+  '`!run` — runs the canonical `/run` workflow: scrape X, paste rows, update dossiers, technical context, and analysis packets.',
   '`!run <TICKER> [focus]` — same, but only that one dossier.',
   '`!twitter` — X roster scrape + triage only.',
   '`!research <TICKER> [focus]` — dossier update only, no scrape.',
@@ -448,7 +528,8 @@ async function post(channel, text) {
 }
 
 // The triage writes the pending TSV but has no shell to check its own work with
-// — and deliberately so. Validating here keeps Bash out of Claude's tool list.
+// — and deliberately so. Validating here keeps shell access out of the triage
+// instructions and prevents malformed rows from reaching the sheet.
 // The Dossier Feed is 13 columns A–M; short rows get padded so a paste can't
 // silently shift Confidence or Price Context into the wrong column.
 const PENDING_DIR = join(REPO_ROOT, 'hermes', 'pending');
@@ -471,7 +552,7 @@ function normalisePendingTsv(day) {
 }
 
 // ---- the twitter pass -------------------------------------------------------
-// Node scrapes; Claude triages a JSON file. Watermarks advance only after the
+// Node scrapes; Codex triages a JSON file. Watermarks advance only after the
 // triage succeeds, so a failure re-reads those posts instead of losing them.
 async function runTwitter(channel, ui) {
   const p = ui || await progress(channel, '🐦 Scraping the X roster…');
@@ -503,7 +584,7 @@ async function runTwitter(channel, ui) {
     return { ok: true, posts: 0 };
   }
 
-  // Hand Claude a file rather than stuffing a few hundred posts into argv.
+  // Hand Codex a file rather than stuffing a few hundred posts into argv.
   mkdirSync(RUNS_DIR, { recursive: true });
   const batchFile = join(RUNS_DIR, `x-batch-${Date.now()}.json`);
   writeJsonFile(batchFile, { scrapedAt: scrape.scrapedAt, perAccount: scrape.perAccount, posts: scrape.posts });
@@ -518,10 +599,10 @@ async function runTwitter(channel, ui) {
     `Today is ${new Date().toISOString().slice(0, 10)}. Read the file and run the triage.`,
   ].filter(Boolean).join('\n');
 
-  const r = await runClaude(TRIAGE_MODE, prompt, undefined);
+  const r = await runCodex(TRIAGE_MODE, prompt, undefined);
   if (r.ok) {
     saveWatermarks(scrape.nextWatermarks);   // only now are these posts accounted for
-    rememberSession(channel.id, 'claude', r.sessionId);
+    rememberSession(channel.id, 'codex', r.sessionId);
   }
 
   p.done(`🐦 **X pass** · ${scrape.posts.length} new posts · ${humanMinutes(p.elapsed())}`);
@@ -533,17 +614,20 @@ async function runTwitter(channel, ui) {
   return { ok: r.ok, posts: scrape.posts.length, ...queued };
 }
 
-// Which dossiers this batch actually produced evidence for, read off the Driver
-// column (`NVDA · D2 supply`, `Both · D3 competition`). This is what makes the
-// dossier pass follow the scrape instead of running blind beside it.
+// Which dossiers this batch materially concerns, read from all ticker tokens in
+// the Driver column (`NVDA · D2 supply`, `Review · NVDA · emerging risk`, or
+// `Discovery · AMD · D3 competition`). This lets a review item reach its dossier
+// pass even before it maps to a pre-existing driver.
 function tickersInRows(tsv) {
   const found = new Set();
+  const active = new Set(activeDossiers().map((ticker) => ticker.toUpperCase()));
   for (const line of tsv.split('\n')) {
     const driver = line.split('\t')[5] || '';
-    const head = driver.split('·')[0].trim().toUpperCase();
-    if (!head) continue;
-    if (head === 'BOTH') { found.add('NVDA'); found.add('AMD'); }
-    else if (/^[A-Z]{1,5}$/.test(head)) found.add(head);
+    const labels = driver.split('·').map((label) => label.trim().toUpperCase());
+    if (labels.includes('BOTH')) { found.add('NVDA'); found.add('AMD'); }
+    for (const label of labels) {
+      if (active.has(label)) found.add(label);
+    }
   }
   return [...found];
 }
@@ -593,32 +677,144 @@ async function runResearch(channel, ticker, extra, ui, evidenceFile) {
   const prompt = [
     `Run a company-research dossier update for: ${ticker}.`,
     extra ? `Mathew's focus for this run: ${extra}` : '',
-    // This is the link between the two skills: the scrape's verified survivors
-    // become the starting evidence, rather than the dossier pass re-deriving
-    // everything from scratch beside them.
+    // This is the link between the two skills: the scrape's triaged rows become
+    // the starting evidence and review queue, rather than the dossier pass
+    // re-deriving everything from scratch beside them.
     evidenceFile ? [
       '',
-      'The X pass that just ran produced VERIFIED rows for this batch, here (TSV, Dossier Feed',
+      'The X pass that just ran produced triaged rows for this batch, here (TSV, Dossier Feed',
       `column order — see hermes/pending/README.md for the schema): ${evidenceFile}`,
-      'Read it FIRST. Those rows already passed the verification gate with earned Confidence',
-      'labels — carry those labels, do not re-litigate them, and do not re-verify what is',
-      'already Confirmed. Score them against this dossier\'s drivers and update the ledger.',
-      'Then do your normal sweep for what the feed did NOT cover (the panel refresh, the',
-      'off-thesis breadth search). Lead the report with what the feed moved.',
+      'Read it FIRST. Retain every row in the feed read. Carry earned Confidence labels, do not',
+      're-litigate them, and do not re-verify what is already Confirmed. Assess normal driver',
+      'rows plus `Review` rows for disconfirming evidence, emerging risks, or new drivers; count',
+      '`Ignored` rows without deep research. Only verified material evidence can update the ledger.',
+      'Then do your normal off-thesis breadth search for what the feed did NOT cover.',
+      'Lead the report with what the feed moved.',
     ].join('\n') : '',
     `Today is ${new Date().toISOString().slice(0, 10)}. Your training data is stale —`,
     'every datapoint must come from a search you actually ran, with a date and a source URL.',
   ].filter(Boolean).join('\n');
 
-  const r = await runClaude(RESEARCH_MODE, prompt, undefined);
+  const r = await runCodex(RESEARCH_MODE, prompt, undefined);
   // Hand the transcript to the thread so follow-ups can interrogate the run —
   // under Hermes rules, since a follow-up message runs in the Hermes lane.
-  if (r.ok) rememberSession(channel.id, 'claude', r.sessionId);
+  if (r.ok) rememberSession(channel.id, 'codex', r.sessionId);
 
   p.done(`🔬 **company-research — ${ticker}** · ${humanMinutes(p.elapsed())}`);
   await post(channel, r.text);
   if (r.ok) await post(channel, '_Wiki updated. Ask follow-ups in this thread — I\'ll answer read-only from what the run wrote._');
   return { ok: r.ok };
+}
+
+async function runCanonicalFullRun(channel, ticker, extra, evidenceFile) {
+  const scope = ticker ? `**${ticker}**` : '**all active dossiers**';
+  const p = await progress(channel, `🔬 Running the canonical **/run** workflow for ${scope}…`);
+  const prompt = [
+    ticker ? `Run /run ${ticker}.` : 'Run /run for all active dossiers.',
+    extra ? `Mathew's focus for this run: ${extra}` : '',
+    '',
+    'The Discord transport has already completed the X/feed intake successfully.',
+    `Triaged feed TSV for this run: ${evidenceFile || '(the feed was empty; no TSV was needed)'}.`,
+    'Read that file first when it is present. Its rows were triaged and appended to Dossier Feed by',
+    'the bot; carry verified labels without re-running intake, assess `Review` rows for emerging',
+    'risks or new drivers, and count `Ignored` rows without deep research.',
+    `Today is ${new Date().toISOString().slice(0, 10)}.`,
+  ].filter(Boolean).join('\n');
+  const r = await runCodex(FULL_RUN_MODE, prompt, undefined);
+  if (r.ok) rememberSession(channel.id, 'codex', r.sessionId);
+  p.done(`🔬 **canonical /run** · ${humanMinutes(p.elapsed())}`);
+  await post(channel, r.text);
+  if (r.ok) await post(channel, '_Canonical run artifacts are saved to the wiki. Follow-ups here stay read-only._');
+  return { ok: r.ok };
+}
+
+// Yahoo's chart endpoint is deliberately isolated here so a paid/licensed
+// provider can replace it later without changing the technical-analysis engine.
+// The result is always labelled with its provider and adjustment limitations.
+async function fetchYahooBars(ticker, interval, range) {
+  const url = new URL(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}`);
+  url.searchParams.set('interval', interval);
+  url.searchParams.set('range', range);
+  url.searchParams.set('events', 'history');
+  url.searchParams.set('includeAdjustedClose', 'true');
+  url.searchParams.set('includePrePost', 'false');
+
+  const response = await fetch(url, { headers: { 'User-Agent': 'sabubot-research/1.0' } });
+  if (!response.ok) throw new Error(`Yahoo Finance ${interval} request returned HTTP ${response.status}`);
+  const payload = await response.json();
+  const result = payload?.chart?.result?.[0];
+  const issue = payload?.chart?.error?.description;
+  if (!result || issue) throw new Error(issue || `Yahoo Finance returned no ${interval} data`);
+  if (result.meta?.dataGranularity && result.meta.dataGranularity !== interval) {
+    throw new Error(`Yahoo Finance returned ${result.meta.dataGranularity} data instead of requested ${interval} bars`);
+  }
+
+  const quote = result.indicators?.quote?.[0] || {};
+  const adjusted = result.indicators?.adjclose?.[0]?.adjclose || [];
+  const timestamps = result.timestamp || [];
+  const bars = timestamps.map((seconds, index) => ({
+    timestamp: new Date(seconds * 1000).toISOString(),
+    open: quote.open?.[index],
+    high: quote.high?.[index],
+    low: quote.low?.[index],
+    close: quote.close?.[index],
+    adjustedClose: adjusted[index] ?? quote.close?.[index],
+    volume: quote.volume?.[index],
+    completed: true,
+    regularSession: true,
+  }));
+  // Dropping the final provider bar is conservative: it may be the current
+  // in-progress daily or intraday bar, and therefore must not create a signal.
+  return { bars: bars.slice(0, -1), timezone: result.meta?.exchangeTimezoneName || 'unknown' };
+}
+
+async function technicalSnapshot(ticker) {
+  const [dailyResult, twoHourResult] = await Promise.allSettled([
+    fetchYahooBars(ticker, '1d', '2y'),
+    fetchYahooBars(ticker, '2h', '2y'),
+  ]);
+  if (dailyResult.status !== 'fulfilled') throw dailyResult.reason;
+
+  const packet = analyzeOhlcv({
+    symbol: ticker,
+    provider: 'Yahoo Finance chart endpoint',
+    timezone: dailyResult.value.timezone,
+    adjustmentMethod: 'provider adjusted close; intraday adjusted-close availability may vary',
+    retrievedAt: new Date().toISOString(),
+    researchGate: 'research_unknown',
+    daily: dailyResult.value.bars,
+    twoHour: twoHourResult.status === 'fulfilled' ? twoHourResult.value.bars : undefined,
+  });
+  if (twoHourResult.status !== 'fulfilled') {
+    packet.twoHour = { timeframe: 'two_hour', state: 'unavailable', reason: String(twoHourResult.reason?.message || twoHourResult.reason) };
+    packet.technicalState = packet.daily.state === 'supportive' ? 'supportive' : packet.daily.state;
+    packet.technicalConfirmation = 'absent';
+  }
+  return packet;
+}
+
+async function runTechnicalReview(channel, ticker) {
+  const p = await progress(channel, `📈 Computing **technical context** for **${ticker}**…`);
+  try {
+    const packet = await technicalSnapshot(ticker);
+    mkdirSync(RUNS_DIR, { recursive: true });
+    const file = join(RUNS_DIR, `technical-${ticker}-${Date.now()}.json`);
+    writeJsonFile(file, packet);
+    const prompt = [
+      `Analyze the completed research update for ${ticker} using this technical packet: ${file}`,
+      'The packet is raw descriptive chart context and intentionally has `researchGate: research_unknown`.',
+      'Determine the research gate from the freshly updated dossier, then apply the asymmetric rule in your system prompt.',
+      `Today is ${new Date().toISOString().slice(0, 10)}.`,
+    ].join('\n');
+    const analysis = await runCodex(ANALYSIS_MODE, prompt, undefined);
+    p.done(`📈 **technical analysis — ${ticker}** · ${humanMinutes(p.elapsed())}`);
+    await post(channel, analysis.text);
+    return { ok: analysis.ok };
+  } catch (error) {
+    p.done(`📈 **technical analysis — ${ticker}** · unavailable`);
+    await post(channel, `⚠️ Technical context unavailable for **${ticker}**: ${String(error.message || error).slice(0, 250)}. Research results are unchanged.`);
+    return { ok: false };
+  }
 }
 
 // Tickers of the active dossiers, read off the wiki so a new dossier is picked
@@ -631,55 +827,17 @@ function activeDossiers() {
   } catch { return []; }
 }
 
-// ---- both, in the order the repo specifies ----------------------------------
-// Flow before conviction: the scrape feeds the dossier run, so doing it the
-// other way round means redoing it. With no ticker, sweep every active dossier
-// off the single scrape — the roster feeds all of them, not just one.
+// ---- canonical full run, with Discord handling the authenticated intake -----
+// Flow before conviction: the bot completes the X/Sheet portion first, then
+// hands it to the project's `/run` workflow for every remaining canonical step.
 async function runBoth(channel, ticker, extra) {
-  const p = await progress(channel, `▶️ **Full run** — X pass first, then the dossiers it moves.`);
+  const p = await progress(channel, '▶️ **Full run** — X intake first, then the canonical /run workflow.');
   const t = await runTwitter(channel, p);
   if (!t.ok) {
-    await post(channel, '_Stopping here — the dossier pass would be working off a stale feed. Fix the above and re-run._');
+    await post(channel, '_Stopping here — canonical /run would be working off a stale feed. Fix the above and re-run._');
     return { ok: false };
   }
-
-  const known = activeDossiers();
-  // Follow the evidence: update the dossiers this batch actually produced rows
-  // for. An explicit ticker overrides that; a batch that touched nothing known
-  // falls back to a full sweep so a quiet feed still gets the panel refresh.
-  let tickers, why;
-  if (ticker) {
-    tickers = [ticker];
-    why = 'you named it';
-  } else if (t.tickers?.length) {
-    tickers = t.tickers.filter(tk => known.includes(tk));
-    why = `the X batch produced evidence for ${tickers.join(', ')}`;
-    if (!tickers.length) { tickers = known; why = 'the batch tagged no active dossier — sweeping all'; }
-  } else {
-    tickers = known;
-    why = 'nothing new from the feed — running the full sweep anyway for the panel refresh';
-  }
-
-  if (!tickers.length) {
-    await post(channel, '⚠️ No dossiers found in `wiki/pages/`. Name a ticker: `!run NVDA`.');
-    return { ok: false };
-  }
-
-  const skipped = known.filter(k => !tickers.includes(k));
-  await post(channel, `📌 Updating **${tickers.join(', ')}** — ${why}.`
-    + (skipped.length ? ` Untouched this run: ${skipped.join(', ')}.` : ''));
-
-  const failed = [];
-  for (const [i, tk] of tickers.entries()) {
-    const label = tickers.length > 1 ? ` (${i + 1} of ${tickers.length})` : '';
-    const r = await runResearch(channel, tk, extra,
-      await progress(channel, `🔬 Dossier${label}: **company-research** on **${tk}**…`),
-      t.evidenceFile);
-    if (!r.ok) failed.push(tk);
-  }
-
-  if (failed.length) await post(channel, `⚠️ Dossier pass failed for: ${failed.join(', ')}. The rest went through.`);
-  return { ok: failed.length < tickers.length };
+  return runCanonicalFullRun(channel, ticker, extra, t.evidenceFile);
 }
 
 // ---- the Hermes read, filed after the producers -----------------------------
@@ -723,6 +881,26 @@ async function runJob(channel, label, fn) {
   }
 }
 
+async function removeAccidentalSlashRunCommand() {
+  if (!CONFIG.hermesChannelId) return;
+  const channel = await client.channels.fetch(CONFIG.hermesChannelId);
+  if (!channel?.guild) return;
+  const command = (await channel.guild.commands.fetch()).find(c => c.name === 'run');
+  if (command) {
+    await command.delete();
+    console.log('Removed the accidental Discord /run command; use !run.');
+  }
+}
+
+function fullRunLabel(ticker) {
+  return `full run · ${ticker || 'all dossiers'}`;
+}
+
+function fullRunThreadName(ticker) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `Full run: ${ticker || today}`;
+}
+
 // One serial queue per channel so rapid messages don't race the same --resume.
 const queues = new Map();
 function enqueue(channelId, task) {
@@ -732,10 +910,15 @@ function enqueue(channelId, task) {
   return next;
 }
 
-client.once(Events.ClientReady, c => {
+client.once(Events.ClientReady, async c => {
   console.log(`Hermes bot online as ${c.user.tag}`);
   console.log(`  owner: ${CONFIG.ownerUserId || '(unset)'}`);
   console.log(`  hermes channel: ${CONFIG.hermesChannelId || '(unset)'} | general channel: ${CONFIG.generalChannelId || '(unset)'}`);
+  try {
+    await removeAccidentalSlashRunCommand();
+  } catch (e) {
+    console.error('could not remove accidental /run:', e.message);
+  }
 });
 
 client.on(Events.MessageCreate, async (msg) => {
@@ -776,7 +959,7 @@ client.on(Events.MessageCreate, async (msg) => {
       return;
     }
     const label = cmd.kind === 'twitter' ? 'X roster scrape'
-                : cmd.kind === 'both'    ? `full run · ${cmd.ticker || 'all dossiers'}`
+                : cmd.kind === 'both'    ? fullRunLabel(cmd.ticker)
                 :                          `dossier · ${cmd.ticker}`;
     jobInFlight = { label, startedAt: Date.now(), threadName: null };
   }
@@ -787,7 +970,7 @@ client.on(Events.MessageCreate, async (msg) => {
   if (!inThread) {
     const today = new Date().toISOString().slice(0, 10);
     const name = cmd?.kind === 'twitter'  ? `X roster · ${today}`
-               : cmd?.kind === 'both'     ? `Full run: ${cmd.ticker || today}`
+               : cmd?.kind === 'both'     ? fullRunThreadName(cmd.ticker)
                : cmd?.kind === 'research' ? `Research: ${cmd.ticker}`
                :                            content;
     try {

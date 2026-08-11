@@ -65,8 +65,9 @@ the producer skill.
 ### Launching a producer is not originating (added 2026-07-26)
 
 The Discord bot has three commands that run the real producer skills and write
-the wiki: `!run <TICKER>` (X scrape then dossier), `!twitter` (scrape + triage),
-`!research <TICKER>` (dossier only). That does **not** loosen anything above.
+the wiki: `!run <TICKER>` (X scrape then dossier, followed by research-gated
+technical context), `!twitter` (scrape + triage), `!research <TICKER>` (dossier
+only). That does **not** loosen anything above.
 The distinction: Hermes never *does* the research, but it may *start the
 producer that does*, then go back to carrying the result. Those runs happen
 under `twitter-research` / `company-research` rules — it is not Hermes speaking,
@@ -96,8 +97,10 @@ All of these are written by the producer skills; Hermes is read-only over them.
   `1jOW1btYVU5zSLTv8-1OnWbm4JH9jh7hyMBlzgys5KQ8`):
   - **`Indicator Panel`** (~22 recurring leading metrics) — read `Trend`,
     `vs Expectation`, and any pre-committed threshold to detect **breaches**.
-  - **`Dossier Feed`** (gid `1605881251`) — the roster feed, each item tagged to
-    a thesis driver, for recent driver-relevant flow.
+  - **`Dossier Feed`** (gid `1605881251`) — the whole retained roster feed. Each
+    item is triaged as existing-driver evidence, `Review` (disconfirming,
+    emerging-risk, or possible-new-driver), or `Ignored`; use the first two for
+    recent research flow and count the last without elevating it.
   - `Sheet1` — the **retired** squawk log (feed retired 2026-07-25). A dead
     archive: don't read it for a dispatch and never present its rows as current
     flow. Its last row is from 2026-07-15.
@@ -108,6 +111,10 @@ All of these are written by the producer skills; Hermes is read-only over them.
   panel governance, and per-run deltas the producers left. Re-read at the start
   of a dispatch; treat any watermark there as authoritative over a number hard-
   coded in a skill.
+- **Action-agent audit report** — the newest report in
+  `workspace-code/trading-agent/outputs/action-agent/` when it was created by
+  the run being dispatched. Carry its broker receipt exactly; do not infer an
+  order, fill, or P/L that it does not record.
 
 ## The output: one prioritized brief
 
@@ -133,6 +140,17 @@ always on top:
 Omit empty sections rather than padding them. Keep each item to a compressed
 line or two: the claim, its source artifact, its date, and its carried
 confidence label — nothing added.
+
+When a new action-agent audit report includes an order result, include one
+factual **Paper action** line: ticker, side, shares, broker status, and fill
+price if available. State realized P/L before fees only for a completed sale;
+for a new buy, state the amount spent and `unrealized P/L pending`. A pending,
+rejected, or duplicate order is not a completed trade. This receipt reports an
+already-executed paper action; it is not a recommendation.
+
+For an open paper position in the dispatched run scope, also carry Alpaca's
+reported current unrealized P/L when it appears in the same audit report, even
+if this run submitted no new order.
 
 ## How a dispatch runs
 

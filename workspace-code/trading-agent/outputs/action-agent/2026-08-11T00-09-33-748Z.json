@@ -1,0 +1,25 @@
+{
+  "evaluated_at": "2026-08-11T00:09:33.748Z",
+  "mode": "dry_run",
+  "policy_version": 1,
+  "account": {
+    "paper": true,
+    "broker_reported_paper": null,
+    "status": "ACTIVE",
+    "equity": "100000",
+    "cash": "100000",
+    "buying_power": "400000"
+  },
+  "positions": [],
+  "decisions": [
+    {
+      "ticker": "NVDA",
+      "as_of": "2026-08-10",
+      "position_qty": "0",
+      "avg_entry_price": null,
+      "decision": "NO_ACTION",
+      "reason": "rule_readiness=blocked_by_research, research_gate=blocked_by_research, overall_state=Contested, technical_confirmation=absent"
+    }
+  ],
+  "order_results": []
+}

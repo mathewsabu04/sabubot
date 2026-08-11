@@ -1,0 +1,4 @@
+interface:
+  display_name: "Action Agent"
+  short_description: "Apply a conservative paper-trading policy to analysis packets."
+  default_prompt: "Use $action-agent to evaluate the current analysis packets against the paper-trading policy, show the resulting order intents, and execute only when explicitly requested."
