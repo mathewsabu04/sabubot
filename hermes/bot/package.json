@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Interactive Discord bridge for sabubot Hermes — routes channel messages to headless claude.",
+  "description": "Interactive Discord bridge for sabubot Hermes — routes channel messages to headless Codex.",
   "main": "hermes-bot.mjs",
   "scripts": {
     "start": "node hermes-bot.mjs"

@@ -1,15 +1,87 @@
 ---
 tags: [dossier, msft, ai-infra, hyperscaler, stocks]
 created: 2026-08-02
-updated: 2026-08-07
+updated: 2026-08-10
 status: active-dossier
-last_run: 2026-08-07
+last_run: 2026-08-10
 last_run_status: complete
 ---
 
 # Microsoft (MSFT) — Conviction Dossier
 
-> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+> **Last /run:** 2026-08-10 — completed fresh X/feed intake plus targeted web checks. One new Reported Maia context row was added; no driver status changed.
+
+## Delta — 2026-08-10 /run (desktop full run)
+
+**No Microsoft driver changed status.** No fresh direct Microsoft disclosure
+cleared the verification gate. The Maia article remains paywalled Reported
+context without accessible quantity, deployment, allocation, or economics.
+M3/M4 remain **Contested** and M5 **Stable, tight**. Alpaca context is
+**supportive** daily and **mixed** two-hour (including bearish RSI divergence),
+with IEX volume inconclusive; it does not change the **blocked_by_research**
+result.
+
+## Delta — 2026-08-10 /run (fresh X intake)
+
+**No Microsoft driver changed status.** The only new driver-relevant feed item
+was a The Information headline describing signs of life in Microsoft's
+homegrown AI-chip effort. It corroborates the prior Maia discussion only at the
+Reported level; the article was paywalled in this run and exposed no quantity,
+deployment date, supplier allocation, or economic result. It was appended to
+`Dossier Feed` as **Reported** context, not promoted into the ledger. M5 remains
+**Stable, tight**; M3/M4 remain **Contested**. The disconfirming sweep found no
+new primary Microsoft disclosure. Technical state remains unavailable because
+no configured adjusted-OHLCV provider is available.
+
+## Delta — 2026-08-10 /run (Hermes handoff)
+
+**No Microsoft driver changed status.** Eleven shared `Both` feed rows were
+reviewed (**4 Confirmed / 7 Rumor**). The only Microsoft-specific handoff claim
+said Maia 300 production could approach one million units while TSMC capacity
+was constrained; no primary source or direct tier-one report was found, so it
+remains Rumor and moves neither M5 nor M3.
+
+The targeted disconfirming sweep found a material but derived concentration
+estimate: Bloomberg analysis relayed by Windows Central says OpenAI may account
+for roughly **65–70% of Microsoft's AI business**, based on prior disclosures
+rather than a Microsoft-reported segment figure. That is Reported analysis, not
+a primary company metric, and it reinforces rather than resolves M4. Axios's
+Aug. 10 cross-hyperscaler review separately estimates roughly **50%** of
+disclosed AI backlogs across Oracle, Amazon, Microsoft, and Alphabet come from
+OpenAI/Anthropic and notes that AI-specific profit is still not broken out.
+M1/M2 remain Strengthening; M3/M4 remain Contested. Price context is
+unavailable. No Indicator Panel or map layer changed.
+
+## Delta — 2026-08-10 /run (earlier web-only pass)
+
+**No Microsoft driver changed status.** Primary Q4 materials replace the prior
+secondary-only capex guide with a direct record: property-and-equipment additions
+were **$35.802B** in Q4 FY26 and Q1 FY27 capex is guided **above $50B** including
+the useful-life/reclassification effect. That reinforces, but does not resolve,
+M3's capex/earnings-quality tension. Azure's **~45% CC** guide while demand still
+exceeds supply supports M1, and management's seat-plus-usage monetization plan
+supports M2; both were already Strengthening. The amended OpenAI agreement makes
+Microsoft's model license non-exclusive and permits OpenAI to serve customers on
+other clouds, while retaining Azure-first / primary-cloud language; M4 remains
+Contested. Price context: [AP](https://apnews.com/article/microsoft-earnings-results-ai-f7dff4fb9d51a2bdec56a13e5da1053d) reported MSFT **+~9% after hours** on 2026-07-29;
+no current-price series was available in this headless run.
+
+**Headless limits:** no X scrape or `Dossier Feed` read/write occurred, so there
+is no mechanically comparable feed delta. Indicator Panel was not written.
+Live-session proposal only: reconcile the panel's capital-expenditure definition
+and append the primary Q4 FY26 **$35.802B** P&E-additions observation to existing
+`MSFT-CAPEX-Q`; record the **>$50B** Q1 FY27 guide as a separate observation.
+Map review: no new candidate at threshold; Mistral's named Sovereign Cloud
+partnership has no economic or deployment figure and remains within the map's
+existing generic AI-lab/downstream coverage, not a layer-change proposal.
+
+## Delta — 2026-08-09 /run
+
+**No Microsoft driver changed status.** Shared memory-supply and WSTS forecast
+posts did not add a direct Azure, Copilot, lease, or OpenAI-dependency datapoint.
+The targeted disconfirming sweep found no new company-specific break in demand
+conversion, but it reinforced the existing capex/free-cash-flow scrutiny. M3 and
+M4 remain Contested; price context is unavailable.
 
 ## 2026-08-07 /run delta
 
@@ -96,6 +168,13 @@ This page is newly created from already-logged MSFT evidence in [[Nvidia (NVDA)]
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-06 | Bloomberg analysis relayed by Windows Central estimates OpenAI drives roughly **65–70% of Microsoft's AI business**, derived from prior disclosures rather than a Microsoft-reported AI segment or customer-revenue figure. This is concentration analysis, not a company-confirmed metric. | M4 | − (concentration) | Reported | [Windows Central relay of Bloomberg analysis](https://www.windowscentral.com/artificial-intelligence/microsoft-filings-suggest-around-70-percent-of-its-ai-revenue-is-concentrated-entirely-on-openai) |
+| 2026-07-29 | Q4 FY26 additions to property and equipment were **$35.802B**, up from **$17.079B** YoY; Microsoft guided Q1 FY27 capex **>$50B**, including the useful-life / lease-reclassification effect. | M3 | - | Confirmed | [Microsoft FY26 Q4 release](https://www.microsoft.com/en-us/investor/earnings/fy-2026-q4/press-release-webcast); [Q4 call](https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q4) |
+| 2026-07-29 | Management guided Q1 FY27 Azure growth of approximately **45% CC** and said customer demand continues to exceed supply. | M1 | + | Confirmed | [Microsoft FY26 Q4 call](https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q4) |
+| 2026-07-29 | Management expects M365 Commercial cloud growth to accelerate through FY27, citing Copilot / premium-SKU momentum and July usage-based billing alongside per-seat licensing. | M2 | + | Confirmed | [Microsoft FY26 Q4 call](https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q4) |
+| 2026-07-29 | FY26 net income included a **$4.963B** net gain from Microsoft’s OpenAI investment (Q4: **$480M**); this is a disclosed, material earnings linkage rather than operating-cloud revenue. | M4 | - | Confirmed | [Microsoft FY26 Q4 release](https://www.microsoft.com/en-us/investor/earnings/fy-2026-q4/press-release-webcast) |
+| 2026-04-27 | The amended partnership keeps Microsoft OpenAI’s primary cloud partner and Azure-first for products it can support, but makes Microsoft’s OpenAI-model license **non-exclusive** and permits OpenAI to serve customers on any cloud. | M4 | +/- | Confirmed | [Microsoft partnership update](https://blogs.microsoft.com/blog/2026/04/27/the-next-phase-of-the-microsoft-openai-partnership/) |
+| 2026-07-29 | Microsoft said it expects to be among the first cloud providers deploying rack-scale **AMD Helios** and **NVIDIA Vera Rubin** infrastructure; no capacity, pricing, or purchase amount was disclosed. | M5 | + | Confirmed | [Microsoft FY26 Q4 call](https://www.microsoft.com/en-us/investor/events/fy-2026/earnings-fy-2026-q4) |
 | 2026-07-29 | FY26 Q4 revenue **$90.007B**, up 18%; non-GAAP diluted EPS **$4.74**, up 23%. | M1 | + | Confirmed | [Microsoft FY26 Q4 release](https://www.microsoft.com/en-us/investor/earnings/fy-2026-q4/press-release-webcast) |
 | 2026-07-29 | Microsoft Cloud revenue **$59.3B**, up 27%; commercial remaining performance obligation **+84% to $678B**. | M1 | + | Confirmed | [Microsoft FY26 Q4 release](https://www.microsoft.com/en-us/investor/earnings/fy-2026-q4/press-release-webcast) |
 | 2026-07-29 | Azure and other cloud services revenue **+43%**. | M1 | + | Confirmed | [Microsoft FY26 Q4 release](https://www.microsoft.com/en-us/investor/earnings/fy-2026-q4/press-release-webcast) |

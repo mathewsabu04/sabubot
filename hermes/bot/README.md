@@ -1,14 +1,14 @@
 # Hermes interactive Discord bot
 
 An always-on bridge: it listens on Discord's gateway and, for messages **from
-you** in one of **two configured channels**, shells out to headless Codex/Claude
+you** in one of **two configured channels**, shells out to headless Codex
 and posts the reply back. Routes by channel:
 
 | Channel | Mode | What it can do |
 |---|---|---|
-| `hermesChannelId` (your briefs channel) | **Hermes lane** | Uses Codex `gpt-5.6-terra` in read-only mode. Reads the sabubot repo (dossiers, `wiki/log.md`, memory) and answers / composes briefs. Carry-only: no web, no verification, no thesis/panel edits, research-never-advice. |
-| `hermesChannelId` + `!run` / `!twitter` / `!research` | **Producer lane** | Uses the existing Claude CLI producer path for write-capable skill runs. Scrapes X and/or runs the real `company-research` skill, and writes the wiki. See [Running the producers](#running-the-producers-from-discord). |
-| `generalChannelId` | **General assistant** | Uses Codex `gpt-5.6-terra` in read-only mode with web search enabled. Runs in a neutral workdir, not the trading context. |
+| `hermesChannelId` (your briefs channel) | **Hermes lane** | Uses Codex `gpt-5.6-sol` in read-only mode. Reads the sabubot repo (dossiers, `wiki/log.md`, memory) and answers / composes briefs. Carry-only: no web, no verification, no thesis/panel edits, research-never-advice. |
+| `hermesChannelId` + `!run` / `!twitter` / `!research` | **Producer lane** | Uses Codex in workspace-write mode for triage and research. The bot itself scrapes X and writes Dossier Feed rows. See [Running the producers](#running-the-producers-from-discord). |
+| `generalChannelId` | **General assistant** | Uses Codex `gpt-5.6-sol` in read-only mode with web search enabled. Runs in a neutral workdir, not the trading context. |
 
 It responds **only to your user id**, **only in those two channels** (and threads
 underneath them). Everything else is ignored.
@@ -35,34 +35,43 @@ you leave it.
 In the **briefs channel**:
 
 ```
-!run               ← everything: scrape, paste, then every active dossier
+!run               ← the canonical /run workflow, delivered through Discord
 !run NVDA          ← same, but only that dossier
 !twitter           ← X roster scrape + triage only
 !research NVDA     ← dossier update only, no scrape
 ```
 
-`!run` does the X pass first and the dossiers second, because that is the repo's
-run order — the scrape feeds the dossier work, so the other way round means
-redoing it. If the scrape fails, `!run` stops rather than building conviction on
-a stale feed.
+`!run` does the X pass first because the canonical `/run` workflow requires
+fresh, verified feed intake before dossier work. If the scrape fails, it stops
+rather than building conviction on a stale feed.
 
-**The two passes are wired together.** After the triage, the bot reads the
-`Driver` column of the surviving rows (`NVDA · D2 supply`, `Both · D3
-competition`) to work out which dossiers this batch actually produced evidence
-for — then updates exactly those, and hands the dossier pass the triaged TSV as
-its starting evidence. So the dossier run *scores the rows the scrape just
-verified* instead of re-deriving everything beside them. Confidence labels
-earned in the triage are carried, not re-litigated.
+**`!run` is not a parallel workflow.** The bot owns only the authenticated
+browser transport: X scrape, verification/triage, watermark handling, and the
+`Dossier Feed` append. It then hands the verified TSV to the project's canonical
+`/run` skill, which performs the dossier updates, technical analysis, persisted
+analysis-agent packets, wiki/index/log updates, paper-only action-policy check,
+and concise end-of-run read. The action step executes only policy-approved
+orders and only for the ticker scope of that `!run`.
+Confidence labels earned in triage are carried, not re-litigated.
 
-It says which dossiers it picked and why, and which it left alone.
-
-Fallbacks: an explicit ticker (`!run NVDA`) always wins. A batch that tags no
-active dossier — or a quiet feed with nothing new — falls back to a full sweep,
-so the panel refresh still happens on a slow day.
+An explicit ticker (`!run NVDA`) processes only that dossier. With no ticker,
+the canonical workflow processes every active dossier, even on a quiet feed.
 
 The dossier list comes from `wiki/pages/` at run time (currently AMD, NVDA,
 ORCL), so a new dossier is picked up without touching the code. A dossier that
 fails doesn't stop the others; the run says which fell over.
+
+After each successful dossier update, canonical `/run` uses the configured
+technical-data adapter and runs `technical-analysis` plus `analysis-agent`,
+persisting an analysis packet for the next comparison baseline. It reports
+9/20 EMA state, RSI, volume, and candidate/confirmed wedges or double bottoms.
+
+The ordering is intentional: research is the hard gate. A supportive chart can
+add technical confirmation only after fresh, strengthening research; a mixed or
+negative chart does not block a research-supported result; and no chart can
+override weakening, contested, stale, insufficient, or materially adverse
+verified research. If market data is unavailable or too short, the bot reports
+that limitation and leaves the research result unchanged.
 
 Each opens its own thread and posts a live status line that updates as it goes.
 Follow-ups in that thread resume the run's transcript under normal Hermes rules
@@ -76,6 +85,16 @@ then Hermes telling you what it means and what to look at first. Hermes stays
 read-only for this; the bot appends the delivery line to `dispatch-log.md`
 itself so the watermark stays honest without widening Hermes's tools.
 
+For each touched dossier, the dispatch explicitly says whether conviction was
+**Raised, Unchanged, Lowered, or Insufficient evidence**, and gives the fresh,
+verified driver evidence behind that result. It also carries the analysis
+packet's **policy-review readiness** — ready for Mathew's own policy review or
+blocked, with the blocker — rather than making an investment recommendation.
+When the action policy submits an order, the Hermes read also carries a factual
+paper-execution receipt: ticker, BUY/SELL, shares, broker status, fill price,
+and realized P/L for completed sales. A new buy says its amount spent and that
+unrealized P/L is pending; it never claims a profit at entry.
+
 This is the one place the bot **originates** rather than carries. That's
 deliberate and it isn't Hermes breaking its guardrail: these commands are the
 dispatcher *launching a producer*, which is the producer's job. Ordinary chat in
@@ -84,8 +103,8 @@ the briefs channel is still carry-only.
 ### How the X pass works
 
 The bot's **own Node code** does the scraping ([x-scrape.mjs](x-scrape.mjs)) and
-hands Claude a finished JSON file. Claude never touches the browser, never gets
-a shell, and can only see what that file contains. It does the triage half —
+hands Codex a finished JSON file. Codex never touches the browser or the sheet;
+it does the triage half —
 driver filter, verification gate, earned Confidence labels.
 
 It drives a **dedicated Chrome profile** at
@@ -119,12 +138,11 @@ clipboard is corrupt. Verify against the real pasteboard
 
 | | |
 |---|---|
-| Indicator Panel writes | Only the Dossier Feed tab is wired up. Panel updates are reported for a live session. |
 | Subagent fan-out | Gathers inline, per the standing rule. |
-| Panel roster / value-chain map edits | Proposes only; you approve. |
+| Value-chain map edits | Proposes only; you approve. |
 
 **Guard rails:** one producer run at a time (they write to the wiki), a
-25-minute cap on each Claude pass, and they run off the chat queue so other
+25-minute cap on each Codex producer pass, and they run off the chat queue so other
 threads stay responsive. Watermarks advance **only after a triage succeeds**, so
 a failed run re-reads those posts instead of losing them.
 
@@ -139,15 +157,9 @@ a failed run re-reads those posts instead of losing them.
 - **This reads X's page structure**, which X reshuffles periodically. When they
   do, extraction breaks and needs a patch. Not if — when.
 
-**Models:** regular Hermes/general Discord chat and post-run Hermes briefs use
-Codex `gpt-5.6-terra` via `codex exec`. Override with
-`HERMES_CODEX_MODEL=<model-id> node hermes-bot.mjs`.
-
-Producer commands (`!run`, `!twitter`, `!research`) still use the Claude CLI
-`opus` alias because those write-capable runs rely on Claude-specific tool
-allowlists. Override with `HERMES_CLAUDE_MODEL=<model-id> node hermes-bot.mjs`.
-To change either default permanently, edit `CODEX_MODEL` or `CLAUDE_MODEL` in
-[hermes-bot.mjs](hermes-bot.mjs) and restart the agent.
+**Model:** every Discord lane uses Codex `gpt-5.6-sol` via `codex exec`.
+Override it with `HERMES_CODEX_MODEL=<model-id> node hermes-bot.mjs`, or edit
+`CODEX_MODEL` in [hermes-bot.mjs](hermes-bot.mjs) and restart the agent.
 
 ## What only you can do (one-time Discord setup)
 
@@ -210,7 +222,7 @@ Logs: `~/Library/Logs/hermes-bot.log` and `hermes-bot.err.log`.
 - **The research Chrome holds a full Google session** (Mathew's choice,
   2026-07-26). Anything that can reach the debugging port can act on that Google
   account, not just X. Treat that browser as sensitive.
-- **It runs Claude on your messages**, and `!research` gives that Claude
+- **It runs Codex on your messages**, and `!research` gives Codex
   **write access to the wiki**. It's locked to your user id, but anything *you*
   paste into a channel becomes an instruction to it — and since 2026-07-26 a bad
   instruction can now edit dossier pages, not just produce a wrong answer. Treat

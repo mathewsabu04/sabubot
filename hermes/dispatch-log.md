@@ -32,3 +32,10 @@ in a cron prompt.
 ## [2026-07-27] dispatch | post-run brief (full run · all dossiers) — delivered to Discord thread "run both the twitter and company skills"
 
 ## [2026-07-28] dispatch | post-run brief (full run · .) — delivered to Discord thread "can you explain what twitter accounts are currently being used?"
+
+## [2026-08-10] dispatch | post-run brief (full run · all dossiers) — delivered to Discord thread "Full run: AMD"
+
+## [2026-08-10] dispatch | desktop /run — delivered to configured Discord webhook
+- covered: NVDA, AMD, MSFT, AMZN, ORCL, SPCX; explicit unchanged conviction read; research-gate blockers; technical context; next evidence checks
+- gaps: no new qualified feed row; await final NVIDIA financing agreements, AMD allocation/shipments, Maia deployment/economics, cloud cash conversion, OCI RPO-to-cash, and SpaceX conversion/reuse evidence
+- channel: configured Discord webhook (1 message)

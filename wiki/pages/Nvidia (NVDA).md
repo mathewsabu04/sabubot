@@ -1,15 +1,115 @@
 ---
 tags: [dossier, nvda, ai-infra, stocks]
 created: 2026-07-19
-updated: 2026-08-07
+updated: 2026-08-10
 status: active-dossier
-last_run: 2026-08-07
+last_run: 2026-08-10
 last_run_status: complete
 ---
  
 # Nvidia (NVDA) — Conviction Dossier
 
-> **Last /run:** 2026-08-07 — complete; shared X roster refreshed and seven verified/labelled driver-relevant rows exported to `Dossier Feed!A419:M425`. No driver status changed.
+> **Last /run:** 2026-08-10 — complete from the Hermes verified-feed handoff plus targeted web checks. Four unique Confirmed feed claims were carried through; no driver status changed.
+
+## Delta — 2026-08-10 /run (desktop full run)
+
+**No NVDA driver changed status.** The fresh roster contained only unrelated
+posts or duplicate coverage of NVIDIA's already-logged financing platforms; the
+same-day primary announcement still describes non-binding platforms targeting
+**>$500B**, not final agreements, committed capital, funded projects, orders,
+or revenue. D1 remains **Strengthening**; D3 **Weakening** and D4/D5
+**Contested** continue to block the research gate. Alpaca technical context is
+now available: daily and two-hour states are **supportive**, but that cannot
+override the research block. IEX volume is single-exchange and inconclusive.
+
+## Delta — 2026-08-10 /run (fresh X intake)
+
+**No NVDA driver changed status.** Fresh roster posts only repeated or commented
+on the already-logged non-binding **>$500B** financing-platform announcement;
+no final agreement, funded project, order, allocation, or China disclosure was
+found. D1 remains **Strengthening**, while D3 is **Weakening** and D4/D5 remain
+**Contested**. The targeted disconfirming sweep found no new driver-moving
+primary or quality-secondary fact. Technical state: **unavailable** (no
+configured adjusted-OHLCV provider).
+
+## Delta — 2026-08-10 /run (Hermes handoff)
+
+**No NVDA driver changed status.** The 14-row verified handoff contained three
+posts about one new Nvidia announcement, two posts about one TSMC print, and
+three other Confirmed shared-chain datapoints; duplicates were not counted as
+separate evidence. Nvidia signed **six non-binding MOUs** with Apollo,
+BlackRock, Blackstone, Brookfield, Goldman Sachs, and KKR to establish
+independent compute-financing platforms targeting **more than $500B** of
+third-party capital. This supports D1 by widening customer access to financing,
+but it is a target subject to final agreements, not committed capital, funded
+orders, or recognized revenue. It also reinforces D5/open question 6 because
+vendor-enabled customer financing increases circularity and counterparty
+exposure. D1 remains **Strengthening** and D5 remains **Contested**.
+
+TSMC reported July revenue of **NT$467.58B, +5.6% MoM and +44.7% YoY**. This
+replaces the earlier same-day release-status null with a primary monthly
+observation and supports the broad D1/D2 chain, but it does not identify Nvidia
+wafer, CoWoS, HBM allocation, pricing, or shipments. Tower Semiconductor's Q2
+revenue of **$460M (+24% YoY)**, **$520M** Q3 guide, and silicon-photonics run
+rate/contract disclosures, plus Infineon's **€4.172B** quarter and high AI-power
+demand, add Confirmed optics/power corroboration without changing a driver.
+Price context was unavailable for all four unique Confirmed claims.
+
+**Verification and off-thesis read:** seven other handoff rows remained Rumor
+and moved nothing, including the Microsoft Maia 300 volume/capacity claim,
+Taiwan export figures, TSMC Longtan/COUPE claims, Eaton's 307GW backlog quote,
+Microchip's $1B forecast, and parts of Infineon's backlog/allocation framing.
+Axios's Aug. 10 review says AI-specific sales/profits are still not separately
+disclosed by the hyperscalers and cites an HSBC estimate that roughly **50%**
+of disclosed AI backlogs across Oracle, Amazon, Microsoft, and Alphabet come
+from OpenAI/Anthropic. This is aggregate Reported analysis, not a new Nvidia
+datapoint; it reinforces rather than resolves D5. Batch confidence was **7
+Confirmed / 0 Reported / 7 Rumor** across 14 feed rows; after same-claim
+deduplication, four unique Confirmed claims entered the research read.
+
+**Map review:** no layer changed. BlackRock and Blackstone advance to a second
+distinct run in the review queue; Apollo/Brookfield/Goldman Sachs/KKR, Tower,
+and Infineon enter at one. Existing Intel and CXMT proposals remain awaiting
+Mathew. No dormancy flag is yet possible before the October window.
+
+## Delta — 2026-08-10 /run (earlier web-only pass)
+
+**No NVDA driver changed status.** The targeted primary-source sweep found no
+post-2026-08-09 quantitative Nvidia demand, supply, competition, or published
+export-control datapoint that clears the ledger gate. TSMC's primary 2026
+monthly-revenue table still showed **July blank** when checked on 2026-08-10,
+while its financial calendar listed the July-sales release for **13:30 Taipei
+time on August 10**; this is a release-status check, not a supply reading.
+Nvidia's primary IR site confirms its Q2 FY27 results call for **August 26 at
+2:00 p.m. PT**. No price-context entry is applicable because no new
+Confirmed/Reported driver datapoint survived.
+
+**Off-thesis sweep:** the BIS news/rules surfaces showed no post-baseline
+published Nvidia-specific export-control change. AP's June China-market report
+and the Reuters July 8 report of possible limited H200 approvals are existing
+D4 context, not new evidence. The roster is structurally bullish and unavailable
+in this headless run, so its absence supplies no bearish conclusion.
+
+**Confidence split:** 1 Confirmed monitoring/catalyst check; 0 Reported; 0
+Rumor; **0 driver-moving datapoints.**
+
+**Deferred / proposals for a live session:** after the TSMC release is visibly
+published, propose appending the primary July observation to the existing
+`TSMC-REV-M` panel metric and assessing its pre-committed threshold/trend; do
+not infer it from the calendar. No Indicator-Panel roster change is proposed.
+No verified unmapped entity appeared, so no map-layer proposal or queue tally is
+due. The existing Intel and CXMT map proposals remain awaiting Mathew.
+
+## Delta — 2026-08-09 /run
+
+**No NVDA driver changed status.** Reported CXMT capacity pressure and Apple
+China-device sourcing discussions reinforce the existing memory-tightness
+context, but do not identify Nvidia HBM allocation, pricing, or shipment volume.
+An X-cited WSTS forecast conflicts with the public Spring 2026 WSTS release and
+is retained as Contested rather than evidence. A reported Samsung HBM4-yield
+figure is unverified. The targeted off-thesis sweep found no new verified
+NVDA-specific demand, competition, or export-policy change; existing D3, D4,
+and D5 contradictions remain the research gate. Price context is unavailable.
 
 Company-centric thesis ledger per the `company-research` skill. Evidence drawn
 from NVDA itself plus the [[AI Infrastructure Value Chain]]. See [[AMD (AMD)]]
@@ -1264,9 +1364,9 @@ account, ages out 2026-08-04), a DigitalOcean GPU price hike (no announcement or
 coverage found), and two second-hand analyst inferences. Logged in the sheet,
 kept out of this ledger deliberately.
 
-## Conviction read (as of 2026-08-03)
+## Conviction read (as of 2026-08-10)
 
-Reviewed in the 2026-08-03 run; no driver status changed.
+Reviewed in the 2026-08-10 Hermes-handoff run; no driver status changed.
 
 | Driver | Status | One-line read |
 |---|---|---|
@@ -1311,9 +1411,9 @@ questions 5 and 6 and in the proposed `NVDA-CDS` panel metric.
 - **Jul 30, 2026** — Amazon Q2. **Now the remaining leg of open question 6's falsifier**, in its sharpened form: does a hyperscaler that raises capex *and* posts accelerating revenue still get punished?
 - ~~Jul 29, 2026 — SK Hynix Q2 (09:00 Seoul)~~ **DONE — and it split.** Revenue **KRW 79.32T** and OP **KRW 60.54T** both **missed** consensus (84.1T / 64.1T) — the **first miss of the AI memory cycle** — while the `HBM-STATUS` read **firmed**: **LTAs finalized with ~10 customers**, HBM4 mass shipments started in Q2, 2026 sold out with shortage through 2027, DRAM ASP +~30% QoQ. **The Intel-Ohio tiebreaker failed to fire:** the release and its commentary do not address Ohio, Intel or a US JV at all, so that item **stays Contested** with no resolution. Next tiebreaker: Intel's next call, or an SKH capex disclosure naming a US site.
 - **Jul 30, 2026** — Amazon Q2 (AWS growth, capex)
-- **~Aug 10, 2026** — TSMC July monthly revenue (D1/D2 monthly pulse)
+- ~~**Aug 10, 2026, 13:30 Taipei — TSMC July monthly revenue**~~ **DONE:** primary July revenue was **NT$467.58B, +5.6% MoM and +44.7% YoY**. This is a shared D1/D2 pulse, not Nvidia allocation evidence. The handoff already wrote the `TSMC-REV-M` feed row; no Indicator Panel write was made.
 - **2H 2026** — AMD MI400 launch (D3); Rubin volume ramp (D2); Huawei 950PR full ramp (D4)
-- **~Late Aug 2026** — NVDA Q2 FY27 earnings (guide was $91.0B ± 2%, $0 China assumed). **[SHARPENED 07-28]** Now carries a second job beyond the China/guide read: it is the tiebreaker for the **~$250B OpenAI backstop** and the first filing that could disclose the **guarantee and off-balance-sheet structure** behind the >$750B announced pipeline that repriced NVDA's CDS on 07-27.
+- **Aug 26, 2026, 2:00 p.m. PT** — NVDA Q2 FY27 earnings call (guide was $91.0B ± 2%, $0 China assumed), per [Nvidia IR](https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Sets-Conference-Call-for-Second-Quarter-Financial-Results/default.aspx). **[SHARPENED 07-28]** Now carries a second job beyond the China/guide read: it is the tiebreaker for the **~$250B OpenAI backstop** and the first filing that could disclose the **guarantee and off-balance-sheet structure** behind the >$750B announced pipeline that repriced NVDA's CDS on 07-27.
 - **Undated / overdue — Section 232 Phase 2**, now **28 days past its 2026-07-01 statutory report date** with no published outcome. The scope under discussion adds **memory chips and semiconductor manufacturing equipment** to the 25% advanced-computing-chip tariff live since 2026-01-15 — i.e. exactly the cost line the D2 pass-through rows are about. D4 owns this here; [[AMD (AMD)]] has no driver that does.
 - **Aug 1, 2026** — Korea full-July exports (`KR-SEMI-EXP`; the Jul 1–20 interim ran **+180.6% YoY**)
 
@@ -1326,6 +1426,7 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-10 | NVIDIA signed **six MOUs** with Apollo, BlackRock, Blackstone, Brookfield, Goldman Sachs, and KKR to establish independent compute-financing platforms targeting **more than $500B of third-party capital**. Final agreements remain pending; the target is not committed capital, funded orders, or revenue. It widens customer financing access while increasing circular-financing/counterparty exposure. | D1 / D5 | + (financing access) / − (funding quality) | C | [NVIDIA Newsroom](https://nvidianews.nvidia.com/news/nvidia-partners-with-apollo-blackrock-blackstone-brookfield-goldman-sachs-and-kkr-to-establish-ai-compute-infrastructure-financing-platforms-to-mobilize-over-500-billion-of-third-party-capital) |
 | 2026-08-06 | Akamai CFO said a four-year **$600M** GPU-services deal with a robotics-focused U.S. technology company lifted major wins signed this year above **$2.8B**; subsequent commentary said existing GPU capacity is sold out. Validates GPU-cloud demand, but no vendor, GPU count, or delivery schedule is disclosed. | D1 | + (indirect) | R | @TheTranscript_ relay of Akamai call, [post](https://x.com/TheTranscript_/status/2085501490383241677) |
 | 2026-08-04 | SpaceX earnings-call reporting: company intends to build infrastructure **exclusively with Nvidia**; targets >**2GW** compute by year-end and up to **10GW** by end-2027. Intent and a customer read-through, not a disclosed Nvidia purchase order or revenue schedule. | D1/D3 | + | R | [Axios](https://www.axios.com/2026/08/04/spacex-earnings-elon-musk) |
 | 2026-04-26 (rep. May 20) | Q1 FY27 revenue **$81.6B** (+85% YoY, +20% QoQ); Data Center **$75.2B** (+92% YoY) | D1 | + | C | [Nvidia IR](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2027) |
@@ -1341,6 +1442,9 @@ Confidence: **C** confirmed (primary/company) · **R** reported (reputable outle
 
 | Date | Datapoint | Driver | Dir | Conf | Source |
 |---|---|---|---|---|---|
+| 2026-08-10 | TSMC July revenue was **NT$467.58B, +5.6% MoM and +44.7% YoY**. Broad foundry demand remains strong, but the print does not disclose Nvidia wafer, CoWoS, HBM allocation, pricing, or shipments. | D1 / D2 | + (shared chain) / · (allocation unknown) | C | [TSMC July revenue report](https://pr.tsmc.com/english/news/3329) |
+| 2026-08-10 | Tower Q2 revenue was **$460M (+24% YoY)** with Q3 guided to **$520M**; silicon-photonics ran at **$680M annualized**, targeted **$1B** exiting 2026, with **$1.3B** of 2027 contracted revenue. A quantified optics-chain corroboration, not a Nvidia order or shipment disclosure. | D1 / D2 | + (complements/supply readiness) | C | [Tower Semiconductor Q2 release](https://ir.towersemi.com/news-releases/news-release-details/tower-semiconductor-announces-record-results-revenue-and) |
+| 2026-08-10 | Infineon Q3 revenue reached **€4.172B (+13% YoY)** and Q4 was guided near **€4.7B**; the company cited very high AI data-center power demand. This confirms power-chain demand but not Nvidia units, revenue, or allocation. | D1 / D2 | + (indirect) | C | [Infineon Q3 release](https://www.infineon.com/press-release/2026/infpr202608-125) |
 | 2026-07-24 | **Huang names the constraint set on record:** the build rate is limited by "physical things… we don't have enough chips, we don't have enough **memory**, we don't have enough **land, power**." Consistent with D2 tight; notable for putting land/power alongside silicon. *Carries no quantity — CEO framing, weighted as such* | D2 | + | C | Axios interview 2026-07-24 (via @TheTranscript_) |
 | 2026-07-27 | **CXMT lists on the Shanghai STAR Market** at RMB 8.66, raising **~RMB 57.9B (US$8.55B)** pre-greenshoe — Asia's largest IPO of 2026 and the largest Chinese A-share semiconductor offering ever, ahead of SMIC 2020; ~RMB 579B (~$85B) valuation. World's #4 DRAM maker at ~7.7% share (2025), reportedly ~8% by Q1-26. Two-sided, same shape as the 07-24 CXMT row: a funded domestic DRAM challenger is a longer-dated supply/China risk, not a near-term one | D2/D4 | · (near-term neutral, long-term −) | C | [TrendForce](https://www.trendforce.com/news/2026/07/24/news-chinas-dram-maker-cxmt-to-debut-jul-27-ipo-to-raise-rmb-57-9b-largest-on-star-market-since-launch/), [Caixin](https://www.caixinglobal.com/2026-07-24/the-week-ahead-july-27-aug-2-cxmt-set-for-star-market-debut-in-boards-largest-ipo-102467832.html) |
 | 2026-07-25 | TSMC's first 2nm fab (**Fab 20, Hsinchu**) reported at **20,000 wpm**, best of five ramping 2nm fabs in Taiwan. *Framing check: 20k wpm at Fab 20 was already reported achieved by Q4-25/Feb-26 (TrendForce, wccftech) — this restates rather than breaks news; the "best of 5" ranking is the only new claim and is single-sourced to Taiwan media citing unnamed industry sources* | D2 | · (restated, not new) | R | Taiwan media via @dnystedt |

@@ -19,7 +19,8 @@ packaged as three Claude Code skills:
 trading-agent/
 ├── twitter-research/SKILL.md    ← the feed monitor (flow)
 ├── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
-└── analysis-agent/SKILL.md      ← dossier analysis → action-agent inputs
+├── technical-analysis/SKILL.md  ← chart confirmation packet (never a research substitute)
+└── analysis-agent/SKILL.md      ← dossier + technical context → action-agent inputs
 ```
 
 **This directory is the source of truth.** The repo's `.claude/skills/` entries
@@ -37,8 +38,9 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   Chrome (the Claude-in-Chrome extension) and turns posts into triaged,
   source-verified rows in a Google Sheet. It is the **primary discovery and
   export layer**.
-  **One standing setup:** the **NVDA/AMD dossier feed** (7 specialist accounts,
-  each post tagged to a thesis driver) → the `Dossier Feed` tab.
+  **One standing setup:** the **NVDA/AMD dossier feed** (7 specialist accounts;
+  every retained post triaged as driver evidence, review, or irrelevant) → the
+  `Dossier Feed` tab.
   - The old tech-sector **squawk feed** (@FirstSquawk, @DeItaone) → `Sheet1` was
     **retired 2026-07-25** — dormant since 07-15, ~6% tech yield, and its rows
     carried no driver/Confidence tag so none could reach a ledger. Don't restart
@@ -49,39 +51,50 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   (falsifiable questions), a dated/sourced/quantified *evidence ledger*, and a
   per-run *delta report* of which drivers moved. It writes durable pages into
   `wiki/pages/`. This is the **durable research artifact** behind the feed.
-- **`analysis-agent`** — reads existing dossiers, ledgers, and related wiki
-  pages to produce a research-only judgment report: driver strength, freshness,
-  confidence mix, contradictions, price context, and structured inputs for a
-  future policy/action agent. It does **not** issue buy/sell/size/timing calls.
+- **`technical-analysis`** — reads adjusted OHLCV data and produces a
+  descriptive chart packet: daily and two-hour 9/20 EMA state, RSI and volume
+  context, and candidate wedges or double bottoms. It cannot create conviction,
+  override research, or issue buy/sell/size/timing calls.
+- **`analysis-agent`** — reads existing dossiers, ledgers, related wiki pages,
+  and (when requested) a technical-analysis packet to produce a research-only
+  judgment report: driver strength, freshness, confidence mix, contradictions,
+  price context, technical context, and structured inputs for a future
+  policy/action agent. It does **not** issue buy/sell/size/timing calls.
 
 The simplified relationship: `twitter-research` finds and exports the flow;
 `company-research` promotes only the verified, driver-relevant items into
-dossiers; `analysis-agent` interprets the current dossier state and prepares
-action-agent inputs. **Every feed item must be traced to a primary/secondary
-source (the verification gate) before it can move a driver** in a dossier. The X
-feeds are never evidence on their own.
+dossiers; `technical-analysis` supplies optional chart context; and
+`analysis-agent` interprets the research record first and prepares action-agent
+inputs. **Every feed item must be traced to a primary/secondary source (the
+verification gate) before it can move a driver** in a dossier. The X feeds are
+never evidence on their own.
 
 ## Running them
 
-Invoke with `/twitter-research`, `/company-research`, or `/analysis-agent` (or
-just describe the task — their `description` fields trigger them). **Read the
-relevant `SKILL.md` before running** — the skills encode hard-won operational
-detail that is easy to get wrong: browser scrape mechanics (X's virtualized
-feed, `computer`-tool scroll, clipboard↔`pbpaste`/`pbcopy` transfer),
-Google-Sheets paste gotchas, the per-account watermark discipline, the Step-5
-verification gate, the Step-5c framing check, and the analysis/action-agent
+Invoke with `/twitter-research`, `/company-research`, `/technical-analysis`, or
+`/analysis-agent` (or just describe the task — their `description` fields
+trigger them). **Read the relevant `SKILL.md` before running** — the skills
+encode hard-won operational detail that is easy to get wrong: browser scrape
+mechanics (X's virtualized feed, `computer`-tool scroll,
+clipboard↔`pbpaste`/`pbcopy` transfer), Google-Sheets paste gotchas, the
+per-account watermark discipline, the Step-5 verification gate, the Step-5c
+framing check, the research-first technical gate, and the analysis/action-agent
 boundary.
 
-Order of operations for a normal run: **scrape → driver-filter → verify → price
-context → paste to `Dossier Feed` → update dossier → report the delta → update
-wiki + memory.** Indicator Panel refreshes are opt-in special-purpose work, not
-default run steps.
+Order of operations for a normal run: **scrape → whole-feed triage → verify
+material claims → price context → paste to `Dossier Feed` → update dossier →
+report the delta → update wiki + memory.** Indicator Panel refreshes are opt-in
+special-purpose work, not default run steps.
 
-Order of operations for an analysis run: **read dossier → read `Dossier Feed` →
-audit evidence freshness/confidence → find contradictions/blind spots → assess
-driver state → emit action-agent inputs.** Analysis runs do not create
-buy/sell/size/timing recommendations; the future action agent owns policy-rule
-evaluation and order execution.
+Order of operations for an analysis run: **read dossier → triage the complete
+retained `Dossier Feed` → audit evidence freshness/confidence → find
+contradictions, emerging risks, and new drivers → assess driver state → apply
+the research gate → optionally read or create a technical packet → emit
+action-agent inputs.** Technicals can raise confidence only after fresh,
+strengthening research; they never rescue weakening research, and adverse
+technicals never veto research-supported policy review. Analysis runs do not
+create buy/sell/size/timing recommendations; the future action agent owns
+policy-rule evaluation and order execution.
 
 ## Run output preference
 

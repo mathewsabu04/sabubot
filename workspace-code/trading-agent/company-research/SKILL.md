@@ -105,10 +105,12 @@ against it.
 1. **Read the existing dossier first** (and `index.md`). Know the current driver
    statuses, the newest ledger date, and the open questions so the run hunts for
    *changes*, not a re-derivation.
-2. **Start with the Dossier Feed / X scrape.** Pull the newest driver-relevant
-   rows from the standing roster, or run `twitter-research` first if the feed has
-   not been scraped yet. The feed is the discovery surface; only verified items
-   can become dossier evidence.
+2. **Start with the Dossier Feed / X scrape.** Pull the newest triaged rows from
+   the standing roster, including `Review` rows for disconfirming evidence,
+   emerging risks, and possible new drivers, or run `twitter-research` first if
+   the feed has not been scraped yet. The feed is the discovery surface; only
+   verified items can become dossier evidence. `Ignored` rows are counted but do
+   not receive a deep research pass.
 3. **Run a targeted web sweep.** Search for primary or high-quality secondary
    sources behind the feed claims, plus one deliberate disconfirming sweep for
    bearish/off-thesis evidence and candidate tickers the roster may miss.

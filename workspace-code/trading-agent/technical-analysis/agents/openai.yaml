@@ -1,0 +1,4 @@
+interface:
+  display_name: "Technical Analysis"
+  short_description: "Create research-gated chart confirmation packets."
+  default_prompt: "Use $technical-analysis to produce a descriptive technical packet for a researched ticker. Keep research as the veto and treat technicals as confirmation only."

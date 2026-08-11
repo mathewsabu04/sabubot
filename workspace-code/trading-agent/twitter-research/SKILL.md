@@ -56,14 +56,16 @@ These aren't legal boilerplate; they're what keeps this skill useful and safe.
 ## What a run does (default flow)
 
 **There is one standing setup: the NVDA/AMD dossier feed** (see "Standing setup —
-NVDA/AMD dossier feed"), and it is *driver*-filtered, not sector-filtered. Start
-there unless the user names something else.
+NVDA/AMD dossier feed"). Start there unless the user names something else. Its
+analysis is driver-aware, but its retained feed is not a driver-only gate: every
+scraped standing-roster post is kept with an explicit triage label so downstream
+analysis can discover emerging risks and new drivers.
 
 For the standing setup, the default run is intentionally simple: scrape the
-roster, keep driver-relevant AI-infra posts, verify decision-relevant claims,
-append the rows to `Dossier Feed`, then report what changed by driver. Do not
-refresh the Indicator Panel from this skill unless Mathew explicitly asks for
-that extra work.
+roster, triage every unique post, verify decision-relevant claims, append every
+triaged row to `Dossier Feed`, then report what changed by driver plus any
+emerging-risk or new-driver candidates. Do not refresh the Indicator Panel from
+this skill unless Mathew explicitly asks for that extra work.
 
 The flow below is the generic pattern for a **broad news account the user names
 fresh** — seed, then go live — with an optional sector filter on top (see "Sector
@@ -393,10 +395,10 @@ size, or time. If they push for a pick, say plainly you can't give investment
 advice and hand them the organized read so they decide.
 
 Base insights **only on the posts you actually collected** — be explicit that
-it's a read of this batch/feed, not the whole market, and note the sample *and
-the filter* (e.g. "across ~100 driver-relevant posts from the 7-account roster,
-filtered from the last 250 scanned"). Watch for the scam/hype posts from
-Step 4 — don't let a pumped cashtag count as a real "mover."
+it's a read of this batch/feed, not the whole market, and note the sample and
+triage (e.g. "across 100 posts from the 7-account roster: 18 driver-relevant,
+4 review, 78 irrelevant"). Watch for the scam/hype posts from Step 4 — don't
+let a pumped cashtag count as a real "mover."
 
 ## One-off pulls (not everything is a live loop)
 
@@ -599,10 +601,11 @@ of bearish evidence is a property of the roster, not a finding about the world.
 
 ### Standing setup — NVDA/AMD dossier feed (added 2026-07-21; the only live setup)
 
-The standing capture, feeding the [[company-research]] conviction dossiers
-(`wiki/pages/Nvidia (NVDA).md`, `wiki/pages/AMD (AMD).md`). It is
-**driver-filtered**: keep only posts that bear on the NVDA/AMD thesis drivers, and
-tag each kept post with the driver it feeds.
+The standing capture feeds the [[company-research]] conviction dossiers
+(`wiki/pages/Nvidia (NVDA).md`, `wiki/pages/AMD (AMD).md`). Every unique post
+read from its roster is retained in `Dossier Feed` with a triage label. Known
+driver evidence gets a driver tag; the rest remains visible to the analysis
+agent rather than being silently discarded.
 
 **Account roster (7) — confirmed by the user 2026-07-22.** Scrape these, in this
 order, every run:
@@ -636,24 +639,39 @@ Scrape these **after** the 7 core accounts, in this order:
 | Handle | Who | Discovery Coverage | Notes |
 |---|---|---|---|
 | @aleabitoreddit | Serenity | AI/semi supply-chain chokepoints: CPO, optics, lasers, HBM, substrates, obscure upstream AI-infra names | Highest expected value for AI-infra driver discovery. High retail impact; treat as Reported/Rumor until independently verified. |
-| @amitisinvesting | Amit | Broad tech/AI market narrative, earnings recaps, hyperscaler capex, memory, PLTR/software AI themes | Useful breadth, but high volume and broader than AI infra; use a strict driver/off-thesis filter. |
+| @amitisinvesting | Amit | Broad tech/AI market narrative, earnings recaps, hyperscaler capex, memory, PLTR/software AI themes | Useful breadth, but high volume and broader than AI infra; use explicit whole-feed triage. |
 
-**Labeling rule:** when a shadow-roster post survives filtering, keep the normal
-`Source` handle and prefix the `Driver` value with `Discovery ·`, for example
-`Discovery · NVDA · D2 supply`, `Discovery · AMZN · AM3 capex`, or
-`Discovery · Candidate ticker`. This keeps the rows visible without blurring the
+**Labeling rule:** when a shadow-roster post maps to a known driver, keep the
+normal `Source` handle and prefix the `Driver` value with `Discovery ·`, for
+example `Discovery · NVDA · D2 supply`, `Discovery · AMZN · AM3 capex`, or
+`Discovery · Candidate ticker`. Use the `Review` and `Ignored` labels below for
+the remaining posts. This keeps the rows visible without blurring the
 core-roster evidence base.
 
 **Promotion rule:** a shadow post can enter a dossier ledger only after
 verification. If it remains an unverified claim, use it as a search lead and
 report it as `Rumor`/`Opinion`; never upgrade it because the account is popular.
 
-**Driver filter (replaces the tech-sector filter for this setup).** For the 7
-core accounts, keep a post only if it maps to an NVDA/AMD driver; drop generic
-tech news that doesn't. For the shadow discovery accounts, also keep posts that
-map to any active AI-infra dossier driver (ORCL/MSFT/AMZN) or a plausible
-candidate ticker / supply-chain bottleneck. The drivers' authoritative lists
-live in the wiki pages:
+**Whole-feed triage (replaces the driver filter as the retention gate for this
+setup).** Retain every unique post read from the 7 core accounts and shadow
+discovery accounts. Classify each one once, using the `Driver` field, before
+writing it to the sheet:
+
+- **Existing driver evidence:** use the normal tag, such as `NVDA · D2 supply`
+  or `Both · D3 competition`.
+- **Disconfirming / emerging risk:** use `Review · <ticker> · disconfirming` or
+  `Review · <ticker> · emerging risk` when a post could weaken a current thesis
+  but does not map cleanly to a driver.
+- **Possible new driver / ecosystem implication:** use
+  `Review · <ticker or Candidate> · new driver` for a plausible material
+  dependency, competitor, customer, policy exposure, supply-chain bottleneck,
+  or candidate ticker.
+- **Irrelevant:** use `Ignored · outside active research scope` when it has no
+  plausible effect on an active dossier or the AI-infrastructure value chain.
+
+The analysis agent reviews all four labels at a lightweight level and performs
+deep analysis only for the first three. Do not omit a row because it lacks an
+existing driver label. The drivers' authoritative lists live in the wiki pages:
 
 - **D1 Demand** — hyperscaler/neocloud/sovereign AI capex (MSFT AMZN GOOGL META
   guides, CRWV/ORCL backlog, sovereign deals).
@@ -666,16 +684,21 @@ live in the wiki pages:
 - **D5 Monetization** — AI lab revenue run-rates (OpenAI/Anthropic), token
   usage, enterprise adoption, AI capex-payoff debate.
 
-Err toward inclusion when a post plausibly maps to a driver; drop it when it's
-tech-but-not-thesis (e.g. generic cybersecurity, consumer gadgets, EV news).
-Tag ticker relevance too: NVDA, AMD, ORCL, MSFT, AMZN, Both, or Candidate.
+Err toward `Review` when a post plausibly maps to a driver, contradicts an
+existing thesis, or could create a new driver; use `Ignored` only when it is
+clearly outside active research scope (e.g. generic cybersecurity, consumer
+gadgets, EV news). Tag ticker relevance too: NVDA, AMD, ORCL, MSFT, AMZN, Both,
+or Candidate. Never verify or add price context for an `Ignored` row; a `Review`
+row receives verification only when it could materially change an analysis.
 
 **Sheet:** the **"Dossier Feed"** tab of the First Squawk Live Log workbook (the
 workbook keeps its original name; the squawk tab it was named for is now a dead
 archive). Schema (**13 cols A–M**): `Logged At | Post Age | Post ID | Headline |
 Type | Driver | Views | Link | Comments | Source | Confidence | Price Context |
-Metric ID` — Driver holds e.g. `NVDA · D2 supply`, `Both · D3 competition`. Same
-paste mechanics/gotchas as any tab.
+Metric ID` — Driver holds e.g. `NVDA · D2 supply`, `Review · NVDA · emerging
+risk`, or `Ignored · outside active research scope`. Same paste mechanics/gotchas
+as any tab. Retain every unique scraped post in this tab; do not retrospectively
+recreate posts from older runs that were dropped before this policy existed.
 
 **Columns K and L were appended 2026-07-21** (Fixes 1 and 2) deliberately at the
 *end* rather than inserted mid-table, so the original A1:J49 seed rows stay
@@ -746,8 +769,9 @@ the single automation tab can't hold two profiles, and per-account state on
      `encoding='mac_roman'` or curly quotes and ellipses throw
      `UnicodeDecodeError`.
 
-**Then, once for the whole batch:** driver-filter → Step 5 verification →
-Step 5c framing check → Step 5b price context → build one 13-column TSV →
+**Then, once for the whole batch:** whole-feed triage → Step 5 verification of
+material rows → Step 5c framing check → Step 5b price context → build one
+13-column TSV containing every triaged row →
 `pbcopy < rows.tsv` → in the browser click the **Dossier Feed** tab, click a
 column-A data cell, `cmd+Down`, `Down`, **verify the Name Box shows the first
 empty row**, then `cmd+v`. Confirm with the `Count: N` readout and the Name Box
@@ -761,12 +785,13 @@ range (e.g. `A50:M73`).
 newest-seen id per handle is recorded in the project memory after each run.
 Re-read it at the start of the next run rather than trusting this file.
 
-Order of operations per run: **scrape → driver-filter → Step 5 verify →
-Step 5b price context → paste → report.** Don't paste unverified
-decision-relevant rows and promise to verify later; the verification is what
-makes the row worth having. After each run, report which **drivers** the batch
-touched (not just tickers), how many rows landed in each Confidence bucket, and
-any row where Price Context came back "not yet reflected" or "contradicted".
+Order of operations per run: **scrape → whole-feed triage → Step 5 verify
+material rows → Step 5b price context → paste → report.** Do not let an
+unverified decision-relevant row move a driver; it can still be retained as a
+`Review` research lead. After each run, report which **drivers** the batch
+touched (not just tickers), the number of emerging-risk/new-driver candidates,
+the number of rows marked irrelevant, the Confidence split for material rows,
+and any row where Price Context came back "not yet reflected" or "contradicted".
 
 ### Self-advancing the watermark inside a cron loop
 
