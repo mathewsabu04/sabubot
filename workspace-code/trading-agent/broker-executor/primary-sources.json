@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "automatic_trading_enabled": true,
+  "account_selector": {
+    "require_agentic_allowed": true,
+    "nickname": "Agentic",
+    "never_default_to_another_account": true
+  },
+  "market": {
+    "timezone": "America/New_York",
+    "session": "regular_hours",
+    "start": "09:30",
+    "end": "16:00",
+    "poll_interval_minutes": 5
+  },
+  "discovery_x": {
+    "enabled": true,
+    "interval_minutes": 5,
+    "batch_size": 6,
+    "max_scrolls": 0,
+    "execution_role": "lead_only",
+    "description": "The required 49-account X roster is checked in rotating batches as a discovery layer. It is never sufficient evidence for an automatic order."
+  },
+  "sources": [
+    {
+      "ticker": "NVDA",
+      "cik": "0001045810",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0001045810.json",
+      "press_release_url": "https://nvidianews.nvidia.com/",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "nvidia",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "AMD",
+      "cik": "0000002488",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0000002488.json",
+      "press_release_url": "https://ir.amd.com/news-events/press-releases",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "AMD",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "ORCL",
+      "cik": "0001341439",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0001341439.json",
+      "press_release_url": "https://www.oracle.com/europe/corporate/press/rss/rss-pr.xml",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "Oracle",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "MSFT",
+      "cik": "0000789019",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0000789019.json",
+      "press_release_url": "https://www.microsoft.com/en-us/investor/default",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "Microsoft",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "AMZN",
+      "cik": "0001018724",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0001018724.json",
+      "press_release_url": "https://ir.aboutamazon.com/news-release/default.aspx",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "amazon",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "ADBE",
+      "cik": "0000796343",
+      "sec_submissions_url": "https://data.sec.gov/submissions/CIK0000796343.json",
+      "press_release_url": "https://news.adobe.com/news/news-details.html",
+      "press_release_collection": "browser_only",
+      "official_x_handle": "Adobe",
+      "automatic_event_intake": true
+    },
+    {
+      "ticker": "SPCX",
+      "public_equity": false,
+      "automatic_event_intake": false,
+      "reason": "SpaceX is private and cannot be traded as a Robinhood equity. It remains research-only."
+    }
+  ]
+}

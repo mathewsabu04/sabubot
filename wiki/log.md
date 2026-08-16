@@ -999,3 +999,16 @@ and remains Rumor. Optical supply observations were kept as discovery context.
 Off-thesis sweep: no new verified driver-breaker. OpenAI/Nvidia financing remains
 a reported circular-funding and counterparty-risk watch item; AI power-cost and
 tariff constraints persist. No ecosystem-map layer or Indicator Panel changed.
+
+## [2026-08-15] ingest | Adobe (ADBE) dossier seed
+
+Created [[Adobe (ADBE)]] as an active conviction dossier from Adobe's Q2 FY2026
+earnings release, earnings call, and Form 10-Q. No fresh X-feed batch or
+Indicator-Panel update was run. The seed records Q2 revenue of **$6.62B (+13%
+YoY)**, total ARR of **$27.10B (+12.5%)**, AI-first ARR of **>$500M** after
+more than tripling year over year, and the deliberate shift toward freemium
+Acrobat/Firefly acquisition. The initial counterweights are the lower expected
+second-half individual-subscriber ARR growth, Q2 opex growth of **17%**, roughly
+flat GAAP net income, and disclosed CFO/CEO transitions. No ecosystem-map layer
+was changed; the next catalyst is company-verified Q3 earnings on 2026-09-10
+after market.

@@ -648,6 +648,28 @@ core-roster evidence base.
 verification. If it remains an unverified claim, use it as a search lead and
 report it as `Rumor`/`Opinion`; never upgrade it because the account is popular.
 
+### Required AI/lab and curated roster (added 2026-08-15)
+
+The Hermes scraper also includes **42 additional required discovery accounts**:
+15 AI/lab/company accounts and 27 curated AI accounts. Together with the seven
+core dossier sources, the default scraper roster is **49 accounts**.
+
+- AI/lab/company: `@OpenAI`, `@AnthropicAI`, `@claudeai`, `@GoogleDeepMind`,
+  `@GeminiApp`, `@AIatMeta`, `@spacexai`, `@grok`, `@MistralAI`, `@cohere`,
+  `@Alibaba_Qwen`, `@Kimi_Moonshot`, `@HuggingFace`, `@nvidia`, `@AMD`.
+- Curated AI: `@karpathy`, `@steipete`, `@AIHighlight`, `@gregisenberg`,
+  `@rileybrown`, `@corbin_braun`, `@jackfriks`, `@AIFrontliner`, `@levelsio`,
+  `@marclou`, `@EXM7777`, `@eptwts`, `@godofprompt`, `@AriaWestcott`,
+  `@vasuman`, `@AmirMushich`, `@0xROAS`, `@egeberkina`, `@MengTo`,
+  `@TheAIColony`, `@rryssf`, `@kloss_xyz`, `@Shawnife`, `@emollick`,
+  `@Hesamation`, `@FutureStacked`, `@AlexFinn`.
+
+Treat this whole expanded roster as discovery by default. A post can create a
+research task or become dossier evidence only after the verification gate. A
+post from an official issuer account (currently `@nvidia` or `@AMD`) is still
+not an automatic order by itself: the fast-event policy, dossier context,
+portfolio limits, broker tradability, and order review must all pass.
+
 **Driver filter (replaces the tech-sector filter for this setup).** For the 7
 core accounts, keep a post only if it maps to an NVDA/AMD driver; drop generic
 tech news that doesn't. For the shadow discovery accounts, also keep posts that
@@ -701,9 +723,10 @@ disagreeing. Where the post's number differs from the primary source's, that
 discrepancy is itself a finding (see the framing check, Step 5c) — report it
 rather than silently preferring either one.
 
-**Run shape:** one-off pulls or seeds by default (scrape all 7 core accounts
-sequentially, then the 2 shadow discovery accounts, one watermark per account);
-only wire into a live cron loop if the user asks.
+**Run shape:** one-off pulls or seeds by default (scrape all 49 required accounts
+sequentially, one watermark per account); only wire into a live cron loop if the
+user asks. A full roster pass can take materially longer than the original
+seven-account pass and may be rate-limited by X.
 Low-volume accounts (@dylan522p, @SKundojjala) may contribute 0–2 posts per day
 — that's expected, not a scrape failure.
 

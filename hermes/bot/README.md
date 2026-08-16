@@ -37,7 +37,7 @@ In the **briefs channel**:
 ```
 !run               ← everything: scrape, paste, then every active dossier
 !run NVDA          ← same, but only that dossier
-!twitter           ← X roster scrape + triage only
+!twitter           ← X roster scrape + triage only (49 required sources)
 !research NVDA     ← dossier update only, no scrape
 ```
 

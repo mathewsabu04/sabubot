@@ -13,13 +13,14 @@ relationships. This project's files remain authoritative for current behavior.
 The **trading-research agent** — the logic half of `sabubot`. It gathers and
 triages investment evidence from the web and X/Twitter so Mathew can build
 conviction around possible large upside moves and decide for himself. It is
-packaged as three Claude Code skills:
+packaged as four Claude Code skills:
 
 ```
 trading-agent/
 ├── twitter-research/SKILL.md    ← the feed monitor (flow)
 ├── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
-└── analysis-agent/SKILL.md      ← dossier analysis → action-agent inputs
+├── analysis-agent/SKILL.md      ← dossier analysis → action-agent inputs
+└── action-agent/SKILL.md        ← standard/fast-event policy evaluation
 ```
 
 **This directory is the source of truth.** The repo's `.claude/skills/` entries
@@ -53,17 +54,23 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   pages to produce a research-only judgment report: driver strength, freshness,
   confidence mix, contradictions, price context, and structured inputs for a
   future policy/action agent. It does **not** issue buy/sell/size/timing calls.
+- **`action-agent`** — evaluates verified standard research or a verified
+  material fast event against `action-agent/POLICY.md`, then emits an auditable
+  `ORDER_INTENT` or `BLOCKED` decision. It is policy-only: it does not authenticate
+  with a broker or execute trades.
 
 The simplified relationship: `twitter-research` finds and exports the flow;
 `company-research` promotes only the verified, driver-relevant items into
 dossiers; `analysis-agent` interprets the current dossier state and prepares
-action-agent inputs. **Every feed item must be traced to a primary/secondary
-source (the verification gate) before it can move a driver** in a dossier. The X
-feeds are never evidence on their own.
+action-agent inputs; `action-agent` evaluates those inputs or verified material
+fast events against the policy. **Every feed item must be traced to a
+primary/secondary source (the verification gate) before it can move a driver**
+in a dossier. The X feeds are never evidence on their own.
 
 ## Running them
 
-Invoke with `/twitter-research`, `/company-research`, or `/analysis-agent` (or
+Invoke with `/twitter-research`, `/company-research`, `/analysis-agent`, or
+`/action-agent` (or
 just describe the task — their `description` fields trigger them). **Read the
 relevant `SKILL.md` before running** — the skills encode hard-won operational
 detail that is easy to get wrong: browser scrape mechanics (X's virtualized
@@ -80,8 +87,9 @@ default run steps.
 Order of operations for an analysis run: **read dossier → read `Dossier Feed` →
 audit evidence freshness/confidence → find contradictions/blind spots → assess
 driver state → emit action-agent inputs.** Analysis runs do not create
-buy/sell/size/timing recommendations; the future action agent owns policy-rule
-evaluation and order execution.
+buy/sell/size/timing recommendations. `action-agent` owns policy-rule evaluation
+and emits order intents; any broker execution stays a separately authorized
+integration.
 
 ## Run output preference
 

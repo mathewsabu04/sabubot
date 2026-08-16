@@ -24,10 +24,35 @@ const ROSTER_FILE = join(CFG_DIR, 'x-roster.json');
 export const CDP_PORT = Number(process.env.SABUBOT_CDP_PORT || 9333);
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// The dossier roster. Handle case matters for display, not for matching.
+// The standing core roster plus Mathew's required AI/lab and curated discovery
+// sources. Handle case matters for display, not for matching.
 // `x.com/Jukanlosreve` is dead — the live handle is jukan05 (learned 2026-07-23).
-const DEFAULT_ROSTER = ['wallstengine', 'TheTranscript_', 'jukan05', 'dnystedt',
-                        'firstadopter', 'dylan522p', 'SKundojjala'];
+const CORE_DOSSIER_ROSTER = [
+  'wallstengine', 'TheTranscript_', 'jukan05', 'dnystedt',
+  'firstadopter', 'dylan522p', 'SKundojjala',
+];
+
+// Official-company posts remain subject to the action-agent policy. All other
+// posts below are research/discovery leads and must pass normal verification.
+const AI_LAB_AND_COMPANY_ROSTER = [
+  'OpenAI', 'AnthropicAI', 'claudeai', 'GoogleDeepMind', 'GeminiApp',
+  'AIatMeta', 'spacexai', 'grok', 'MistralAI', 'cohere', 'Alibaba_Qwen',
+  'Kimi_Moonshot', 'HuggingFace', 'nvidia', 'AMD',
+];
+
+const CURATED_AI_ROSTER = [
+  'karpathy', 'steipete', 'AIHighlight', 'gregisenberg', 'rileybrown',
+  'corbin_braun', 'jackfriks', 'AIFrontliner', 'levelsio', 'marclou',
+  'EXM7777', 'eptwts', 'godofprompt', 'AriaWestcott', 'vasuman',
+  'AmirMushich', '0xROAS', 'egeberkina', 'MengTo', 'TheAIColony', 'rryssf',
+  'kloss_xyz', 'Shawnife', 'emollick', 'Hesamation', 'FutureStacked', 'AlexFinn',
+];
+
+const DEFAULT_ROSTER = [
+  ...CORE_DOSSIER_ROSTER,
+  ...AI_LAB_AND_COMPANY_ROSTER,
+  ...CURATED_AI_ROSTER,
+];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -40,7 +65,19 @@ function writeJson(file, data) {
   mkdirSync(CFG_DIR, { recursive: true });
   writeFileSync(file, JSON.stringify(data, null, 2), { mode: 0o600 });
 }
-export const loadRoster     = () => readJson(ROSTER_FILE, DEFAULT_ROSTER);
+function uniqueHandles(handles) {
+  const seen = new Set();
+  return handles.filter(handle => {
+    const key = String(handle).replace(/^@/, '').toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// A local roster file may add sources, but cannot accidentally remove the
+// required standing sources above.
+export const loadRoster     = () => uniqueHandles([...DEFAULT_ROSTER, ...readJson(ROSTER_FILE, [])]);
 export const loadWatermarks = () => readJson(WATERMARK_FILE, {});
 export const saveWatermarks = w => writeJson(WATERMARK_FILE, w);
 
