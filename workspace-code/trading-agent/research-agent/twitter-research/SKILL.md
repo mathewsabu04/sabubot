@@ -60,10 +60,10 @@ NVDA/AMD dossier feed"), and it is *driver*-filtered, not sector-filtered. Start
 there unless the user names something else.
 
 For the standing setup, the default run is intentionally simple: scrape the
-roster, keep driver-relevant AI-infra posts, verify decision-relevant claims,
-append the rows to `Dossier Feed`, then report what changed by driver. Do not
-refresh the Indicator Panel from this skill unless Mathew explicitly asks for
-that extra work.
+roster, keep and classify driver-relevant AI-infra posts, assign trusted-roster
+confidence (or verify a non-roster source), append the rows to `Dossier Feed`,
+then report what changed by driver. Do not refresh the Indicator Panel from
+this skill unless Mathew explicitly asks for that extra work.
 
 The flow below is the generic pattern for a **broad news account the user names
 fresh** — seed, then go live — with an optional sector filter on top (see "Sector
@@ -250,10 +250,16 @@ this is the heart of the skill:
 
 ## Step 5 — Verification pass (mandatory for decision-relevant items)
 
-Not optional, and not "offer to verify" — for the dossier feed this pass **runs
-before the rows are reported**. The failure mode it exists to fix: the posts most
-likely to tempt a trade (a mega-deal size, a product problem, a lost customer)
-are exactly the ones most likely to be single-sourced and wrong.
+**Trusted-roster exception (updated 2026-08-16):** skip this corroboration pass
+for an original factual post from one of the exact 37 approved handles. Stamp
+it `Confirmed · trusted X roster` and continue to the framing, price-context,
+and policy checks. Reposts, opinions, promotions, and posts outside the 37 do
+not receive this exception.
+
+For every other source, this pass is not optional and not "offer to verify" — it
+**runs before the rows are reported**. The failure mode it exists to fix: the
+posts most likely to tempt a trade (a mega-deal size, a product problem, a lost
+customer) are exactly the ones most likely to be single-sourced and wrong.
 
 **Which posts trigger it.** Any post that, if true, would move a driver's status
 or a stock: deal/contract sizes, M&A, order cuts or cancellations, product
@@ -590,7 +596,7 @@ history, not an input. Don't delete the rows.
 
 **The coverage gap this leaves, stated plainly:** the dossier roster is 7 chip/AI
 specialists, so it **tilts bullish** and the driver filter **excludes macro**.
-It is now supplemented by the **shadow discovery roster** below, but that roster
+It is now supplemented by the **additional trusted roster** below, but that roster
 is still AI-infra/Fintwit flow rather than a general-market shock detector. Tech-
 relevant shocks outside NVDA/AMD/ORCL/MSFT/AMZN (export controls, antitrust,
 tariffs) still require deliberate WebSearch for disconfirming and off-thesis
@@ -610,7 +616,7 @@ order, every run:
 | Handle | Who | Drivers | Notes |
 |---|---|---|---|
 | @WallStEngine | Wall St Engine | D1, D3 | Single-stock/earnings feed; **highest volume by far** (~60–70 posts/day; budget the most scroll passes here); was also on the retired squawk setup |
-| @jukan05 | "Jukan" | D2 | Korean semis/HBM aggregator (ex-@Jukanlosreve — that handle is dead; now Citrini-affiliated); high volume; treat as Reported at best |
+| @jukan05 | "Jukan" | D2 | Korean semis/HBM aggregator (ex-@Jukanlosreve — that handle is dead; now Citrini-affiliated); high volume; accepted under the trusted-roster rule below |
 | @dnystedt | Dan Nystedt | D2, D4 | TSMC / Taiwan supply chain, daily. **The roster's only dedicated Taiwan source** — Taiwan export orders, TSMC monthly revenue, Taiwanese fab/ODM news reach the feed through him or not at all |
 | @TheTranscript_ | The Transcript | D1, D5 | Verbatim earnings-call quotes with numbers — ledger-grade |
 | @firstadopter | Tae Kim (Barron's) | D1, D3 | NVDA-focused journalist; also a fast relay of WSJ/Bloomberg scoops |
@@ -623,56 +629,62 @@ domestic politics — so his keep-rate is low, roughly 2 of 7 on a typical day. 
 low keep-rate is not a reason to cut a source; the two that survive tend to be
 primary-grade macro like the June export-orders record.)*
 
-### Shadow discovery roster — AI-infra expansion (added 2026-08-03)
+### Additional trusted roster — AI-infra expansion (updated 2026-08-16)
 
 These accounts are **added to the scrape**, but they are not part of the
-pre-committed 7-account dossier roster above. Treat them as discovery sources:
-use them to surface candidate evidence, new tickers, and supply-chain angles;
-do not let their posts move a dossier driver until Step 5 verification traces the
-claim to a primary or quality secondary source.
+pre-committed 7-account dossier roster above. Use them to surface evidence, new
+tickers, and supply-chain angles. Their original factual posts are preverified
+under the same trusted-roster rule as the other approved accounts.
 
 Scrape these **after** the 7 core accounts, in this order:
 
 | Handle | Who | Discovery Coverage | Notes |
 |---|---|---|---|
-| @aleabitoreddit | Serenity | AI/semi supply-chain chokepoints: CPO, optics, lasers, HBM, substrates, obscure upstream AI-infra names | Highest expected value for AI-infra driver discovery. High retail impact; treat as Reported/Rumor until independently verified. |
+| @aleabitoreddit | Serenity | AI/semi supply-chain chokepoints: CPO, optics, lasers, HBM, substrates, obscure upstream AI-infra names | Highest expected value for AI-infra discovery; original factual posts receive trusted-roster confidence. |
 | @amitisinvesting | Amit | Broad tech/AI market narrative, earnings recaps, hyperscaler capex, memory, PLTR/software AI themes | Useful breadth, but high volume and broader than AI infra; use a strict driver/off-thesis filter. |
 
-**Labeling rule:** when a shadow-roster post survives filtering, keep the normal
+**Labeling rule:** when one of these posts survives filtering, keep the normal
 `Source` handle and prefix the `Driver` value with `Discovery ·`, for example
 `Discovery · NVDA · D2 supply`, `Discovery · AMZN · AM3 capex`, or
 `Discovery · Candidate ticker`. This keeps the rows visible without blurring the
 core-roster evidence base.
 
-**Promotion rule:** a shadow post can enter a dossier ledger only after
-verification. If it remains an unverified claim, use it as a search lead and
-report it as `Rumor`/`Opinion`; never upgrade it because the account is popular.
+**Promotion rule:** an original factual post can enter the dossier ledger as
+`Confirmed · trusted X roster` without corroboration. Reposts, opinions,
+promotions, irrelevant claims, and duplicates are still filtered out.
 
-### Required AI/lab and curated roster (added 2026-08-15)
+### Approved AI/lab and curated roster (updated 2026-08-16)
 
-The Hermes scraper also includes **42 additional required discovery accounts**:
-15 AI/lab/company accounts and 27 curated AI accounts. Together with the seven
-core dossier sources, the default scraper roster is **49 accounts**.
+The Hermes scraper includes **30 additional approved accounts**: the two
+trusted accounts above, 15 AI/lab/company accounts, and 13 curated AI accounts.
+Together with the seven core dossier sources, the default scraper roster is
+**37 accounts**.
 
 - AI/lab/company: `@OpenAI`, `@AnthropicAI`, `@claudeai`, `@GoogleDeepMind`,
   `@GeminiApp`, `@AIatMeta`, `@spacexai`, `@grok`, `@MistralAI`, `@cohere`,
   `@Alibaba_Qwen`, `@Kimi_Moonshot`, `@HuggingFace`, `@nvidia`, `@AMD`.
-- Curated AI: `@karpathy`, `@steipete`, `@AIHighlight`, `@gregisenberg`,
-  `@rileybrown`, `@corbin_braun`, `@jackfriks`, `@AIFrontliner`, `@levelsio`,
-  `@marclou`, `@EXM7777`, `@eptwts`, `@godofprompt`, `@AriaWestcott`,
-  `@vasuman`, `@AmirMushich`, `@0xROAS`, `@egeberkina`, `@MengTo`,
-  `@TheAIColony`, `@rryssf`, `@kloss_xyz`, `@Shawnife`, `@emollick`,
-  `@Hesamation`, `@FutureStacked`, `@AlexFinn`.
+- Curated AI: `@karpathy`, `@steipete`, `@gregisenberg`, `@rileybrown`,
+  `@levelsio`, `@marclou`, `@eptwts`, `@vasuman`, `@MengTo`, `@rryssf`,
+  `@Shawnife`, `@emollick`, `@Hesamation`.
 
-Treat this whole expanded roster as discovery by default. A post can create a
-research task or become dossier evidence only after the verification gate. A
-post from an official issuer account (currently `@nvidia` or `@AMD`) is still
-not an automatic order by itself: the fast-event policy, dossier context,
-portfolio limits, broker tradability, and order review must all pass.
+The following 14 accounts were removed after the 2026-08-16 reliability audit:
+`@AIHighlight`, `@corbin_braun`, `@jackfriks`, `@AIFrontliner`, `@EXM7777`,
+`@godofprompt`, `@AriaWestcott`, `@AmirMushich`, `@0xROAS`, `@egeberkina`,
+`@TheAIColony`, `@kloss_xyz`, `@FutureStacked`, and `@AlexFinn`. Do not scrape
+or re-add them through a local roster override.
+
+**Trusted-roster rule:** the exact 37 accounts above are preverified by user
+decision. Accept an original post from one of them as
+`Confirmed · trusted X roster` without searching for a second source. This
+trust applies equally to the official, specialist, and discovery-tier accounts.
+It skips source corroboration only: still drop reposts, opinions, promotions,
+irrelevant posts, and posts without a factual claim; still apply driver/ticker
+mapping, freshness, materiality, deduplication, dossier, portfolio, market, and
+broker checks.
 
 **Driver filter (replaces the tech-sector filter for this setup).** For the 7
 core accounts, keep a post only if it maps to an NVDA/AMD driver; drop generic
-tech news that doesn't. For the shadow discovery accounts, also keep posts that
+tech news that doesn't. For the two additional trusted accounts, also keep posts that
 map to any active AI-infra dossier driver (ORCL/MSFT/AMZN) or a plausible
 candidate ticker / supply-chain bottleneck. The drivers' authoritative lists
 live in the wiki pages:
@@ -704,9 +716,11 @@ paste mechanics/gotchas as any tab.
 aligned. K/L are blank for those 48 rows until backfilled — treat a blank
 Confidence as "never verified", not as "fine".
 
-- **K Confidence** — `Confirmed` / `Reported` / `Rumor` per Step 5, optionally
-  with the verifying source: `Reported · Reuters 2026-07-20`. Every row that
-  triggers the verification pass must carry a value.
+- **K Confidence** — use `Confirmed · trusted X roster` for an original factual
+  post from the exact approved 37. For sources outside that roster, use
+  `Confirmed` / `Reported` / `Rumor` per Step 5, optionally with the verifying
+  source: `Reported · Reuters 2026-07-20`. Every retained row must carry a
+  value.
 - **L Price Context** — the one-clause market-reaction read per Step 5b, or
   `price context unavailable`. Only required for Confirmed/Reported rows.
 
@@ -723,7 +737,7 @@ disagreeing. Where the post's number differs from the primary source's, that
 discrepancy is itself a finding (see the framing check, Step 5c) — report it
 rather than silently preferring either one.
 
-**Run shape:** one-off pulls or seeds by default (scrape all 49 required accounts
+**Run shape:** one-off pulls or seeds by default (scrape all 37 approved accounts
 sequentially, one watermark per account); only wire into a live cron loop if the
 user asks. A full roster pass can take materially longer than the original
 seven-account pass and may be rate-limited by X.
@@ -769,8 +783,9 @@ the single automation tab can't hold two profiles, and per-account state on
      `encoding='mac_roman'` or curly quotes and ellipses throw
      `UnicodeDecodeError`.
 
-**Then, once for the whole batch:** driver-filter → Step 5 verification →
-Step 5c framing check → Step 5b price context → build one 13-column TSV →
+**Then, once for the whole batch:** driver-filter → assign
+`Confirmed · trusted X roster` (or run Step 5 verification for a non-roster
+source) → Step 5c framing check → Step 5b price context → build one 13-column TSV →
 `pbcopy < rows.tsv` → in the browser click the **Dossier Feed** tab, click a
 column-A data cell, `cmd+Down`, `Down`, **verify the Name Box shows the first
 empty row**, then `cmd+v`. Confirm with the `Count: N` readout and the Name Box
@@ -784,12 +799,11 @@ range (e.g. `A50:M73`).
 newest-seen id per handle is recorded in the project memory after each run.
 Re-read it at the start of the next run rather than trusting this file.
 
-Order of operations per run: **scrape → driver-filter → Step 5 verify →
-Step 5b price context → paste → report.** Don't paste unverified
-decision-relevant rows and promise to verify later; the verification is what
-makes the row worth having. After each run, report which **drivers** the batch
-touched (not just tickers), how many rows landed in each Confidence bucket, and
-any row where Price Context came back "not yet reflected" or "contradicted".
+Order of operations per run: **scrape → driver/filter/classify → apply trusted-
+roster confidence (or verify a non-roster source) → Step 5b price context → paste →
+report.** After each run, report which **drivers** the batch touched (not just
+tickers), how many rows landed in each Confidence bucket, and any row where
+Price Context came back "not yet reflected" or "contradicted".
 
 ### Self-advancing the watermark inside a cron loop
 

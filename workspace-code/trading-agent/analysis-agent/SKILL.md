@@ -32,9 +32,10 @@ support, and what would need to be true before an action rule should fire?**
   `Action-Agent Inputs`, `Rule Readiness`, and `Blocking Conditions`. It may not
   authorize or execute an order.
 - **Use only earned evidence.** Treat the dossier ledger, verified Dossier Feed
-  rows, primary sources, and reputable secondary sources as evidence. Sheet rows
-  with blank Confidence are unverified candidate evidence; summarize them in the
-  feed read, but do not let them move a driver.
+  rows, primary sources, reputable secondary sources, and original factual posts
+  labeled `Confirmed · trusted X roster` as evidence. Sheet rows with blank
+  Confidence are unverified candidate evidence; summarize them in the feed
+  read, but do not let them move a driver.
 - **No composite conviction score in v1.** Scores can hide weak inputs. Use
   named statuses and plain-language rationale until Mathew defines a validated
   policy rulebook.
@@ -122,6 +123,12 @@ Use this structure:
 | relevant_feed_rows_reviewed | <n> |
 | verified_unpromoted_feed_rows | <n> |
 | unverified_candidate_feed_rows | <n> |
+| strengthening_driver | <driver or none> |
+| qualifying_evidence_lookback_days | 7 |
+| distinct_confirmed_facts_for_strengthening_driver | <n> |
+| qualifying_evidence_ids | <comma-separated ids or none> |
+| evidence_batch_id | <deterministic id or none> |
+| accumulated_evidence_readiness | ready / below_threshold / duplicate_or_consumed / blocked |
 | price_context | already_reflected / not_yet_reflected / contradicted / mixed / unavailable |
 | rule_readiness | ready_for_policy_check / blocked_by_missing_data / blocked_by_contested_evidence / blocked_by_stale_evidence / blocked_by_unverified_feed |
 ```
@@ -160,9 +167,15 @@ For `rule_readiness`, use:
 6. **Assess driver movement.** Mark each driver Strengthening, Weakening,
    Stable, Contested, Stale, or Insufficient. Explain whether the read is based
    on durable dossier evidence, verified sheet rows, or both.
-7. **Prepare action-agent inputs.** Translate the analysis into explicit fields
+7. **Evaluate accumulated evidence.** For each Strengthening driver, group
+   Confirmed items from the last seven calendar days by underlying fact. Count
+   reposts, syndication, and repeated coverage of one fact once. Exclude items
+   already consumed by an order or fast-event intent. Emit the qualifying
+   evidence IDs and a deterministic batch ID only when at least three distinct
+   facts remain. This is a policy input, not an order recommendation.
+8. **Prepare action-agent inputs.** Translate the analysis into explicit fields
    that a policy/action agent can consume. Do not emit a final trade command.
-8. **Recommend research follow-ups.** List only the checks that would remove a
+9. **Recommend research follow-ups.** List only the checks that would remove a
    blocker or materially change a driver. Avoid generic "keep monitoring."
 
 ## Durable Updates

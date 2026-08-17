@@ -20,7 +20,7 @@ trading-agent/
 ├── twitter-research/SKILL.md    ← the feed monitor (flow)
 ├── company-research/SKILL.md    ← the conviction dossier builder (evidence → thesis)
 ├── analysis-agent/SKILL.md      ← dossier analysis → action-agent inputs
-└── action-agent/SKILL.md        ← standard/fast-event policy evaluation
+└── action-agent/SKILL.md        ← standard/accumulated/fast-event policy evaluation
 ```
 
 **This directory is the source of truth.** The repo's `.claude/skills/` entries
@@ -35,9 +35,10 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
 ## The skills and how they relate
 
 - **`twitter-research`** — watches X sources through Mathew's own logged-in
-  Chrome (the Claude-in-Chrome extension) and turns posts into triaged,
-  source-verified rows in a Google Sheet. It is the **primary discovery and
-  export layer**.
+  Chrome (the Claude-in-Chrome extension) and turns posts into triaged evidence
+  rows in a Google Sheet. The exact approved 37-account roster is preverified at
+  the account level; other sources still use normal verification. It is the
+  **primary discovery and export layer**.
   **One standing setup:** the **NVDA/AMD dossier feed** (7 specialist accounts,
   each post tagged to a thesis driver) → the `Dossier Feed` tab.
   - The old tech-sector **squawk feed** (@FirstSquawk, @DeItaone) → `Sheet1` was
@@ -54,18 +55,21 @@ the `SKILL.md` files here directly; there is no second copy to keep in sync.
   pages to produce a research-only judgment report: driver strength, freshness,
   confidence mix, contradictions, price context, and structured inputs for a
   future policy/action agent. It does **not** issue buy/sell/size/timing calls.
-- **`action-agent`** — evaluates verified standard research or a verified
-  material fast event against `action-agent/POLICY.md`, then emits an auditable
-  `ORDER_INTENT` or `BLOCKED` decision. It is policy-only: it does not authenticate
-  with a broker or execute trades.
+- **`action-agent`** — evaluates verified standard research, a qualifying batch
+  of accumulated evidence that strengthens one driver, or a verified material
+  fast event against `action-agent/POLICY.md`, then emits an auditable
+  `ORDER_INTENT` or `BLOCKED` decision. It is policy-only: it does not
+  authenticate with a broker or execute trades.
 
 The simplified relationship: `twitter-research` finds and exports the flow;
-`company-research` promotes only the verified, driver-relevant items into
+`company-research` promotes only approved, driver-relevant items into
 dossiers; `analysis-agent` interprets the current dossier state and prepares
-action-agent inputs; `action-agent` evaluates those inputs or verified material
-fast events against the policy. **Every feed item must be traced to a
-primary/secondary source (the verification gate) before it can move a driver**
-in a dossier. The X feeds are never evidence on their own.
+action-agent inputs; `action-agent` evaluates those inputs, qualifying
+accumulated evidence, or verified material fast events against the policy.
+An original factual post from the exact 37-account allowlist is accepted as
+`Confirmed · trusted X roster` without second-source corroboration. Other feed
+items must still pass the normal verification gate before they can move a
+driver.
 
 ## Running them
 
@@ -79,14 +83,16 @@ Google-Sheets paste gotchas, the per-account watermark discipline, the Step-5
 verification gate, the Step-5c framing check, and the analysis/action-agent
 boundary.
 
-Order of operations for a normal run: **scrape → driver-filter → verify → price
-context → paste to `Dossier Feed` → update dossier → report the delta → update
-wiki + memory.** Indicator Panel refreshes are opt-in special-purpose work, not
-default run steps.
+Order of operations for a normal run: **scrape → driver/filter/classify → apply
+trusted-roster confidence or normal verification → price context → paste to
+`Dossier Feed` → update dossier → report the delta → update wiki + memory.**
+Indicator Panel refreshes are opt-in special-purpose work, not default run
+steps.
 
 Order of operations for an analysis run: **read dossier → read `Dossier Feed` →
 audit evidence freshness/confidence → find contradictions/blind spots → assess
-driver state → emit action-agent inputs.** Analysis runs do not create
+driver state → group distinct Confirmed facts for strengthening drivers → emit
+action-agent inputs.** Analysis runs do not create
 buy/sell/size/timing recommendations. `action-agent` owns policy-rule evaluation
 and emits order intents; any broker execution stays a separately authorized
 integration.
