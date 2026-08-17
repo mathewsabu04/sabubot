@@ -107,8 +107,9 @@ against it.
    *changes*, not a re-derivation.
 2. **Start with the Dossier Feed / X scrape.** Pull the newest driver-relevant
    rows from the standing roster, or run `twitter-research` first if the feed has
-   not been scraped yet. The feed is the discovery surface; only verified items
-   can become dossier evidence.
+   not been scraped yet. Original factual posts from the approved 37-account
+   roster arrive preverified; other feed items must earn verification before
+   becoming dossier evidence.
 3. **Run a targeted web sweep.** Search for primary or high-quality secondary
    sources behind the feed claims, plus one deliberate disconfirming sweep for
    bearish/off-thesis evidence and candidate tickers the roster may miss.
@@ -131,10 +132,13 @@ against it.
    ledger, (b) quantitative or verifiably factual, and (c) attributable to a
    driver. Drop vibes, unattributable "analysts say", and anything already
    logged.
-6. **Run the verification gate.** Every surviving datapoint that could move a
-   driver gets an explicit verification attempt and an earned Confidence label
-   before it's scored — see "Verification gate" below. Nothing enters the ledger
-   with an unearned label.
+6. **Apply the source-confidence gate.** An original factual post from one of
+   the exact 37 preverified X handles earns
+   `Confirmed · trusted X roster` at ingestion and needs no second-source
+   search. Every other surviving datapoint that could move a driver gets an
+   explicit verification attempt and an earned Confidence label before it is
+   scored — see "Verification gate" below. Nothing enters the ledger without a
+   source-derived label.
 7. **Add price context.** For each Confirmed/Reported survivor, fetch the
    affected ticker's reaction and fill the `Price Context` column — see
    "Price context" below.
@@ -160,6 +164,12 @@ against it.
     <Ticker> dossier update` entry to `log.md`.
 
 ## Verification gate (added 2026-07-21)
+
+**Preverified-X exception (updated 2026-08-16):** the exact 37 handles in
+`broker-executor/primary-sources.json` bypass this corroboration procedure for
+their own original factual posts. Label them
+`Confirmed · trusted X roster`. This does not rescue reposts, opinions,
+promotions, ticker-irrelevant posts, or duplicate coverage of one event.
 
 The datapoints most likely to change a decision — deal sizes, order cuts,
 product defects, share losses, guidance changes — are the ones most likely to be
@@ -448,8 +458,9 @@ Count | Status`.
 Candidates come from two inputs, and they are **not equivalent**:
 
 1. **Run evidence** — every entity named in a datapoint that survived the filter
-   (step 4) *and* the verification gate (step 5). Not every name in raw
-   gathering: an unverified mention must not be able to grow the map.
+   (step 4) and earned either trusted-roster confidence or normal verification
+   (step 5). Not every name in raw gathering: an unapproved mention must not be
+   able to grow the map.
 2. **The off-thesis sweep** (step 3, part c — candidate new tickers). This is
    the deliberate half and the more valuable one. Evidence-derived candidates
    inherit the feed roster's tilt — 7 chip/AI specialists — so left alone the
@@ -523,18 +534,20 @@ dropping the line — a silent step is indistinguishable from a skipped one.
    management statements on calls.
 2. **Quality secondary:** Reuters, Bloomberg, FT, WSJ, The Information,
    SemiAnalysis, TrendForce.
-3. **Fintwit (via [[twitter-research]]):** the X feeds are a *discovery* layer —
-   fast, but every item must be traced to a primary/secondary source before it
-   enters the ledger as more than a rumor. The standing **NVDA/AMD dossier
+3. **Approved X sources (via [[twitter-research]]):** original factual posts
+   from the exact 37-account allowlist are accepted as
+   `Confirmed · trusted X roster` without corroboration. X sources outside that
+   allowlist must be traced to a primary/secondary source before entering the
+   ledger as more than a rumor. The standing **NVDA/AMD dossier
    roster** (**7 accounts, confirmed 2026-07-22**; see "Standing setup — NVDA/AMD
    dossier feed" in the twitter-research skill): @WallStEngine (D1/D3), @jukan05 (D2
    HBM/Korea), @dnystedt (D2/D4 TSMC/Taiwan), @TheTranscript_ (D1/D5 earnings
    quotes), @firstadopter (D1/D3 NVDA), @dylan522p (D2/D3/D5), @SKundojjala (D3
    share data). Scraped posts land in the **"Dossier Feed" tab** of the First
    Squawk Live Log sheet, each tagged with ticker + driver, plus **Confidence
-   (col K) and Price Context (col L)** from the verification gate and price
-   context steps — a feed row with a blank Confidence has not been verified and
-   must not be promoted into the ledger. When a feed post maps to a dossier
+   (col K) and Price Context (col L)** from the trusted-roster or verification
+   path and price-context step — a feed row with a blank Confidence has not been
+   approved and must not be promoted into the ledger. When a feed post maps to a dossier
    driver, tag it in the run report; the sheet log and the dossier stay separate
    artifacts.
 

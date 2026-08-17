@@ -24,16 +24,19 @@ const ROSTER_FILE = join(CFG_DIR, 'x-roster.json');
 export const CDP_PORT = Number(process.env.SABUBOT_CDP_PORT || 9333);
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// The standing core roster plus Mathew's required AI/lab and curated discovery
-// sources. Handle case matters for display, not for matching.
+// The standing core roster plus Mathew's approved AI/lab and curated sources.
+// Handle case matters for display, not for matching.
 // `x.com/Jukanlosreve` is dead — the live handle is jukan05 (learned 2026-07-23).
 const CORE_DOSSIER_ROSTER = [
   'wallstengine', 'TheTranscript_', 'jukan05', 'dnystedt',
   'firstadopter', 'dylan522p', 'SKundojjala',
 ];
 
-// Official-company posts remain subject to the action-agent policy. All other
-// posts below are research/discovery leads and must pass normal verification.
+const ADDITIONAL_TRUSTED_ROSTER = ['aleabitoreddit', 'amitisinvesting'];
+
+// Source identity for this exact roster is preapproved by the trading workflow.
+// Materiality, relevance, freshness, deduplication, and trading-policy checks
+// still happen downstream.
 const AI_LAB_AND_COMPANY_ROSTER = [
   'OpenAI', 'AnthropicAI', 'claudeai', 'GoogleDeepMind', 'GeminiApp',
   'AIatMeta', 'spacexai', 'grok', 'MistralAI', 'cohere', 'Alibaba_Qwen',
@@ -41,15 +44,21 @@ const AI_LAB_AND_COMPANY_ROSTER = [
 ];
 
 const CURATED_AI_ROSTER = [
-  'karpathy', 'steipete', 'AIHighlight', 'gregisenberg', 'rileybrown',
-  'corbin_braun', 'jackfriks', 'AIFrontliner', 'levelsio', 'marclou',
-  'EXM7777', 'eptwts', 'godofprompt', 'AriaWestcott', 'vasuman',
-  'AmirMushich', '0xROAS', 'egeberkina', 'MengTo', 'TheAIColony', 'rryssf',
-  'kloss_xyz', 'Shawnife', 'emollick', 'Hesamation', 'FutureStacked', 'AlexFinn',
+  'karpathy', 'steipete', 'gregisenberg', 'rileybrown', 'levelsio', 'marclou',
+  'eptwts', 'vasuman', 'MengTo', 'rryssf', 'Shawnife', 'emollick', 'Hesamation',
 ];
+
+// Removed after the 2026-08-16 reliability audit. Keep this denylist here so a
+// stale ~/.config/sabubot/x-roster.json cannot silently re-add them.
+const REMOVED_ROSTER_HANDLES = new Set([
+  'AIHighlight', 'corbin_braun', 'jackfriks', 'AIFrontliner', 'EXM7777',
+  'godofprompt', 'AriaWestcott', 'AmirMushich', '0xROAS', 'egeberkina',
+  'TheAIColony', 'kloss_xyz', 'FutureStacked', 'AlexFinn',
+].map(handle => handle.toLowerCase()));
 
 const DEFAULT_ROSTER = [
   ...CORE_DOSSIER_ROSTER,
+  ...ADDITIONAL_TRUSTED_ROSTER,
   ...AI_LAB_AND_COMPANY_ROSTER,
   ...CURATED_AI_ROSTER,
 ];
@@ -77,7 +86,8 @@ function uniqueHandles(handles) {
 
 // A local roster file may add sources, but cannot accidentally remove the
 // required standing sources above.
-export const loadRoster     = () => uniqueHandles([...DEFAULT_ROSTER, ...readJson(ROSTER_FILE, [])]);
+export const loadRoster     = () => uniqueHandles([...DEFAULT_ROSTER, ...readJson(ROSTER_FILE, [])])
+  .filter(handle => !REMOVED_ROSTER_HANDLES.has(handle.replace(/^@/, '').toLowerCase()));
 export const loadWatermarks = () => readJson(WATERMARK_FILE, {});
 export const saveWatermarks = w => writeJson(WATERMARK_FILE, w);
 

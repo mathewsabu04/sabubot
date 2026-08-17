@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-// Pull only issuer X accounts declared in primary-sources.json. The broader
-// Hermes discovery roster is intentionally not imported as a trigger source.
+// Pull issuer X accounts declared in primary-sources.json on every cycle. The
+// broader approved X roster is handled separately in rotating batches.
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

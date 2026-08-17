@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
-// Scrape the broader required X roster as a discovery layer. A post from this
-// collector is a lead, never execution evidence. It does not talk to Robinhood.
+// Scrape the exact user-approved X roster. Original posts from these accounts
+// are preverified source candidates; this collector still does not talk to
+// Robinhood or decide whether a post is material or trade-eligible.
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRoster, scrapeRoster } from '../../../../hermes/bot/x-scrape.mjs';
+import { scrapeRoster } from '../../../../hermes/bot/x-scrape.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(readFileSync(join(root, 'primary-sources.json'), 'utf8'));
 const discovery = config.discovery_x;
+const rebaselineAll = process.argv.includes('--rebaseline-all');
 const stateDir = join(root, 'state');
 const watermarkPath = join(stateDir, 'discovery-x-watermarks.json');
 const metaPath = join(stateDir, 'discovery-x-meta.json');
@@ -21,10 +23,16 @@ const intervalMs = (discovery?.interval_minutes || 10) * 60_000;
 const officialHandles = new Set(config.sources
   .map(source => String(source.official_x_handle || '').toLowerCase())
   .filter(Boolean));
-const roster = loadRoster().filter(handle => !officialHandles.has(handle.replace(/^@/, '').toLowerCase()));
+const roster = rebaselineAll
+  ? discovery.trusted_handles
+  : discovery.trusted_handles
+    .filter(handle => !officialHandles.has(handle.replace(/^@/, '').toLowerCase()));
 const batchSize = Math.max(1, Math.min(discovery?.batch_size || 6, roster.length));
 const start = Number.isInteger(meta.cursor) ? meta.cursor % roster.length : 0;
-const selectedRoster = Array.from({ length: batchSize }, (_, index) => roster[(start + index) % roster.length]);
+const selectedRoster = rebaselineAll
+  ? roster
+  : Array.from({ length: batchSize }, (_, index) => roster[(start + index) % roster.length]);
+const activeWatermarks = rebaselineAll ? {} : watermarks;
 
 function tickerMatches(post) {
   const text = `${post.text || ''} ${post.handle || ''}`.toLowerCase();
@@ -46,24 +54,28 @@ if (!discovery?.enabled) {
   console.log(JSON.stringify({ disabled: true }));
   process.exit(0);
 }
-if (meta.last_success_at && now - Date.parse(meta.last_success_at) < intervalMs) {
+if (!rebaselineAll && meta.last_success_at && now - Date.parse(meta.last_success_at) < intervalMs) {
   console.log(JSON.stringify({ skipped: true, reason: 'discovery interval not due' }));
   process.exit(0);
 }
 
-const result = await scrapeRoster({ roster: selectedRoster, watermarks, maxScrolls: discovery.max_scrolls ?? 0 });
+const result = await scrapeRoster({
+  roster: selectedRoster,
+  watermarks: activeWatermarks,
+  maxScrolls: discovery.max_scrolls ?? 0
+});
 if (!result.ok || result.errors?.length) {
   writeFileSync(outputPath, JSON.stringify({
     collected_at: new Date().toISOString(), healthy: false,
     error: result.error || (result.errors || []).join('; '), leads: []
   }, null, 2) + '\n', { mode: 0o600 });
-  // Discovery is supplementary. A degraded discovery pass does not invalidate
+  // This source lane is supplementary. A degraded pass does not invalidate
   // an independently verified SEC or issuer event.
   console.log(JSON.stringify({ healthy: false, lead_count: 0 }));
   process.exit(0);
 }
 
-const previouslySeen = new Set(Object.keys(watermarks));
+const previouslySeen = new Set(Object.keys(activeWatermarks));
 const leads = result.posts
   .filter(post => !post.repost)
   // An account's first visit only establishes its personal watermark. This
@@ -71,8 +83,13 @@ const leads = result.posts
   .filter(post => previouslySeen.has(post.handle.replace(/^@/, '').toLowerCase()))
   .map(post => ({
     tickers: tickerMatches(post),
-    source_type: 'curated_x_discovery',
-    execution_eligible: false,
+    source_type: 'trusted_x',
+    source_verification: 'preverified_account',
+    confidence: 'Confirmed',
+    confidence_basis: 'trusted_x_roster',
+    claim_verification_required: false,
+    execution_eligible: true,
+    policy_evaluation_required: true,
     observed_at: result.scrapedAt,
     ...post
   }))
@@ -81,11 +98,17 @@ const leads = result.posts
 writeFileSync(watermarkPath, JSON.stringify(result.nextWatermarks, null, 2) + '\n', { mode: 0o600 });
 writeFileSync(metaPath, JSON.stringify({
   last_success_at: result.scrapedAt,
-  cursor: (start + selectedRoster.length) % roster.length
+  cursor: rebaselineAll ? 0 : (start + selectedRoster.length) % roster.length
 }, null, 2) + '\n', { mode: 0o600 });
 writeFileSync(outputPath, JSON.stringify({
   collected_at: result.scrapedAt, healthy: true, leads,
+  rebaseline: rebaselineAll,
   baseline_accounts: selectedRoster.filter(handle => !previouslySeen.has(handle.replace(/^@/, '').toLowerCase())),
   accounts: result.perAccount
 }, null, 2) + '\n', { mode: 0o600 });
-console.log(JSON.stringify({ healthy: true, lead_count: leads.length, accounts_checked: selectedRoster.length }));
+console.log(JSON.stringify({
+  healthy: true,
+  rebaseline: rebaselineAll,
+  lead_count: leads.length,
+  accounts_checked: selectedRoster.length
+}));
