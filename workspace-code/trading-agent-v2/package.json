@@ -1,0 +1,16 @@
+{
+  "name": "trading-agent-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-infrastructure X research and triage pipeline",
+  "scripts": {
+    "test": "node --test",
+    "research": "node src/cli.mjs",
+    "analysis": "node src/analysis-cli.mjs",
+    "check": "node --check src/cli.mjs && node --check src/analysis-cli.mjs && node --check src/analysis-agent.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

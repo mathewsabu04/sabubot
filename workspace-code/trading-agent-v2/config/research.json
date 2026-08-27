@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "thesis": "AI infrastructure",
+  "minimum_export_score": 60,
+  "max_scrolls": 30,
+  "categories": [
+    "accelerators-and-compute-silicon",
+    "cpus-and-custom-asics",
+    "memory-and-storage",
+    "foundry-and-semiconductor-equipment",
+    "advanced-packaging-and-substrates",
+    "networking-interconnect-and-optics",
+    "servers-and-data-center-hardware",
+    "power-grid-cooling-and-electrical",
+    "cloud-and-hyperscaler-capex",
+    "ai-labs-inference-and-infrastructure-demand",
+    "supply-chain-constraints",
+    "export-controls-tariffs-and-industrial-policy",
+    "other-ai-infrastructure"
+  ],
+  "google_sheets": {
+    "tab": "Approved Posts"
+  }
+}

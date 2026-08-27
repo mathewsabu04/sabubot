@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "sources": [
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "x_accounts": ["OpenAI"],
+      "index_url": "https://openai.com/news/",
+      "include_path_prefixes": ["/index/"]
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "x_accounts": ["AnthropicAI"],
+      "index_url": "https://www.anthropic.com/news",
+      "include_path_prefixes": ["/news/"]
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "x_accounts": ["claudeai"],
+      "index_url": "https://claude.com/blog",
+      "include_path_prefixes": ["/blog/"]
+    },
+    {
+      "id": "google-deepmind",
+      "name": "Google DeepMind",
+      "x_accounts": ["GoogleDeepMind"],
+      "index_url": "https://deepmind.google/discover/blog/",
+      "include_path_prefixes": ["/discover/blog/"]
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "x_accounts": ["GeminiApp"],
+      "index_url": "https://blog.google/products-and-platforms/products/gemini/",
+      "include_path_prefixes": ["/products-and-platforms/products/gemini/"]
+    },
+    {
+      "id": "meta-ai",
+      "name": "Meta AI",
+      "x_accounts": ["AIatMeta"],
+      "index_url": "https://ai.meta.com/blog/",
+      "include_path_prefixes": ["/blog/"]
+    },
+    {
+      "id": "xai",
+      "name": "xAI",
+      "x_accounts": ["spacexai", "grok"],
+      "index_url": "https://x.ai/news",
+      "include_path_prefixes": ["/news/"]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "x_accounts": ["MistralAI"],
+      "index_url": "https://mistral.ai/news/",
+      "include_path_prefixes": ["/news/"]
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "x_accounts": ["cohere"],
+      "index_url": "https://cohere.com/blog",
+      "include_path_prefixes": ["/blog/"]
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen",
+      "x_accounts": ["Alibaba_Qwen"],
+      "index_url": "https://qwen.ai/blog",
+      "include_path_prefixes": ["/blog/"]
+    },
+    {
+      "id": "kimi",
+      "name": "Moonshot AI / Kimi",
+      "x_accounts": ["Kimi_Moonshot"],
+      "index_url": "https://www.kimi.com/en/blog/",
+      "include_path_prefixes": ["/en/blog/"]
+    },
+    {
+      "id": "hugging-face",
+      "name": "Hugging Face",
+      "x_accounts": ["HuggingFace"],
+      "index_url": "https://huggingface.co/blog",
+      "include_path_prefixes": ["/blog/"]
+    }
+  ]
+}
