@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runAnalysisAgent } from '../src/analysis-agent.mjs';
 
-test('Analysis Agent runs Signal, Conviction, and Summary without executing a trade', async () => {
+test('Analysis Agent runs Signal and Summary without executing a trade', async () => {
   const item = {
     schema_version: 1,
     post_id: 'p1',
@@ -17,24 +17,10 @@ test('Analysis Agent runs Signal, Conviction, and Summary without executing a tr
       stockRelevant: true,
       whatHappened: 'NVIDIA received a confirmed accelerator order.',
       stockImpacts: [{
-        company: 'NVIDIA', ticker: 'NVDA', direction: 'bullish', strength: 4,
+        company: 'NVIDIA', ticker: 'NVDA', direction: 'bullish', strength: 4, confirmed: true,
         why: 'The order can increase accelerator revenue.'
       }],
       rationale: 'A public supplier is tied directly to new demand.'
-    }),
-    convictionJudgmentProvider: async (signal, impact) => ({
-      postId: signal.postId,
-      company: impact.company,
-      ticker: impact.ticker,
-      scores: {
-        materialImpact: 4,
-        truthConfidence: 5,
-        meaningfulnessConfidence: 4,
-        decisionEvidenceStrength: 4
-      },
-      evidenceConclusion: 'supports-buy',
-      requiresConfirmation: false,
-      rationale: 'Confirmed demand is material enough to support a bullish decision input.'
     }),
     summaryJudgmentProvider: async context => ({
       ticker: context.ticker,
@@ -52,19 +38,20 @@ test('Analysis Agent runs Signal, Conviction, and Summary without executing a tr
         detail: 'The order value and delivery schedule were not disclosed.',
         postIds: ['p1']
       }],
-      decision: 'BUY',
       decisionRationale: 'The supplied evidence supports a bullish research decision, subject to missing order details.'
     })
   });
   assert.deepEqual(result.stats, {
     input_items: 1,
     stock_impacts: 1,
-    conviction_assessments: 1,
     tickers_summarized: 1,
     buy: 1,
     sell: 0,
     no_action: 0
   });
-  assert.match(result.markdown, /None disclosed in the supplied evidence/);
-  assert.match(result.markdown, /No order was placed/);
+  assert.match(result.markdown, /# NVDA — NVIDIA/);
+  assert.match(result.markdown, /## Exact news and what happened/);
+  assert.match(result.markdown, /NVIDIA received a confirmed accelerator order\./);
+  assert.match(result.markdown, /\*\*Decision:\*\* BUY/);
+  assert.match(result.markdown, /\*\*Confirmed:\*\* Yes/);
 });

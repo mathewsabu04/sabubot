@@ -7,7 +7,7 @@ export async function runResearchAgent({
   priorPosts = [],
   filteringJudgmentProvider,
   rankingJudgmentProvider,
-  minimumExportScore = 60,
+  minimumExportScore = 70,
   exporter
 }) {
   if (!runId) throw new Error('runId is required');

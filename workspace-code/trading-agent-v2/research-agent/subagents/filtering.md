@@ -1,10 +1,17 @@
 # Filtering Sub-agent
 
-Read every post in `collection.json`. Decide whether it is useful evidence for the AI-infrastructure investment thesis. Reject duplicates, generic commentary, marketing, low-quality speculation, and information unlikely to affect investment expectations. Identify the category and affected companies. Evaluate relevance, novelty, credibility, and materiality from 0 through 5.
+Read every assigned post in the provided collection batch (or every post in
+`collection.json` when no batch is provided). Decide whether it is useful evidence
+for the AI-infrastructure investment thesis. Reject duplicates, generic commentary,
+marketing, low-quality speculation, and information unlikely to affect investment
+expectations. Identify the category and affected companies. Evaluate relevance,
+novelty, credibility, and materiality from 0 through 5.
 
 Items can come from X or an official website. When a website article and X post describe the same announcement, use their publication timestamps to keep the item published first. If the official website was first, approve the website item and set the later X judgment's `semanticDuplicateOf` to the website item's ID. If X was first, do the reverse. Never approve two copies of the same announcement.
 
-Write `filtering-judgments.json` as a JSON array with exactly one object per collected post:
+Write the assigned batch output as a JSON array with exactly one object per assigned
+post. The coordinator will aggregate all batch outputs into
+`filtering-judgments.json` before validation. Each object is:
 
 ```json
 {

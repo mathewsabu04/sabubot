@@ -16,6 +16,7 @@ const IMPACT_FIELDS = Object.freeze([
   "ticker",
   "direction",
   "strength",
+  "confirmed",
   "why",
 ]);
 
@@ -174,11 +175,16 @@ function validateStockImpact(impact, index) {
     throw new RangeError(`${path}.strength must be an integer from 0 to 5`);
   }
 
+  if (typeof impact.confirmed !== "boolean") {
+    throw new TypeError(`${path}.confirmed must be a boolean`);
+  }
+
   return Object.freeze({
     company,
     ticker,
     direction: impact.direction,
     strength: impact.strength,
+    confirmed: impact.confirmed,
     why: requireNonEmptyString(impact.why, `${path}.why`),
   });
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "thesis": "AI infrastructure",
-  "minimum_export_score": 60,
+  "minimum_export_score": 70,
   "max_scrolls": 30,
   "categories": [
     "accelerators-and-compute-silicon",

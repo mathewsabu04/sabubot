@@ -88,6 +88,11 @@ function uniqueHandles(handles) {
 // required standing sources above.
 export const loadRoster     = () => uniqueHandles([...DEFAULT_ROSTER, ...readJson(ROSTER_FILE, [])])
   .filter(handle => !REMOVED_ROSTER_HANDLES.has(handle.replace(/^@/, '').toLowerCase()));
+export const isRemovedRosterHandle = handle => REMOVED_ROSTER_HANDLES.has(
+  String(handle).replace(/^@/, '').toLowerCase()
+);
+export const filterResearchRoster = handles => uniqueHandles(handles)
+  .filter(handle => !isRemovedRosterHandle(handle));
 export const loadWatermarks = () => readJson(WATERMARK_FILE, {});
 export const saveWatermarks = w => writeJson(WATERMARK_FILE, w);
 
@@ -282,27 +287,59 @@ export async function scrapeAccount(page, handle, since, maxScrolls = 30) {
  * the caller decides when to commit them, so a crash mid-run doesn't silently
  * skip posts.
  */
-export async function scrapeRoster({ roster = loadRoster(), watermarks = loadWatermarks(), maxScrolls = 30 } = {}) {
+export async function scrapeRoster({
+  roster = loadRoster(), watermarks = loadWatermarks(), maxScrolls = 30, useConfiguredRoster = false
+} = {}) {
   const chrome = await ensureChrome();
   if (!chrome.ok) return { ok: false, error: chrome.error };
 
+  const filteredRoster = useConfiguredRoster ? uniqueHandles(roster) : filterResearchRoster(roster);
+  const accountTimeoutMs = Number(process.env.SABUBOT_X_ACCOUNT_TIMEOUT_MS || 60_000);
   let page;
-  try { page = await Page.open(); }
+  const openLoggedInPage = async () => {
+    const nextPage = await Page.open();
+    if (!(await isLoggedIn(nextPage))) {
+      nextPage.close();
+      throw new Error('The research Chrome profile is not logged into X. Log in there once — I can\'t do logins.');
+    }
+    return nextPage;
+  };
+
+  try { page = await openLoggedInPage(); }
   catch (e) { return { ok: false, error: e.message }; }
 
   try {
-    if (!(await isLoggedIn(page))) {
-      return { ok: false, needsLogin: true,
-               error: 'The research Chrome profile is not logged into X. Log in there once — I can\'t do logins.' };
-    }
-
     const results = [], errors = [];
     const nextWatermarks = { ...watermarks };
 
-    for (const [i, handle] of roster.entries()) {
+    for (const [i, handle] of filteredRoster.entries()) {
       if (i) await sleep(2000);   // don't hammer X back to back
       const key = handle.replace(/^@/, '').toLowerCase();
-      const r = await scrapeAccount(page, handle, watermarks[key], maxScrolls);
+      const scrapePromise = scrapeAccount(page, handle, watermarks[key], maxScrolls);
+      let timeout;
+      let timedOut = false;
+      const r = await Promise.race([
+        scrapePromise,
+        new Promise(resolve => {
+          timeout = setTimeout(() => {
+            timedOut = true;
+            resolve({ handle: '@' + handle.replace(/^@/, ''), error: `scrape timed out after ${accountTimeoutMs}ms` });
+          }, accountTimeoutMs);
+        })
+      ]);
+      clearTimeout(timeout);
+      if (timedOut) {
+        scrapePromise.catch(() => {});
+        errors.push(`${r.handle}: ${r.error}`);
+        page.close();
+        try {
+          page = await openLoggedInPage();
+        } catch (error) {
+          errors.push(`research Chrome could not be reopened after ${r.handle}: ${error.message}`);
+          break;
+        }
+        continue;
+      }
       if (r.error) { errors.push(`${r.handle}: ${r.error}`); continue; }
       // Ran out of scrolls before catching up — advancing the watermark here
       // would skip the gap permanently, so flag it and leave the mark alone.

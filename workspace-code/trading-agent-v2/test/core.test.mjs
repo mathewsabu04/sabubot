@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeUniquePosts, normalizeWebsiteItem } from '../src/core/post.mjs';
-import { commitWatermarks, createXCollector } from '../src/collection/x-collector.mjs';
+import {
+  commitWatermarks,
+  createRecordedScrapeRoster,
+  createXCollector
+} from '../src/collection/x-collector.mjs';
 import { readJson } from '../src/storage/json-files.mjs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -93,4 +97,27 @@ test('collector isolates a failed roster batch and preserves successful accounts
   assert.match(result.errors.join('\n'), /@account3: page evaluation timed out/);
   assert.ok(calls.some(roster => roster.length === 8));
   assert.ok(calls.some(roster => roster.length === 1 && roster[0] === '@account3'));
+});
+
+test('recorded Chrome scrape is replayed through the requested roster batch only', async () => {
+  const scrapeRoster = createRecordedScrapeRoster({
+    ok: true,
+    scrapedAt: '2026-08-27T05:00:00Z',
+    posts: [
+      { id: '201', handle: '@Alpha', text: 'alpha', ts: '2026-08-27T04:00:00Z' },
+      { id: '202', handle: '@Beta', text: 'beta', ts: '2026-08-27T04:01:00Z' }
+    ],
+    errors: ['@Beta: timeline never rendered'],
+    perAccount: [
+      { handle: '@Alpha', count: 1, reachedWatermark: true },
+      { handle: '@Beta', count: 1, reachedWatermark: false }
+    ],
+    nextWatermarks: { alpha: '201', beta: '202' }
+  });
+
+  const replay = await scrapeRoster({ roster: ['Alpha'], watermarks: { alpha: '100', beta: '101' } });
+  assert.deepEqual(replay.posts.map(post => post.id), ['201']);
+  assert.deepEqual(replay.perAccount.map(result => result.handle), ['@Alpha']);
+  assert.deepEqual(replay.errors, []);
+  assert.deepEqual(replay.nextWatermarks, { alpha: '201', beta: '101' });
 });

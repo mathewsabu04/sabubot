@@ -58,4 +58,14 @@ test('CLI collect, filter, and dry-run finalize work end to end', async () => {
   const tsv = await readFile(join(runDirectory, 'approved-posts.tsv'), 'utf8');
   assert.match(tsv, /NVIDIA supplier announces a large AI server order/);
   assert.match(tsv, /extremely important/);
+
+  const browserConfirmed = await execFileAsync(process.execPath, [
+    cli, 'finalize', '--run', runId, '--browser-confirmed',
+    '--spreadsheet-id', 'browser-verified-sheet'
+  ], { cwd: workspace });
+  assert.equal(JSON.parse(browserConfirmed.stdout).browser_confirmed, true);
+  const committedResult = JSON.parse(await readFile(join(runDirectory, 'final-result.json'), 'utf8'));
+  assert.equal(committedResult.export.mode, 'google-sheets-browser-confirmed');
+  assert.equal(committedResult.export.appended, 1);
+  assert.equal(JSON.parse(await readFile(join(workspace, 'state/reviewed-posts.json'), 'utf8')).length, 1);
 });

@@ -17,6 +17,7 @@ function relevantJudgment(overrides = {}) {
         ticker: "nvda",
         direction: "bullish",
         strength: 4,
+        confirmed: true,
         why: "The order creates direct accelerator revenue demand.",
       },
     ],
@@ -80,6 +81,7 @@ test("supports multiple stocks with independent direction and strength", async (
             ticker: "SUP",
             direction: "bullish",
             strength: 5,
+            confirmed: true,
             why: "It won the order.",
           },
           {
@@ -87,6 +89,7 @@ test("supports multiple stocks with independent direction and strength", async (
             ticker: "INC.B",
             direction: "bearish",
             strength: 2,
+            confirmed: true,
             why: "It may lose share.",
           },
         ],
@@ -201,6 +204,10 @@ test("enforces direction enum and 0-5 integer strengths", () => {
   assert.throws(
     () => validateSignalJudgment(withImpact({ strength: 6 })),
     /strength must be an integer from 0 to 5/u,
+  );
+  assert.throws(
+    () => validateSignalJudgment(withImpact({ confirmed: "yes" })),
+    /confirmed must be a boolean/u,
   );
 });
 

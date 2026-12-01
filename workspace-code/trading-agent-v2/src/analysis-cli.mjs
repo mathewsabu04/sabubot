@@ -3,20 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createConvictionSubagent } from './analysis/conviction.mjs';
 import {
   createGoogleSheetsAnalysisReader,
   normalizeAnalysisItems,
   researchResultToAnalysisItems,
   sheetValuesToAnalysisItems
 } from './analysis/input.mjs';
-import { createImpactDecisionLookup } from './analysis/lookups.mjs';
 import { createSignalSubagent } from './analysis/signal.mjs';
-import { createSummarySubagent } from './analysis/summary.mjs';
+import { createSummarySubagent, renderTickerSummaryMarkdown } from './analysis/summary.mjs';
 import { loadConfig } from './core/config.mjs';
 import { createServiceAccountTokenProvider, loadServiceAccount } from './export/google-auth.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
 import { createTickerDecisionLookup } from './analysis/lookups.mjs';
+import { sendDiscordDailySummary } from './delivery/hermes.mjs';
 import { readJson, writeJsonAtomic, writeTextAtomic } from './storage/json-files.mjs';
 
 const parsed = parseArgs({
@@ -26,10 +25,10 @@ const parsed = parseArgs({
     'research-run': { type: 'string' },
     run: { type: 'string' },
     'signal-judgments': { type: 'string' },
-    'conviction-judgments': { type: 'string' },
     'summary-judgments': { type: 'string' },
     'spreadsheet-id': { type: 'string' },
-    'service-account': { type: 'string' }
+    'service-account': { type: 'string' },
+    discord: { type: 'boolean', default: false }
   }
 });
 
@@ -125,42 +124,23 @@ async function signals() {
   });
   const result = await subagent.analyze(input.items);
   await writeJsonAtomic(join(directory, 'signal-results.json'), result);
-  process.stdout.write(`${JSON.stringify({ run_id: input.run_id, ...result.stats, next: `Create ${join(directory, 'conviction-judgments.json')}` }, null, 2)}\n`);
-}
-
-async function conviction() {
-  const { directory, input } = await loadRun(parsed.values.run);
-  const signalResult = await readJson(join(directory, 'signal-results.json'));
-  const judgmentPath = resolve(
-    parsed.values['conviction-judgments'] || join(directory, 'conviction-judgments.json')
-  );
-  const judgments = await readJson(
-    judgmentPath,
-    signalResult.stats.stockImpacts === 0 ? [] : undefined
-  );
-  const subagent = createConvictionSubagent({
-    judgmentProvider: createImpactDecisionLookup(judgments)
-  });
-  const result = await subagent.assess(signalResult);
-  await writeJsonAtomic(join(directory, 'conviction-results.json'), result);
   process.stdout.write(`${JSON.stringify({ run_id: input.run_id, ...result.stats, next: `Create ${join(directory, 'summary-judgments.json')}` }, null, 2)}\n`);
 }
 
 async function finalize() {
   const { directory, input } = await loadRun(parsed.values.run);
   const signalResult = await readJson(join(directory, 'signal-results.json'));
-  const convictionResult = await readJson(join(directory, 'conviction-results.json'));
   const judgmentPath = resolve(
     parsed.values['summary-judgments'] || join(directory, 'summary-judgments.json')
   );
   const judgments = await readJson(
     judgmentPath,
-    convictionResult.stats.impactsAssessed === 0 ? [] : undefined
+    signalResult.stats.stockImpacts === 0 ? [] : undefined
   );
   const subagent = createSummarySubagent({
     judgmentProvider: createTickerDecisionLookup(judgments)
   });
-  const result = await subagent.summarize(signalResult, convictionResult);
+  const result = await subagent.summarize(signalResult);
   const report = {
     schema_version: 1,
     run_id: input.run_id,
@@ -168,27 +148,48 @@ async function finalize() {
     source: input.source,
     input_items: input.items.length,
     signal_stats: signalResult.stats,
-    conviction_stats: convictionResult.stats,
     summary_stats: result.stats,
     summaries: result.summaries
   };
-  await writeJsonAtomic(join(directory, 'analysis-report.json'), report);
-  await writeTextAtomic(join(directory, 'analysis-report.md'), result.markdown);
+  const reportJsonPath = join(directory, 'analysis-report.json');
+  const reportMarkdownPath = join(directory, 'analysis-report.md');
+  await writeJsonAtomic(reportJsonPath, report);
+  await writeTextAtomic(reportMarkdownPath, result.markdown);
+  const tickerReports = [];
+  for (const summary of result.summaries) {
+    const safeTicker = summary.ticker.replace(/[^A-Za-z0-9._-]/g, '_');
+    const tickerReportPath = join(directory, 'ticker-reports', `${safeTicker}.md`);
+    await writeTextAtomic(tickerReportPath, renderTickerSummaryMarkdown(summary));
+    tickerReports.push({
+      ticker: summary.ticker,
+      decision: summary.decision,
+      reportPath: tickerReportPath
+    });
+  }
+  const discord = parsed.values.discord
+    ? {
+        sent: true,
+        thread: await sendDiscordDailySummary({
+          reportPath: reportMarkdownPath,
+          runId: input.run_id
+        })
+      }
+    : { sent: false, thread: null };
   process.stdout.write(`${JSON.stringify({
     run_id: input.run_id,
     items: input.items.length,
     ...result.stats,
-    report_json: join(directory, 'analysis-report.json'),
-    report_markdown: join(directory, 'analysis-report.md')
+    report_json: reportJsonPath,
+    report_markdown: reportMarkdownPath,
+    discord
   }, null, 2)}\n`);
 }
 
 try {
   if (command === 'collect') await collect();
   else if (command === 'signals') await signals();
-  else if (command === 'conviction') await conviction();
   else if (command === 'finalize') await finalize();
-  else throw new Error('Usage: node src/analysis-cli.mjs <collect|signals|conviction|finalize> [options]');
+  else throw new Error('Usage: node src/analysis-cli.mjs <collect|signals|finalize> [options]');
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
   process.exitCode = 1;

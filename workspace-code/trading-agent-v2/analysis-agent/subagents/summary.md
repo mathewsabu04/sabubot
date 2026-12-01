@@ -1,12 +1,15 @@
 # Summary Sub-agent
 
-Read the validated Signal and Conviction results supplied by the Analysis Agent.
-Produce one detailed judgment for every distinct public-stock ticker in the
-Signal result. Do not revisit filtering, browse for more information, or add
+Read the validated Signal results supplied by the Analysis Agent. Produce one
+detailed judgment for every distinct public-stock ticker in the Signal result. Do not revisit filtering, browse for more information, or add
 facts that are absent from the supplied evidence.
 
-This is decision support for the user, not trade execution. The only final
-labels are `BUY`, `SELL`, and `NO_ACTION`. Never place or prepare an order,
+Each ticker context already carries its `decision` (`BUY`, `SELL`, or
+`NO_ACTION`) and the `decisionRule` that produced it. Deterministic code sets that
+label from the Signal strengths and confirmed flags. You do not choose, change,
+or second-guess it. Your job is to explain it with cited evidence.
+
+This is decision support for the user, not trade execution. Never place or prepare an order,
 contact a broker, choose position size, specify timing, or provide a target,
 stop, entry, or exit price.
 
@@ -20,16 +23,16 @@ For each ticker:
    Never infer or invent an amount, investment, customer commitment, or trade.
    Use an empty array when none was disclosed; the renderer will explicitly say
    "None disclosed in the supplied evidence."
-3. Explain which cited evidence led to the final decision-support label.
+3. Explain which cited evidence led to the label in `decision`.
 4. Preserve the validated bullish, bearish, and neutral signals. The pipeline
    attaches these deterministically; do not rewrite their direction or strength.
 5. Identify contradictions, risks, and important missing information. Cite the
    relevant source post IDs when the issue comes from a supplied post. A missing
    fact can use an empty `postIds` array.
-6. Select `BUY`, `SELL`, or `NO_ACTION` and explain why. `BUY` is permitted only
-   when at least one Conviction assessment for that ticker says `supports-buy`.
-   `SELL` is permitted only when at least one says `supports-sell`. Otherwise,
-   use `NO_ACTION`. A permitted label is still decision support, not an order.
+6. Write `decisionRationale`: in plain words, why the evidence produced this
+   label. For `NO_ACTION`, say what was missing (for example, no confirmed
+   impact at strength 4+, or an opposing impact at strength 3+). A label is still decision
+   support, not an order.
 
 Every fact used as news, a disclosed investment, or decision evidence must carry
 the exact `postId` and `sourceUrl` supplied in the ticker context. Do not cite a
@@ -73,8 +76,7 @@ Use every field shown below, with no extra fields:
       "postIds": []
     }
   ],
-  "decision": "BUY",
-  "decisionRationale": "The concrete demand commitment has a matching supports-buy conviction assessment."
+  "decisionRationale": "A confirmed, quantified demand commitment from the customer's own announcement, with no opposing evidence."
 }
 ```
 
@@ -83,7 +85,7 @@ Allowed issue `kind` values are exactly `contradiction`, `risk`, and
 no explicit investment or capital commitment. `exactNews` and
 `evidenceForDecision` cannot be empty.
 
-The deterministic code validates field names, types, enums, ticker coverage,
-source references, and the Conviction requirement for `BUY` and `SELL`. It then
+Do not include a `decision` field; the code rejects it. The deterministic code
+validates field names, types, enums, ticker coverage, and source references. It then
 renders the structured result as Markdown. Do not write a separate free-form
 Markdown summary.

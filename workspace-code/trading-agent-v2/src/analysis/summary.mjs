@@ -1,14 +1,8 @@
-import { EVIDENCE_CONCLUSIONS } from './conviction.mjs';
+import { decideTicker, explainDecision } from './decision.mjs';
 import { SIGNAL_DIRECTIONS } from './signal.mjs';
 
 export const SUMMARY_DECISIONS = Object.freeze(['BUY', 'SELL', 'NO_ACTION']);
 
-const SCORE_FIELDS = Object.freeze([
-  'materialImpact',
-  'truthConfidence',
-  'meaningfulnessConfidence',
-  'decisionEvidenceStrength',
-]);
 const JUDGMENT_FIELDS = Object.freeze([
   'ticker',
   'company',
@@ -16,36 +10,24 @@ const JUDGMENT_FIELDS = Object.freeze([
   'disclosedInvestments',
   'evidenceForDecision',
   'contradictionsRisksMissingInformation',
-  'decision',
   'decisionRationale',
 ]);
 const NEWS_FIELDS = Object.freeze(['postId', 'sourceUrl', 'detail']);
 const INVESTMENT_FIELDS = Object.freeze(['postId', 'sourceUrl', 'commitment']);
 const EVIDENCE_FIELDS = Object.freeze(['postId', 'sourceUrl', 'detail']);
 const ISSUE_FIELDS = Object.freeze(['kind', 'detail', 'postIds']);
-const ASSESSMENT_FIELDS = Object.freeze([
-  'postId',
-  'company',
-  'ticker',
-  'signalDirection',
-  'signalStrength',
-  'scores',
-  'evidenceConclusion',
-  'requiresConfirmation',
-  'rationale',
-]);
 const ISSUE_KINDS = Object.freeze(['contradiction', 'risk', 'missing-information']);
 const DIRECTION_SET = new Set(SIGNAL_DIRECTIONS);
-const CONCLUSION_SET = new Set(EVIDENCE_CONCLUSIONS);
 const DECISION_SET = new Set(SUMMARY_DECISIONS);
 const ISSUE_KIND_SET = new Set(ISSUE_KINDS);
 
 /**
  * Create the Summary sub-agent stage.
  *
- * The supplied provider writes one grounded judgment for each distinct ticker.
- * This stage validates every source reference and decision, attaches the
- * already-validated signal and conviction evidence, and never executes trades.
+ * The decision rule in decision.mjs sets each ticker's BUY / SELL / NO_ACTION
+ * label from the validated signals. The supplied provider writes one grounded
+ * explanation per ticker; this stage validates every source reference, attaches
+ * the validated signals, and never executes trades.
  */
 export function createSummarySubagent({ judgmentProvider } = {}) {
   if (typeof judgmentProvider !== 'function') {
@@ -53,8 +35,8 @@ export function createSummarySubagent({ judgmentProvider } = {}) {
   }
 
   return Object.freeze({
-    async summarize(signalResult, convictionResult) {
-      const contexts = buildTickerContexts(signalResult, convictionResult);
+    async summarize(signalResult) {
+      const contexts = buildTickerContexts(signalResult);
       const summaries = [];
 
       for (const context of contexts) {
@@ -69,11 +51,23 @@ export function createSummarySubagent({ judgmentProvider } = {}) {
           signals: context.signals,
           contradictionsRisksMissingInformation:
             judgment.contradictionsRisksMissingInformation,
-          decision: judgment.decision,
+          decision: context.decision,
+          decisionRule: context.decisionRule,
           decisionRationale: judgment.decisionRationale,
-          sourcePosts: context.sourcePosts.map(({ postId, sourceUrl }) => ({
+          sourcePosts: context.sourcePosts.map(({
             postId,
             sourceUrl,
+            text,
+            sourceName,
+            rankScore,
+            rankVerdict,
+          }) => ({
+            postId,
+            sourceUrl,
+            text,
+            sourceName,
+            rankScore,
+            rankVerdict,
           })),
         }));
       }
@@ -174,21 +168,6 @@ export function validateSummaryJudgment(judgment, context) {
       });
     });
 
-  if (!DECISION_SET.has(judgment.decision)) {
-    throw new RangeError(
-      `summary judgment.decision must be one of: ${SUMMARY_DECISIONS.join(', ')}`,
-    );
-  }
-  const conclusions = context.convictionAssessments.map(
-    (assessment) => assessment.evidenceConclusion,
-  );
-  if (judgment.decision === 'BUY' && !conclusions.includes('supports-buy')) {
-    throw new Error('summary judgment.decision BUY requires a supports-buy conviction assessment');
-  }
-  if (judgment.decision === 'SELL' && !conclusions.includes('supports-sell')) {
-    throw new Error('summary judgment.decision SELL requires a supports-sell conviction assessment');
-  }
-
   return deepFreeze({
     ticker,
     company,
@@ -196,7 +175,6 @@ export function validateSummaryJudgment(judgment, context) {
     disclosedInvestments,
     evidenceForDecision,
     contradictionsRisksMissingInformation,
-    decision: judgment.decision,
     decisionRationale: requireNonEmptyString(
       judgment.decisionRationale,
       'summary judgment.decisionRationale',
@@ -210,106 +188,79 @@ export function renderSummaryMarkdown(summaryResult) {
   if (!Array.isArray(summaryResult.summaries)) {
     throw new TypeError('summaryResult.summaries must be an array');
   }
+  if (summaryResult.summaries.length === 0) {
+    return '# Analysis Summary\n\nNo publicly traded stock signals were available to summarize.\n';
+  }
 
+  return summaryResult.summaries
+    .map((summary) => renderTickerSummaryMarkdown(summary).trimEnd())
+    .join('\n\n---\n\n') + '\n';
+}
+
+export function renderTickerSummaryMarkdown(summary) {
+  validateRenderableSummary(summary);
+  const signalItems = SIGNAL_DIRECTIONS.flatMap((direction) =>
+    summary.signals[direction].map((item) => ({ ...item, direction })));
   const lines = [
-    '# Analysis Summary',
+    `# ${escapeMarkdown(summary.ticker)} — ${escapeMarkdown(summary.company)}`,
     '',
-    '> Decision support only. No order was placed, sized, timed, or sent to a broker.',
+    '## Exact news and what happened',
   ];
 
-  for (const summary of summaryResult.summaries) {
-    validateRenderableSummary(summary);
+  for (const [index, item] of summary.exactNews.entries()) {
     lines.push(
       '',
-      `## ${escapeMarkdown(summary.ticker)} — ${escapeMarkdown(summary.company)}`,
+      escapeMarkdown(item.detail),
       '',
-      `**Decision:** ${summary.decision} (decision support only)`,
-      '',
-      `**Decision rationale:** ${escapeMarkdown(summary.decisionRationale)}`,
-      '',
-      '### Exact news / what happened',
-      '',
-      ...summary.exactNews.map((item) =>
-        `- ${escapeMarkdown(item.detail)} — ${sourceLink(item)}`,
-      ),
-      '',
-      '### Disclosed investments or capital commitments',
-      '',
-      ...(summary.disclosedInvestments.length === 0
-        ? ['- None disclosed in the supplied evidence.']
-        : summary.disclosedInvestments.map((item) =>
-          `- ${escapeMarkdown(item.commitment)} — ${sourceLink(item)}`,
-        )),
-      '',
-      '### Evidence that led to the decision',
-      '',
-      ...summary.evidenceForDecision.map((item) =>
-        `- ${escapeMarkdown(item.detail)} — ${sourceLink(item)}`,
-      ),
-      '',
-      '### Signals',
-    );
-
-    for (const direction of SIGNAL_DIRECTIONS) {
-      const label = `${direction[0].toUpperCase()}${direction.slice(1)}`;
-      lines.push('', `#### ${label}`, '');
-      const items = summary.signals[direction];
-      if (items.length === 0) {
-        lines.push('- None.');
-      } else {
-        lines.push(...items.map((item) =>
-          `- Strength ${item.strength}/5; ${escapeMarkdown(item.why)} ` +
-          `(conviction: ${escapeMarkdown(item.evidenceConclusion)}) — ${sourceLink(item)}`,
-        ));
-      }
-    }
-
-    lines.push('', '### Contradictions, risks, and missing information', '');
-    if (summary.contradictionsRisksMissingInformation.length === 0) {
-      lines.push('- None identified in the supplied evidence.');
-    } else {
-      lines.push(...summary.contradictionsRisksMissingInformation.map((issue) => {
-        const sources = issue.postIds.length === 0
-          ? ''
-          : ` — sources: ${issue.postIds.map((postId) => {
-            const source = summary.sourcePosts.find((item) => item.postId === postId);
-            return sourceLink(source);
-          }).join(', ')}`;
-        return `- **${escapeMarkdown(issue.kind)}:** ${escapeMarkdown(issue.detail)}${sources}`;
-      }));
-    }
-
-    lines.push(
-      '',
-      '### Sources',
-      '',
-      ...summary.sourcePosts.map((source) => `- ${sourceLink(source)}`),
+      markdownLink('Open the post', item.sourceUrl, `each summary.exactNews[${index}].sourceUrl`),
     );
   }
 
-  if (summaryResult.summaries.length === 0) {
-    lines.push('', 'No publicly traded stock signals were available to summarize.');
+  lines.push(
+    '',
+    '## Decision',
+    '',
+    `**Decision:** ${summary.decision}`,
+    '',
+    `**Rule:** ${escapeMarkdown(summary.decisionRule)}`,
+    '',
+    `**Why:** ${escapeMarkdown(summary.decisionRationale)}`,
+    '',
+    '## Signals',
+  );
+
+  for (const [index, item] of signalItems.entries()) {
+    lines.push(
+      '',
+      markdownLink(
+        `Post ${item.postId}`,
+        item.sourceUrl,
+        `each summary signal item[${index}].sourceUrl`,
+      ),
+      '',
+      `**Direction:** ${item.direction} · **Strength:** ${item.strength}/5 · **Confirmed:** ${item.confirmed ? 'Yes' : 'No'}`,
+      '',
+      `**Why:** ${escapeMarkdown(item.why)}`,
+    );
   }
 
   return `${lines.join('\n')}\n`;
 }
 
-function buildTickerContexts(signalResult, convictionResult) {
+function buildTickerContexts(signalResult) {
   assertPlainObject(signalResult, 'signalResult');
-  assertPlainObject(convictionResult, 'convictionResult');
   if (!Array.isArray(signalResult.signals)) {
     throw new TypeError('signalResult.signals must be an array');
   }
-  if (!Array.isArray(convictionResult.convictions)) {
-    throw new TypeError('convictionResult.convictions must be an array');
-  }
 
-  const signalByPost = new Map();
+  const seenPosts = new Set();
+  const contextMap = new Map();
   for (const [index, signal] of signalResult.signals.entries()) {
     const path = `signalResult.signals[${index}]`;
     assertPlainObject(signal, path);
     const postId = requireNonEmptyString(signal.postId, `${path}.postId`);
-    if (signalByPost.has(postId)) throw new Error(`signalResult has duplicate postId ${postId}`);
+    if (seenPosts.has(postId)) throw new Error(`signalResult has duplicate postId ${postId}`);
+    seenPosts.add(postId);
     if (typeof signal.stockRelevant !== 'boolean') {
       throw new TypeError(`${path}.stockRelevant must be a boolean`);
     }
@@ -319,71 +270,23 @@ function buildTickerContexts(signalResult, convictionResult) {
     if (signal.stockRelevant !== (signal.stockImpacts.length > 0)) {
       throw new Error(`${path}.stockRelevant must agree with stockImpacts`);
     }
-    const post = signal.post;
-    assertPlainObject(post, `${path}.post`);
-    const sourceUrl = validateSourceUrl(post.url, `${path}.post.url`);
+    assertPlainObject(signal.post, `${path}.post`);
+    const sourceUrl = validateSourceUrl(signal.post.url, `${path}.post.url`);
     const whatHappened = requireNonEmptyString(signal.whatHappened, `${path}.whatHappened`);
-    signalByPost.set(postId, { signal, sourceUrl, whatHappened });
-  }
 
-  const convictionByImpact = new Map();
-  const convictionPosts = new Set();
-  for (const [index, conviction] of convictionResult.convictions.entries()) {
-    const path = `convictionResult.convictions[${index}]`;
-    assertPlainObject(conviction, path);
-    const postId = requireNonEmptyString(conviction.postId, `${path}.postId`);
-    if (!signalByPost.has(postId)) throw new Error(`${path}.postId has no matching signal`);
-    if (convictionPosts.has(postId)) throw new Error(`convictionResult has duplicate postId ${postId}`);
-    convictionPosts.add(postId);
-    if (typeof conviction.stockRelevant !== 'boolean') {
-      throw new TypeError(`${path}.stockRelevant must be a boolean`);
-    }
-    if (conviction.stockRelevant !== signalByPost.get(postId).signal.stockRelevant) {
-      throw new Error(`${path}.stockRelevant must match its signal`);
-    }
-    if (!Array.isArray(conviction.assessments)) {
-      throw new TypeError(`${path}.assessments must be an array`);
-    }
-    for (const [assessmentIndex, assessment] of conviction.assessments.entries()) {
-      const assessmentPath = `${path}.assessments[${assessmentIndex}]`;
-      const validated = validateConvictionAssessment(assessment, assessmentPath);
-      if (validated.postId !== postId) {
-        throw new Error(`${assessmentPath}.postId must match its conviction postId`);
-      }
-      const key = impactKey(postId, validated.ticker);
-      if (convictionByImpact.has(key)) {
-        throw new Error(`convictionResult has duplicate assessment for ${postId}/${validated.ticker}`);
-      }
-      convictionByImpact.set(key, validated);
-    }
-  }
-  if (convictionPosts.size !== signalByPost.size) {
-    throw new Error('convictionResult must cover every signal post exactly once');
-  }
-
-  const contextMap = new Map();
-  for (const [postId, { signal, sourceUrl, whatHappened }] of signalByPost) {
     for (const [impactIndex, impact] of signal.stockImpacts.entries()) {
-      const path = `signal ${postId}.stockImpacts[${impactIndex}]`;
-      assertPlainObject(impact, path);
-      const company = requireNonEmptyString(impact.company, `${path}.company`);
-      const ticker = requireNonEmptyString(impact.ticker, `${path}.ticker`);
+      const impactPath = `signal ${postId}.stockImpacts[${impactIndex}]`;
+      assertPlainObject(impact, impactPath);
+      const company = requireNonEmptyString(impact.company, `${impactPath}.company`);
+      const ticker = requireNonEmptyString(impact.ticker, `${impactPath}.ticker`);
       if (!DIRECTION_SET.has(impact.direction)) {
-        throw new RangeError(`${path}.direction must be one of: ${SIGNAL_DIRECTIONS.join(', ')}`);
+        throw new RangeError(`${impactPath}.direction must be one of: ${SIGNAL_DIRECTIONS.join(', ')}`);
       }
-      validateScore(impact.strength, `${path}.strength`);
-      const why = requireNonEmptyString(impact.why, `${path}.why`);
-      const assessment = convictionByImpact.get(impactKey(postId, ticker));
-      if (!assessment) {
-        throw new Error(`convictionResult is missing assessment for ${postId}/${ticker}`);
+      validateScore(impact.strength, `${impactPath}.strength`);
+      if (typeof impact.confirmed !== 'boolean') {
+        throw new TypeError(`${impactPath}.confirmed must be a boolean`);
       }
-      if (
-        assessment.company !== company ||
-        assessment.signalDirection !== impact.direction ||
-        assessment.signalStrength !== impact.strength
-      ) {
-        throw new Error(`conviction assessment does not match signal impact ${postId}/${ticker}`);
-      }
+      const why = requireNonEmptyString(impact.why, `${impactPath}.why`);
 
       let context = contextMap.get(ticker);
       if (!context) {
@@ -392,18 +295,25 @@ function buildTickerContexts(signalResult, convictionResult) {
           company,
           sourcePosts: [],
           signals: { bullish: [], bearish: [], neutral: [] },
-          convictionAssessments: [],
         };
         contextMap.set(ticker, context);
       } else if (context.company !== company) {
         throw new Error(`ticker ${ticker} has conflicting company names`);
       }
       if (!context.sourcePosts.some((source) => source.postId === postId)) {
+        const rankScore = signal.post.rank_score;
+        if (rankScore !== null && rankScore !== undefined &&
+            (typeof rankScore !== 'number' || !Number.isFinite(rankScore))) {
+          throw new TypeError(`signal ${postId}.post.rank_score must be numeric or null`);
+        }
         context.sourcePosts.push(deepFreeze({
           postId,
           sourceUrl,
           text: requireNonEmptyString(signal.post.text, `signal ${postId}.post.text`),
           whatHappened,
+          sourceName: String(signal.post.author_handle || signal.post.source_name || '').trim() || null,
+          rankScore: rankScore ?? null,
+          rankVerdict: String(signal.post.rank_verdict || '').trim() || null,
         }));
       }
       context.signals[impact.direction].push(deepFreeze({
@@ -411,60 +321,19 @@ function buildTickerContexts(signalResult, convictionResult) {
         sourceUrl,
         whatHappened,
         strength: impact.strength,
+        confirmed: impact.confirmed,
         why,
-        evidenceConclusion: assessment.evidenceConclusion,
-        requiresConfirmation: assessment.requiresConfirmation,
-        convictionRationale: assessment.rationale,
-        scores: assessment.scores,
       }));
-      context.convictionAssessments.push(assessment);
-      convictionByImpact.delete(impactKey(postId, ticker));
     }
-  }
-  if (convictionByImpact.size !== 0) {
-    throw new Error('convictionResult contains assessments with no matching signal impact');
   }
 
   return [...contextMap.values()]
     .sort((left, right) => left.ticker.localeCompare(right.ticker))
-    .map((context) => deepFreeze(context));
-}
-
-function validateConvictionAssessment(assessment, path) {
-  assertPlainObject(assessment, path);
-  assertExactFields(assessment, ASSESSMENT_FIELDS, path);
-  const postId = requireNonEmptyString(assessment.postId, `${path}.postId`);
-  const company = requireNonEmptyString(assessment.company, `${path}.company`);
-  const ticker = requireNonEmptyString(assessment.ticker, `${path}.ticker`);
-  if (!DIRECTION_SET.has(assessment.signalDirection)) {
-    throw new RangeError(`${path}.signalDirection must be one of: ${SIGNAL_DIRECTIONS.join(', ')}`);
-  }
-  const signalStrength = validateScore(assessment.signalStrength, `${path}.signalStrength`);
-  assertPlainObject(assessment.scores, `${path}.scores`);
-  assertExactFields(assessment.scores, SCORE_FIELDS, `${path}.scores`);
-  const scores = Object.fromEntries(SCORE_FIELDS.map((field) => [
-    field,
-    validateScore(assessment.scores[field], `${path}.scores.${field}`),
-  ]));
-  if (!CONCLUSION_SET.has(assessment.evidenceConclusion)) {
-    throw new RangeError(
-      `${path}.evidenceConclusion must be one of: ${EVIDENCE_CONCLUSIONS.join(', ')}`,
-    );
-  }
-  if (typeof assessment.requiresConfirmation !== 'boolean') {
-    throw new TypeError(`${path}.requiresConfirmation must be a boolean`);
-  }
-  return deepFreeze({
-    postId,
-    company,
-    ticker,
-    signalDirection: assessment.signalDirection,
-    signalStrength,
-    scores,
-    evidenceConclusion: assessment.evidenceConclusion,
-    requiresConfirmation: assessment.requiresConfirmation,
-    rationale: requireNonEmptyString(assessment.rationale, `${path}.rationale`),
-  });
+    .map((context) => deepFreeze({
+      ...context,
+      decision: decideTicker(context.signals),
+      decisionRule: explainDecision(context.signals),
+    }));
 }
 
 function validateReferencedArray(
@@ -508,8 +377,8 @@ function validateContext(context) {
   if (!Array.isArray(context.sourcePosts) || context.sourcePosts.length === 0) {
     throw new TypeError('ticker context.sourcePosts must be a non-empty array');
   }
-  if (!Array.isArray(context.convictionAssessments)) {
-    throw new TypeError('ticker context.convictionAssessments must be an array');
+  if (!DECISION_SET.has(context.decision)) {
+    throw new RangeError(`ticker context.decision must be one of: ${SUMMARY_DECISIONS.join(', ')}`);
   }
 }
 
@@ -520,6 +389,8 @@ function validateRenderableSummary(summary) {
   if (!DECISION_SET.has(summary.decision)) {
     throw new RangeError(`each summary.decision must be one of: ${SUMMARY_DECISIONS.join(', ')}`);
   }
+  requireNonEmptyString(summary.decisionRule, 'each summary.decisionRule');
+  requireNonEmptyString(summary.decisionRationale, 'each summary.decisionRationale');
   for (const field of [
     'exactNews',
     'disclosedInvestments',
@@ -529,21 +400,65 @@ function validateRenderableSummary(summary) {
   ]) {
     if (!Array.isArray(summary[field])) throw new TypeError(`each summary.${field} must be an array`);
   }
+  if (summary.exactNews.length === 0) {
+    throw new TypeError('each summary.exactNews must not be empty');
+  }
+  const newsByPost = new Map();
+  for (const [index, item] of summary.exactNews.entries()) {
+    const path = `each summary.exactNews[${index}]`;
+    assertPlainObject(item, path);
+    const postId = requireNonEmptyString(item.postId, `${path}.postId`);
+    if (newsByPost.has(postId)) throw new Error('each summary.exactNews must not repeat a postId');
+    newsByPost.set(postId, validateSourceUrl(item.sourceUrl, `${path}.sourceUrl`));
+    requireNonEmptyString(item.detail, `${path}.detail`);
+  }
   assertPlainObject(summary.signals, 'each summary.signals');
   assertExactFields(summary.signals, SIGNAL_DIRECTIONS, 'each summary.signals');
+  const signalPostIds = new Set();
   for (const direction of SIGNAL_DIRECTIONS) {
     if (!Array.isArray(summary.signals[direction])) {
       throw new TypeError(`each summary.signals.${direction} must be an array`);
     }
+    for (const [index, item] of summary.signals[direction].entries()) {
+      const path = `each summary.signals.${direction}[${index}]`;
+      assertPlainObject(item, path);
+      const postId = requireNonEmptyString(item.postId, `${path}.postId`);
+      if (signalPostIds.has(postId)) {
+        throw new Error(`each summary has duplicate signal postId ${postId}`);
+      }
+      signalPostIds.add(postId);
+      const sourceUrl = validateSourceUrl(item.sourceUrl, `${path}.sourceUrl`);
+      if (newsByPost.get(postId) !== sourceUrl) {
+        throw new Error(`${path} must match an exact-news post and URL`);
+      }
+      validateScore(item.strength, `${path}.strength`);
+      if (typeof item.confirmed !== 'boolean') {
+        throw new TypeError(`${path}.confirmed must be a boolean`);
+      }
+      requireNonEmptyString(item.why, `${path}.why`);
+    }
+  }
+  if (signalPostIds.size === 0) {
+    throw new TypeError('each summary must contain at least one signal item');
+  }
+  if (
+    signalPostIds.size !== newsByPost.size ||
+    [...newsByPost.keys()].some((postId) => !signalPostIds.has(postId))
+  ) {
+    throw new Error('each summary requires one-to-one exact-news and signal coverage');
   }
 }
 
-function sourceLink(source) {
-  return `[post ${escapeMarkdown(source.postId)}](${source.sourceUrl})`;
+function markdownLink(label, sourceUrl, path) {
+  return `[${escapeMarkdown(label)}](<${validateSourceUrl(sourceUrl, path)}>)`;
 }
 
 function escapeMarkdown(value) {
-  return String(value).replace(/[\\`*_{}\[\]<>|]/gu, '\\$&').replace(/\r?\n/gu, ' ');
+  return String(value)
+    .replace(/\r\n?|\n/gu, ' ')
+    .replace(/[\\`*_{}\[\]<>|]/gu, '\\$&')
+    .replace(/^(\s*)([#>+\-])/u, '$1\\$2')
+    .replace(/^(\s*\d+)([.)])\s/u, '$1\\$2 ');
 }
 
 function validateSourceUrl(value, path) {
@@ -557,7 +472,7 @@ function validateSourceUrl(value, path) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new TypeError(`${path} must be a valid HTTP or HTTPS URL`);
   }
-  return text;
+  return url.href;
 }
 
 function validateScore(value, path) {
@@ -592,10 +507,6 @@ function requireNonEmptyString(value, path) {
     throw new TypeError(`${path} must be a non-empty string`);
   }
   return value.trim();
-}
-
-function impactKey(postId, ticker) {
-  return `${postId}\u0000${ticker}`;
 }
 
 function deepFreeze(value) {

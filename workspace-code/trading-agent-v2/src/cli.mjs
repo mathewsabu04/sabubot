@@ -5,7 +5,12 @@ import { resolve, join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { loadConfig } from './core/config.mjs';
 import { normalizeUniquePosts, normalizeWebsiteItem } from './core/post.mjs';
-import { commitWatermarks, createXCollector, loadSharedScraper } from './collection/x-collector.mjs';
+import {
+  commitWatermarks,
+  createRecordedScrapeRoster,
+  createXCollector,
+  loadSharedScraper
+} from './collection/x-collector.mjs';
 import { commitWebsiteState, createWebsiteCollector } from './collection/website-collector.mjs';
 import { createFilteringSubagent } from './filtering/index.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
@@ -19,11 +24,13 @@ const parsed = parseArgs({
   allowPositionals: true,
   options: {
     input: { type: 'string' },
+    'x-input': { type: 'string' },
     run: { type: 'string' },
     'accounts-file': { type: 'string' },
     'filter-judgments': { type: 'string' },
     'ranking-judgments': { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
+    'browser-confirmed': { type: 'boolean', default: false },
     'spreadsheet-id': { type: 'string' },
     'service-account': { type: 'string' }
   }
@@ -64,7 +71,9 @@ async function collect() {
     // become the primary item when the same announcement appears in both places.
     const websiteCollection = await createWebsiteCollector({ statePath: websiteStatePath })
       .collect({ sources: config.websites });
-    const scrapeRoster = await loadSharedScraper();
+    const scrapeRoster = parsed.values['x-input']
+      ? createRecordedScrapeRoster(await readJson(resolve(parsed.values['x-input'])))
+      : await loadSharedScraper();
     const xCollection = await createXCollector({ scrapeRoster, statePath: watermarkPath })
       .collect({ accounts: config.accounts, maxScrolls: config.max_scrolls });
     collection = {
@@ -142,6 +151,21 @@ async function filterPreview() {
 }
 
 async function buildExporter(config, directory) {
+  if (parsed.values['browser-confirmed']) {
+    const spreadsheetId = parsed.values['spreadsheet-id'];
+    if (!spreadsheetId) throw new Error('--browser-confirmed requires --spreadsheet-id');
+    return {
+      async exportApproved(items, { runId }) {
+        return {
+          mode: 'google-sheets-browser-confirmed',
+          spreadsheet_id: spreadsheetId,
+          tab: config.google_sheets.tab,
+          run_id: runId,
+          appended: items.length
+        };
+      }
+    };
+  }
   if (parsed.values['dry-run']) return createLocalExporter({ outputDirectory: directory });
   const spreadsheetId = parsed.values['spreadsheet-id'] || process.env.GOOGLE_SHEETS_ID;
   if (!spreadsheetId) throw new Error('Set GOOGLE_SHEETS_ID or pass --spreadsheet-id');
@@ -163,6 +187,9 @@ async function buildExporter(config, directory) {
 }
 
 async function finalize() {
+  if (parsed.values['dry-run'] && parsed.values['browser-confirmed']) {
+    throw new Error('--dry-run and --browser-confirmed cannot be used together');
+  }
   const config = await loadConfig({ root, accountsPath: parsed.values['accounts-file'] });
   const { directory, collection } = await loadRun(parsed.values.run);
   const filteringJudgments = await readJson(resolve(
@@ -195,7 +222,12 @@ async function finalize() {
     }
   }
 
-  process.stdout.write(`${JSON.stringify({ run_id: collection.run_id, ...result.stats, dry_run: parsed.values['dry-run'] }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({
+    run_id: collection.run_id,
+    ...result.stats,
+    dry_run: parsed.values['dry-run'],
+    browser_confirmed: parsed.values['browser-confirmed']
+  }, null, 2)}\n`);
 }
 
 try {

@@ -1,8 +1,12 @@
 # Ranker Sub-agent
 
-Read only `approvedPosts` in `filter-results.json`. Assign 0–5 ratings using the user's rubric and identify every applicable penalty and bonus. Do not recalculate the weighted score; deterministic code does that.
+Read only the assigned `approvedPosts` batch from `filter-results.json`. Assign 0–5
+ratings using the user's rubric and identify every applicable penalty and bonus. Do
+not recalculate the weighted score; deterministic code does that.
 
-Write `ranking-judgments.json` as a JSON array with exactly one object per approved post:
+Write the assigned batch output as a JSON array with exactly one object per assigned
+approved post. The coordinator will aggregate all batch outputs into
+`ranking-judgments.json` before validation. Each object is:
 
 ```json
 {

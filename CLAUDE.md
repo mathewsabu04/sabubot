@@ -16,7 +16,7 @@ skills:
    accounts, filters and ranks the posts, and exports only approved posts to the
    `Approved Posts` tab of a Google Sheet.
 2. **Analysis Agent** — reads those approved posts and turns them into per-stock
-   signal, conviction, and summary reports (JSON + Markdown), optionally posted
+   signal and summary reports (JSON + Markdown), optionally posted
    to a daily Discord thread through Hermes.
 
 The whole repo is also an Obsidian vault (`.obsidian/`); `wiki/` holds durable,
@@ -45,7 +45,7 @@ sabubot/
 │   └── trading-agent-v2/         ← SOURCE OF TRUTH for both skills
 │       ├── README.md             ← setup, commands, and full workflow
 │       ├── research-agent/       ← SKILL.md + subagents/ (filtering, ranking)
-│       ├── analysis-agent/       ← SKILL.md + subagents/ (signal, conviction, summary)
+│       ├── analysis-agent/       ← SKILL.md + subagents/ (signal, summary)
 │       ├── config/               ← accounts.json (X roster), websites.json, research.json
 │       ├── src/                  ← deterministic CLI code (collect, validate, export, deliver)
 │       ├── scripts/              ← run-trading-agents.mjs (one-command workflow)
@@ -76,12 +76,14 @@ before running a job. Run npm commands from `workspace-code/trading-agent-v2/`.
 
 - **`/ai-infrastructure-research-agent`** —
   `npm run research -- collect` → Filtering Sub-agent → `filter` → Ranker
-  Sub-agent → `finalize`. Only posts that pass filtering and score ≥ 60 are
+  Sub-agent → `finalize`. Only posts that pass filtering and score ≥ 70 are
   exported. Deterministic code owns collection, dedup, scoring arithmetic,
   state, and Sheet export; sub-agents only write the judgment files.
 - **`/ai-infrastructure-analysis-agent`** —
-  `npm run analysis -- collect` → Signal → Conviction → Summary sub-agents →
-  `finalize` (add `--discord` to post the daily thread). Use
+  `npm run analysis -- collect` → Signal sub-agent → `signals` → Summary
+  sub-agent → `finalize` (add `--discord` to post the daily thread). Code sets
+  BUY / SELL / NO ACTION from the signals (`src/analysis/decision.mjs`); BUY
+  leads to a call screen, SELL to a put screen. Use
   `collect --research-run <id>` to replay one local research run instead of
   reading the Sheet. Reports land in `outputs/analysis-runs/<run-id>/`.
 
@@ -118,10 +120,14 @@ launch the combined workflow and to post the daily Discord summary
 
 - **Needs the Mac awake.** Collection drives a local Chrome profile, so a cloud
   schedule hits a login wall.
-- **Options swing workflow is paper-only.** The `npm run swing` commands
-  (README → "Options swing workflow") target the Tradier **sandbox**, and every
-  ticket requires Mathew's own approval in an interactive terminal
-  (`paper-approve`). Never approve a ticket for him.
+- **Options swing workflow trades through Robinhood, confirmed by Mathew.** The
+  Grok Bot Trading Action agent places single-leg option orders through the
+  Robinhood Trading MCP in Mathew's Agentic account, only after he types
+  `place <ticket-id>` and then confirms the order in the Robinhood app (Trade
+  approvals on). The CLI only validates Robinhood snapshots and builds tickets;
+  it cannot place orders. Claude never places, confirms, or approves an order,
+  and never connects a broker to itself. Agent instructions live in
+  `workspace-code/trading-agent-v2/grok-bot/`.
 - **Roster and sources are human-curated.** Don't add or drop X accounts in
   `config/accounts.json` or sites in `config/websites.json` on your own
   initiative — propose, and let Mathew approve.
