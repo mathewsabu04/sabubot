@@ -1,0 +1,6 @@
+.env
+state/
+outputs/
+config/accounts.json
+config/google-service-account.json
+*.log

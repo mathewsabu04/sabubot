@@ -6,9 +6,9 @@
 
 ## Purpose
 
-Gather, verify, and organize trading research into durable conviction dossiers and
-leading-indicator tracking. The system informs sabubot's decisions without giving
-buy, sell, sizing, or timing advice.
+Collect and rank AI-infrastructure evidence from official websites and configured X
+accounts, then turn approved posts into validated per-stock decision-support reports.
+The system does not execute trades or choose sizing, entries, timing, targets, or stops.
 
 ## Status
 
@@ -17,43 +17,51 @@ ACTIVE
 ## Repository
 
 - Remote: None; part of the outer workspace repository.
-- Local path: `workspace-code/trading-agent/`
+- Local path: `workspace-code/trading-agent-v2/`
 - Connection mode: INDEPENDENT
 - Remote default branch: NONE
 
 ## Authoritative Files
 
-- `workspace-code/trading-agent/CLAUDE.md`
-- `workspace-code/trading-agent/company-research/SKILL.md`
-- `workspace-code/trading-agent/twitter-research/SKILL.md`
+- `workspace-code/trading-agent-v2/README.md`
+- `workspace-code/trading-agent-v2/research-agent/SKILL.md`
+- `workspace-code/trading-agent-v2/analysis-agent/SKILL.md`
 
 ## Important Commands
 
-- Run: Invoke `/twitter-research` or `/company-research` in a compatible agent harness.
-- Test: UNKNOWN
+- Research: `npm run research -- collect`, then `filter`, then `finalize`.
+- Analysis: `npm run analysis -- collect`, then `signals`, `conviction`, and `finalize`.
+- Test: `npm test`
 
 ## Important Outputs
 
-- Conviction dossiers in `wiki/pages/`.
-- Source-verified flow in the First Squawk Live Log's `Dossier Feed` and `Indicator Panel` tabs.
-- Per-run evidence deltas, catalyst calendars, and open questions.
+- Approved research rows in the configured Google Sheet's `Approved Posts` tab.
+- Research-run artifacts under `workspace-code/trading-agent-v2/outputs/runs/`.
+- Per-stock JSON and Markdown analysis reports under `workspace-code/trading-agent-v2/outputs/analysis-runs/`.
+- Optional daily Discord delivery through Hermes.
 
 ## People or Roles
 
-- `twitter-research`: X/Twitter discovery and verification workflow.
-- `company-research`: company conviction dossier workflow.
-- Hermes: downstream dispatch layer for the resulting research.
+- Filtering Sub-agent: applies the configured research-approval rubric.
+- Ranker Sub-agent: scores approved posts and enforces the export threshold.
+- Signal Sub-agent: determines stock impacts from validated approved posts.
+- Conviction Sub-agent: evaluates the resulting stock-level evidence.
+- Summary Sub-agent: produces the final decision-support report judgments.
+- Hermes: optional downstream delivery for the combined analysis report.
 
 ## Durable Facts
 
-- This folder is the source of truth for the two research skills; harness skill entries point here rather than to copies. Source: `workspace-code/trading-agent/CLAUDE.md`
-- Evidence from X cannot move a dossier driver until it passes the documented verification gate. Source: `workspace-code/trading-agent/CLAUDE.md`
+- Official websites are checked before configured X accounts, and duplicate announcements retain the earliest publication as the primary item. Source: `workspace-code/trading-agent-v2/README.md`
+- Watermarks advance only after successful live finalization; dry runs do not advance them. Source: `workspace-code/trading-agent-v2/README.md`
+- Judgment files are schema-validated, and missing or identity-mismatched judgments stop the pipeline. Sources: `workspace-code/trading-agent-v2/research-agent/SKILL.md`, `workspace-code/trading-agent-v2/analysis-agent/SKILL.md`
 
 ## Confirmed Decisions
 
-- Research is never personalized trading advice. Rationale: the workflows gather, verify, and organize evidence while sabubot makes decisions. Source: `workspace-code/trading-agent/CLAUDE.md`
-- The indicator-panel roster and AI-infrastructure ecosystem map are human-curated; workflow runs propose changes for approval. Source: `workspace-code/trading-agent/CLAUDE.md`
+- This project is the user's personal Discord research workflow.
+- BUY, SELL, and NO ACTION are decision-support labels rather than executable orders. Source: `workspace-code/trading-agent-v2/analysis-agent/SKILL.md`
+- The system never calls a broker or creates an order intent. Source: `workspace-code/trading-agent-v2/analysis-agent/SKILL.md`
+- The legacy `workspace-code/trading-agent/` implementation is retired and superseded by v2.
 
 ## Open Questions
 
-- Which additional companies or topics should receive durable dossiers beyond the current AI-infrastructure research pages?
+- Which additional official websites and X accounts should be configured for collection?
