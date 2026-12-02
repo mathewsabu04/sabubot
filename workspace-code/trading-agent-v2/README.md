@@ -123,9 +123,12 @@ labels feed the separately reviewed swing proposal workflow below.
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
-Three Grok Bot agents run this workflow on the Mac that hosts this checkout. They
-pass run, proposal, and ticket IDs to each other in private handoff messages.
-Agent instructions to paste into Grok Bot are in `grok-bot/`.
+Four Grok Bot agents run this workflow on the Mac that hosts this checkout:
+Trading Research, Trading Analysis, Trading Action, and a read-only technical
+analysis agent that Trading Analysis asks for a chart read on each call or put
+ticker before screening. They pass run, proposal, and ticket IDs to each other in
+private handoff messages. Agent instructions to paste into Grok Bot are in
+`grok-bot/`.
 
 The Robinhood Trading MCP (`https://agent.robinhood.com/mcp/trading`) is
 connected to the Grok Bot agents, not to this CLI. Whenever a step needs
