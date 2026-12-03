@@ -106,8 +106,9 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 
 > **Paused.** Screening needs a call or put direction. Jev Label gives a BUY /
 > SELL / NO_ACTION label, but turning it into a direction isn't built. Until
-> then `npm run swing -- screen` and
-> `directions` refuse to run, so no proposal reaches Action. Exit checks and the
+> then `npm run swing -- screen` refuses to run, so no proposal reaches Action.
+> `npm run swing -- directions <analysis-run-id>` only lists each ticker's
+> bullish and bearish signals and picks no call or put. Exit checks and the
 > journal still work for anything already open.
 
 Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
