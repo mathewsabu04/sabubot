@@ -55,7 +55,21 @@ async function main() {
       if (finalized.run_id !== id) throw new Error('Research run ID mismatch');
       return { researchRunId: id, approved: researchResultToAnalysisItems(finalized) };
     }
-    case 'directions':
+    case 'directions': {
+      // Read-only: report each ticker's signals. Choosing call/put (or PASS) is deferred to Jev
+      // (not built yet, docs/jev-plan.md). Any old `decision` field in a report is ignored.
+      const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(id), 'analysis-report.json'), 'Analysis report not found');
+      const brief = list => (Array.isArray(list) ? list : []).map(({ postId, strength, confirmed }) => ({ postId, strength, confirmed }));
+      return {
+        analysisRunId: id,
+        decision: 'deferred to JEV (to be implemented later); no call/put is selected and nothing is auto-screened',
+        tickers: (report.summaries ?? []).map(item => ({
+          ticker: item.ticker,
+          bullish: brief(item.signals?.bullish),
+          bearish: brief(item.signals?.bearish)
+        }))
+      };
+    }
     case 'screen':
       // Paused: analysis reports no longer carry a BUY / SELL / NO ACTION label, and
       // Jev, which will choose call or put, is not built yet (docs/jev-plan.md).
