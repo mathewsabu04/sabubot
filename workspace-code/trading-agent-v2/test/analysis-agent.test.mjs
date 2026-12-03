@@ -29,7 +29,7 @@ test('Analysis Agent runs Signal and Summary without executing a trade', async (
         postId: post.postId, sourceUrl: post.sourceUrl, detail: post.whatHappened
       })),
       disclosedInvestments: [],
-      evidenceForDecision: [{
+      keyEvidence: [{
         postId: 'p1', sourceUrl: 'https://example.com/p1',
         detail: 'The confirmed order creates direct accelerator demand.'
       }],
@@ -38,20 +38,19 @@ test('Analysis Agent runs Signal and Summary without executing a trade', async (
         detail: 'The order value and delivery schedule were not disclosed.',
         postIds: ['p1']
       }],
-      decisionRationale: 'The supplied evidence supports a bullish research decision, subject to missing order details.'
+      evidenceAssessment: 'One confirmed order points to more accelerator demand; the order size and timing are unknown.'
     })
   });
   assert.deepEqual(result.stats, {
     input_items: 1,
     stock_impacts: 1,
-    tickers_summarized: 1,
-    buy: 1,
-    sell: 0,
-    no_action: 0
+    tickers_summarized: 1
   });
   assert.match(result.markdown, /# NVDA — NVIDIA/);
   assert.match(result.markdown, /## Exact news and what happened/);
   assert.match(result.markdown, /NVIDIA received a confirmed accelerator order\./);
-  assert.match(result.markdown, /\*\*Decision:\*\* BUY/);
+  assert.match(result.markdown, /## What the evidence shows/);
+  assert.doesNotMatch(result.markdown, /\b(BUY|SELL|NO_ACTION|Decision)\b/);
+  assert.equal(result.summaries[0].decision, undefined);
   assert.match(result.markdown, /\*\*Confirmed:\*\* Yes/);
 });

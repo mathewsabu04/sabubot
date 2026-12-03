@@ -161,13 +161,13 @@ async function proposalEntry({ broker, plan, sides, today }) {
 async function screenEntry({ broker, screen, createdAt, proposed, today }) {
   const screenedOn = createdAt.slice(0, 10);
   const horizon = dateOnly(Date.parse(`${screenedOn}T00:00:00Z`) + PASS_HORIZON_DAYS * DAY);
-  const direction = screen.type ?? (screen.decision === 'BUY' ? 'call' : screen.decision === 'SELL' ? 'put' : null);
+  const direction = screen.type ?? null;
   const stock = await stockMove(broker, screen.ticker, screenedOn, horizon, today);
   return {
     kind: 'screen', ticker: screen.ticker, analysisRunId: screen.analysisRunId, researchRunId: screen.researchRunId,
-    screenedOn, status: screen.status, reason: screen.reason ?? null, decision: screen.decision ?? null,
+    screenedOn, status: screen.status, reason: screen.reason ?? null, direction,
     proposed, horizon, scoreStatus: horizon <= today ? 'SCORED' : 'OPEN',
-    stock, labelHeld: agrees(direction, stock?.changePct)
+    stock, directionHeld: agrees(direction, stock?.changePct)
   };
 }
 
@@ -190,7 +190,7 @@ function summarize(entries) {
     averageOptionReturnPct: withOption.length
       ? round(withOption.reduce((sum, entry) => sum + entry.option.returnPct, 0) / withOption.length, 1) : null,
     screens: entries.filter(entry => entry.kind === 'screen').length,
-    passedScreensLabelHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.labelHeld)),
+    passedScreensDirectionHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.directionHeld)),
     note: 'Results come from recorded fills, snapshot marks, or hypothetical fills at the planned limit, before fees. Small samples are not evidence of an edge.'
   };
 }

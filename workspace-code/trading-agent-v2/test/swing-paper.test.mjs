@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { planOption, screenOptions, tradeDirection } from '../src/swing/plans.mjs';
+import { planOption, screenOptions } from '../src/swing/plans.mjs';
 import { approvePaper, paperStatus, previewPaper, submitPaper } from '../src/swing/paper.mjs';
 import { createTradierSandbox } from '../src/swing/tradier.mjs';
 
@@ -21,8 +21,7 @@ function fixture(type) {
     bid: 1.95, ask: 2.05, bid_date: now - 900_000, ask_date: (now - 900_000) / 1000
   };
   const summary = {
-    ticker: 'XYZ', evidenceForDecision: [{ postId: 'p1', sourceUrl: 'https://example.com/story' }],
-    decision: type === 'call' ? 'BUY' : 'SELL',
+    ticker: 'XYZ', keyEvidence: [{ postId: 'p1', sourceUrl: 'https://example.com/story' }],
     signals: type === 'call' ? { bullish: [bullish] } : { bearish: [bearish] }
   };
   const orders = [];
@@ -45,27 +44,29 @@ function fixture(type) {
   return { option, summary, broker, orders };
 }
 
-test('a validated bullish or bearish thesis selects only the corresponding listed option', async () => {
+test('a supplied call or put direction selects only the corresponding listed option', async () => {
   for (const type of ['call', 'put']) {
     const { broker, summary, option } = fixture(type);
-    const screen = await screenOptions({ broker, report, summary, now });
+    const screen = await screenOptions({ broker, report, summary, type, now });
     assert.equal(screen.type, type);
     assert.equal(screen.candidates[0].contract, option.symbol);
     assert.equal(screen.researchRunId, 'research-1');
-    assert.equal((await screenOptions({ broker, report, summary, now: now + 60 * 60_000 })).status, 'PASS');
+    assert.equal((await screenOptions({ broker, report, summary, type, now: now + 60 * 60_000 })).status, 'PASS');
   }
-  assert.equal(tradeDirection({ decision: 'BUY', signals: { bullish: [bullish], bearish: [bearish] } }), null);
-  assert.equal(tradeDirection({ decision: 'SELL', signals: { bearish: [{ ...bearish, confirmed: false }] } }), null);
-  // A label that disagrees with its signals (old or hand-edited report) is not tradeable.
-  assert.equal(tradeDirection({ decision: 'NO_ACTION', signals: { bullish: [bullish] } }), null);
-  assert.equal(tradeDirection({ decision: 'BUY', signals: { bullish: [{ evidenceConclusion: 'supports-buy', requiresConfirmation: false }] } }), null);
+});
+
+test('the screen refuses to run without a call or put direction', async () => {
+  const { broker, summary } = fixture('call');
+  for (const type of [undefined, null, 'BUY', 'SELL', 'NO_ACTION']) {
+    await assert.rejects(screenOptions({ broker, report, summary, type, now }), /call or put direction/);
+  }
 });
 
 test('paper entry and exit require matching approval and preserve the outcome across retries', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-paper-'));
   try {
     const { broker, summary, option, orders } = fixture('put');
-    const screen = await screenOptions({ broker, report, summary, now });
+    const screen = await screenOptions({ broker, report, summary, type: 'put', now });
     const plan = planOption(screen, { contract: option.symbol, exitDate: '2026-12-04',
       invalidation: 104, earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, now);
     const ticket = await previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 210, now });
@@ -91,7 +92,7 @@ test('ambiguous submission is reconciled by its tag without a second submit', as
   const dir = await mkdtemp(join(tmpdir(), 'swing-timeout-'));
   try {
     const { broker, summary, option, orders } = fixture('call');
-    const screen = await screenOptions({ broker, report, summary, now });
+    const screen = await screenOptions({ broker, report, summary, type: 'call', now });
     const plan = planOption(screen, { contract: option.symbol, exitDate: '2026-12-04',
       invalidation: 95, earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, now);
     const ticket = await previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 210, now });

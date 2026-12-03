@@ -1,16 +1,13 @@
-import { decideTicker, explainDecision } from './decision.mjs';
 import { SIGNAL_DIRECTIONS } from './signal.mjs';
-
-export const SUMMARY_DECISIONS = Object.freeze(['BUY', 'SELL', 'NO_ACTION']);
 
 const JUDGMENT_FIELDS = Object.freeze([
   'ticker',
   'company',
   'exactNews',
   'disclosedInvestments',
-  'evidenceForDecision',
+  'keyEvidence',
   'contradictionsRisksMissingInformation',
-  'decisionRationale',
+  'evidenceAssessment',
 ]);
 const NEWS_FIELDS = Object.freeze(['postId', 'sourceUrl', 'detail']);
 const INVESTMENT_FIELDS = Object.freeze(['postId', 'sourceUrl', 'commitment']);
@@ -18,16 +15,15 @@ const EVIDENCE_FIELDS = Object.freeze(['postId', 'sourceUrl', 'detail']);
 const ISSUE_FIELDS = Object.freeze(['kind', 'detail', 'postIds']);
 const ISSUE_KINDS = Object.freeze(['contradiction', 'risk', 'missing-information']);
 const DIRECTION_SET = new Set(SIGNAL_DIRECTIONS);
-const DECISION_SET = new Set(SUMMARY_DECISIONS);
 const ISSUE_KIND_SET = new Set(ISSUE_KINDS);
 
 /**
  * Create the Summary sub-agent stage.
  *
- * The decision rule in decision.mjs sets each ticker's BUY / SELL / NO_ACTION
- * label from the validated signals. The supplied provider writes one grounded
- * explanation per ticker; this stage validates every source reference, attaches
- * the validated signals, and never executes trades.
+ * The supplied provider writes one grounded summary per ticker; this stage
+ * validates every source reference and attaches the validated signals. It sets
+ * no BUY / SELL / NO ACTION label: that call is left to Jev (not built yet, see
+ * docs/jev-plan.md). It never executes trades.
  */
 export function createSummarySubagent({ judgmentProvider } = {}) {
   if (typeof judgmentProvider !== 'function') {
@@ -47,13 +43,11 @@ export function createSummarySubagent({ judgmentProvider } = {}) {
           company: context.company,
           exactNews: judgment.exactNews,
           disclosedInvestments: judgment.disclosedInvestments,
-          evidenceForDecision: judgment.evidenceForDecision,
+          keyEvidence: judgment.keyEvidence,
           signals: context.signals,
           contradictionsRisksMissingInformation:
             judgment.contradictionsRisksMissingInformation,
-          decision: context.decision,
-          decisionRule: context.decisionRule,
-          decisionRationale: judgment.decisionRationale,
+          evidenceAssessment: judgment.evidenceAssessment,
           sourcePosts: context.sourcePosts.map(({
             postId,
             sourceUrl,
@@ -76,9 +70,6 @@ export function createSummarySubagent({ judgmentProvider } = {}) {
         summaries,
         stats: {
           tickersSummarized: summaries.length,
-          buy: summaries.filter((item) => item.decision === 'BUY').length,
-          sell: summaries.filter((item) => item.decision === 'SELL').length,
-          noAction: summaries.filter((item) => item.decision === 'NO_ACTION').length,
         },
       });
 
@@ -126,11 +117,11 @@ export function validateSummaryJudgment(judgment, context) {
     context,
     { allowEmpty: true, uniquePostIds: false },
   );
-  const evidenceForDecision = validateReferencedArray(
-    judgment.evidenceForDecision,
+  const keyEvidence = validateReferencedArray(
+    judgment.keyEvidence,
     EVIDENCE_FIELDS,
     'detail',
-    'summary judgment.evidenceForDecision',
+    'summary judgment.keyEvidence',
     context,
   );
 
@@ -173,11 +164,11 @@ export function validateSummaryJudgment(judgment, context) {
     company,
     exactNews,
     disclosedInvestments,
-    evidenceForDecision,
+    keyEvidence,
     contradictionsRisksMissingInformation,
-    decisionRationale: requireNonEmptyString(
-      judgment.decisionRationale,
-      'summary judgment.decisionRationale',
+    evidenceAssessment: requireNonEmptyString(
+      judgment.evidenceAssessment,
+      'summary judgment.evidenceAssessment',
     ),
   });
 }
@@ -218,13 +209,9 @@ export function renderTickerSummaryMarkdown(summary) {
 
   lines.push(
     '',
-    '## Decision',
+    '## What the evidence shows',
     '',
-    `**Decision:** ${summary.decision}`,
-    '',
-    `**Rule:** ${escapeMarkdown(summary.decisionRule)}`,
-    '',
-    `**Why:** ${escapeMarkdown(summary.decisionRationale)}`,
+    escapeMarkdown(summary.evidenceAssessment),
     '',
     '## Signals',
   );
@@ -329,11 +316,7 @@ function buildTickerContexts(signalResult) {
 
   return [...contextMap.values()]
     .sort((left, right) => left.ticker.localeCompare(right.ticker))
-    .map((context) => deepFreeze({
-      ...context,
-      decision: decideTicker(context.signals),
-      decisionRule: explainDecision(context.signals),
-    }));
+    .map((context) => deepFreeze(context));
 }
 
 function validateReferencedArray(
@@ -377,24 +360,17 @@ function validateContext(context) {
   if (!Array.isArray(context.sourcePosts) || context.sourcePosts.length === 0) {
     throw new TypeError('ticker context.sourcePosts must be a non-empty array');
   }
-  if (!DECISION_SET.has(context.decision)) {
-    throw new RangeError(`ticker context.decision must be one of: ${SUMMARY_DECISIONS.join(', ')}`);
-  }
 }
 
 function validateRenderableSummary(summary) {
   assertPlainObject(summary, 'each summary');
   requireNonEmptyString(summary.ticker, 'each summary.ticker');
   requireNonEmptyString(summary.company, 'each summary.company');
-  if (!DECISION_SET.has(summary.decision)) {
-    throw new RangeError(`each summary.decision must be one of: ${SUMMARY_DECISIONS.join(', ')}`);
-  }
-  requireNonEmptyString(summary.decisionRule, 'each summary.decisionRule');
-  requireNonEmptyString(summary.decisionRationale, 'each summary.decisionRationale');
+  requireNonEmptyString(summary.evidenceAssessment, 'each summary.evidenceAssessment');
   for (const field of [
     'exactNews',
     'disclosedInvestments',
-    'evidenceForDecision',
+    'keyEvidence',
     'contradictionsRisksMissingInformation',
     'sourcePosts',
   ]) {

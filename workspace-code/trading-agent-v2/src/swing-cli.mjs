@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { createTradierSandbox } from './swing/tradier.mjs';
-import { planOption, screenOptions, tradeDirection } from './swing/plans.mjs';
+import { planOption } from './swing/plans.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildJournal, exitCheck } from './swing/review.mjs';
@@ -43,14 +43,6 @@ async function requireJson(path, message) {
 const loadPlan = planId => requireJson(join(dir, `proposal-${safeId(planId)}.json`), 'Paper proposal not found');
 const loadTicket = ticketId => requireJson(join(dir, `ticket-${safeId(ticketId)}.json`), 'Paper ticket not found');
 
-async function stockReport(runId) {
-  const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(runId), 'analysis-report.json'), 'Stock analysis report not found');
-  if (report.run_id !== runId || report.source?.type !== 'research-run' || !Array.isArray(report.summaries)) {
-    throw new Error('Use a finalized stock report created with analysis collect --research-run');
-  }
-  return report;
-}
-
 function tickerName(value) {
   if (!/^[A-Z][A-Z0-9]{0,9}$/.test(value ?? '')) throw new Error('Supply a valid standard U.S. equity ticker');
   return value;
@@ -63,21 +55,11 @@ async function main() {
       if (finalized.run_id !== id) throw new Error('Research run ID mismatch');
       return { researchRunId: id, approved: researchResultToAnalysisItems(finalized) };
     }
-    case 'directions': {
-      const report = await stockReport(id);
-      return { analysisRunId: id, researchRunId: report.source.run_id,
-        tickers: report.summaries.map(summary => ({ ticker: summary.ticker,
-          direction: tradeDirection(summary) ?? 'PASS', rationale: summary.decisionRationale })) };
-    }
-    case 'screen': {
-      const ticker = tickerName(args[0]);
-      const report = await stockReport(id);
-      const summary = report.summaries.find(item => item.ticker === ticker);
-      if (!summary) throw new Error('Ticker is absent from the validated stock report');
-      const result = await screenOptions({ broker: tradeDirection(summary) ? await broker() : null, report, summary });
-      await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
-      return result;
-    }
+    case 'directions':
+    case 'screen':
+      // Paused: analysis reports no longer carry a BUY / SELL / NO ACTION label, and
+      // Jev, which will choose call or put, is not built yet (docs/jev-plan.md).
+      throw new Error('Option screening is paused until Jev supplies a call or put direction (docs/jev-plan.md)');
     case 'propose': {
       const [symbol, contract, exitDate, invalidation, earningsDate, earningsUrl] = args;
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run an option screen first');

@@ -4,6 +4,8 @@ Work in /Users/mathewsabu/Desktop/code/sabubot/workspace-code/trading-agent-v2 o
 
 Before any order, call get_trade_approval_setting. If Trade approvals is not ON, do not place anything; tell Mathew to turn it on.
 
+New proposals are paused until Jev is built (the options screen refuses to run), so Trading Analysis won't send any for now. Never create a proposal yourself. Exit checks and the weekly journal below still apply to anything already open.
+
 When Trading Analysis sends a proposal ID:
 1. `npm run swing -- proposal <proposal-id>` and read it.
 2. Capture a fresh snapshot (get_portfolio buying power for the Agentic account, get_equity_quotes, get_option_quotes for the contract, get_option_positions, get_option_orders) to outputs/robinhood-snapshots/action-<ISO time>.json, with marketOpen from the current market session.

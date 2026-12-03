@@ -46,10 +46,10 @@ function fixture() {
 }
 
 async function enter(dir, { market, broker }) {
-  const summary = { ticker: 'XYZ', decision: 'BUY', evidenceForDecision: [],
+  const summary = { ticker: 'XYZ', keyEvidence: [],
     signals: { bullish: [{ strength: 4, confirmed: true }] } };
   const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
-  const screen = await screenOptions({ broker, report, summary, now: market.now });
+  const screen = await screenOptions({ broker, report, summary, type: 'call', now: market.now });
   await writeJsonAtomic(join(dir, 'screen-analysis-1-XYZ.json'), screen);
   const plan = planOption(screen, { contract, exitDate: '2026-12-04', invalidation: 96,
     earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, market.now);
@@ -110,7 +110,7 @@ test('journal scores filled trades, open positions, and PASS screens against lat
     const { market, broker } = setup;
     const { plan, trade } = await enter(dir, setup);
     await writeJsonAtomic(join(dir, 'screen-analysis-2-XYZ.json'), { analysisRunId: 'analysis-2',
-      researchRunId: 'research-2', ticker: 'XYZ', decision: 'SELL', status: 'PASS',
+      researchRunId: 'research-2', ticker: 'XYZ', type: 'put', status: 'PASS',
       reason: 'No contract passed the expiration, liquidity, and quote checks', createdAt: '2026-11-30T18:00:00Z' });
 
     let journal = await buildJournal({ dir, broker, now: Date.parse('2026-12-02T15:00:00Z') });
@@ -135,9 +135,9 @@ test('journal scores filled trades, open positions, and PASS screens against lat
     assert.equal(screens.find(entry => entry.analysisRunId === 'analysis-1').proposed, true);
     const pass = screens.find(entry => entry.status === 'PASS');
     assert.equal(pass.scoreStatus, 'SCORED');
-    assert.equal(pass.labelHeld, false, 'the SELL label was wrong because the stock rose 10%');
+    assert.equal(pass.directionHeld, false, 'the put direction was wrong because the stock rose 10%');
     assert.deepEqual(journal.summary.proposalThesisHeld, { agreed: 1, of: 1, pct: 100 });
-    assert.deepEqual(journal.summary.passedScreensLabelHeld, { agreed: 0, of: 1, pct: 0 });
+    assert.deepEqual(journal.summary.passedScreensDirectionHeld, { agreed: 0, of: 1, pct: 0 });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -25,7 +25,7 @@ function snapshot(extra = {}) {
   };
 }
 
-const summary = { ticker: 'XYZ', decision: 'BUY', evidenceForDecision: [],
+const summary = { ticker: 'XYZ', keyEvidence: [],
   signals: { bullish: [{ strength: 4, confirmed: true }] } };
 const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
 
@@ -33,7 +33,7 @@ test('a Robinhood snapshot passes through the same screen and produces an exact 
   const dir = await mkdtemp(join(tmpdir(), 'rh-ticket-'));
   try {
     const broker = createSnapshotBroker(snapshot(), now);
-    const screen = await screenOptions({ broker, report, summary, now });
+    const screen = await screenOptions({ broker, report, summary, type: 'call', now });
     assert.equal(screen.status, 'CANDIDATES');
     assert.equal(screen.candidates[0].contract, contract);
     const plan = planOption(screen, { contract, exitDate: '2026-12-10', invalidation: 96,
@@ -71,7 +71,7 @@ test('stale or closed-market snapshots are rejected before a ticket exists', asy
   const dir = await mkdtemp(join(tmpdir(), 'rh-stale-'));
   try {
     const broker = createSnapshotBroker(snapshot(), now);
-    const screen = await screenOptions({ broker, report, summary, now });
+    const screen = await screenOptions({ broker, report, summary, type: 'call', now });
     const plan = planOption(screen, { contract, exitDate: '2026-12-10', invalidation: 96,
       earningsDate: 'none', earningsUrl: 'https://example.com/ir' }, now);
     const closed = createSnapshotBroker(snapshot({ marketOpen: false }), now);

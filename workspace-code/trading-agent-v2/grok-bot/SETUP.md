@@ -41,6 +41,12 @@ your confirmation in the Robinhood app.
 Paste `research.md`, `analysis.md`, `action.md`, and `technicals.md` from this folder into
 the matching agent's instructions.
 
+On 2026-12-02 the BUY / SELL / NO ACTION label was removed from the analysis report
+(Jev will make that call later, see `../docs/jev-plan.md`). `analysis.md` now asks for a
+chart read on every ticker and stops after the report; `action.md` notes that new
+proposals are paused. Re-paste both. The app descriptions of Trading Analysis and Trading
+Action should also drop any mention of BUY / SELL labels (and of "Tradier" and "paper").
+
 `technicals.md` was written on 2026-12-02 from the technical analysis agent's chat history
 (the criteria Mathew gave it and what it confirmed it saved), because its in-app
 instructions aren't stored on the Mac. Compare it with the agent's profile and memory in

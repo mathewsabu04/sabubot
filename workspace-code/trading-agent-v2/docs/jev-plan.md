@@ -13,13 +13,16 @@ The label stays decision-support. Jev never picks the contract, exit date,
 invalidation price, size or timing, and never touches Robinhood. Every order still
 needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
-## Today
+## Today (updated 2026-12-02)
 
-> Research → Analysis (news-only rule sets the label) → chart read **only for
-> BUY/SELL tickers** → options screen → proposal → Action
+> Research → Analysis (Signal, Summary; **no label**) → chart read for **every
+> ticker** → report to Mathew. Options screen paused.
 
-The chart read comes after the label, so it can't influence it. On the last run
-every ticker was NO ACTION, so the technical analysis agent was never asked.
+The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept
+for comparison. Reports carry no BUY / SELL / NO ACTION label, `npm run swing --
+screen` refuses to run, and nothing reaches Action until Jev supplies a call or put
+direction. Step 9 below (recording the old rule's label next to Jev's) therefore no
+longer applies; shadow mode would compare Jev against later price moves only.
 
 ## With Jev
 

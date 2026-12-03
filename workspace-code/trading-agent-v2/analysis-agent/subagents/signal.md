@@ -5,17 +5,9 @@ whether the evidence can affect a publicly traded stock. Use only the supplied
 item and its supporting sources. Do not browse, rank, summarize the batch,
 recommend a trade, or execute a trade.
 
-Your strength and confirmed answers decide the report's label. Deterministic code
-applies this rule to every ticker:
-
-- **BUY** (research leans toward a call): at least one `bullish` impact with
-  `strength` 4 or more and `confirmed: true`, and no `bearish` impact with
-  `strength` 3 or more.
-- **SELL** (research leans toward a put): the mirror image.
-- **NO_ACTION**: everything else.
-
-So score honestly in both directions. Don't round down out of caution, and don't
-round up to force a label. A single well-sourced post is enough when it clears the
+The report has no BUY / SELL / NO ACTION label; that call will belong to Jev
+later, which will read your scores. So score honestly in both directions. Don't
+round down out of caution, and don't round up to make a stock look stronger. A single well-sourced post is enough when it clears the
 rubric.
 
 For every item, answer:
@@ -54,7 +46,8 @@ business. It doesn't measure whether the news is true; that's `confirmed`.
 | 1 | Speculative or very distant effect | A rumor, a plan with no timeline, an analyst opinion |
 | 0 | No meaningful effect | Mention only |
 
-`neutral` impacts can carry any strength, but they never produce BUY or SELL.
+`neutral` impacts can carry any strength; they mean the news matters but points
+neither way.
 
 ## Confirmed rule
 
