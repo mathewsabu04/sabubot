@@ -58,9 +58,9 @@ test('Analysis CLI validates both sub-agent handoffs and renders reports', async
     ticker: 'NVDA', company: 'NVIDIA',
     exactNews: [{ postId: 'approved-1', sourceUrl: 'https://example.com/order', detail: 'A signed $2 billion AI accelerator order was disclosed.' }],
     disclosedInvestments: [{ postId: 'approved-1', sourceUrl: 'https://example.com/order', commitment: 'The customer committed $2 billion to the signed accelerator order.' }],
-    evidenceForDecision: [{ postId: 'approved-1', sourceUrl: 'https://example.com/order', detail: 'The signed order creates direct, quantified supplier revenue demand.' }],
+    keyEvidence: [{ postId: 'approved-1', sourceUrl: 'https://example.com/order', detail: 'The signed order creates direct, quantified supplier revenue demand.' }],
     contradictionsRisksMissingInformation: [{ kind: 'missing-information', detail: 'Delivery timing and revenue recognition were not supplied.', postIds: ['approved-1'] }],
-    decisionRationale: 'The supplied evidence supports a bullish decision while delivery timing remains unknown.'
+    evidenceAssessment: 'A signed, quantified order points to more supplier revenue; delivery timing is unknown.'
   }]));
   const binDirectory = join(workspace, 'bin');
   const fakeHermesInstall = join(workspace, 'fake-hermes-agent');
@@ -109,20 +109,21 @@ test('Analysis CLI validates both sub-agent handoffs and renders reports', async
     }
   );
   const finalizedResult = JSON.parse(finalized.stdout);
-  assert.equal(finalizedResult.buy, 1);
+  assert.equal(finalizedResult.buy, undefined);
+  assert.equal(finalizedResult.tickersSummarized, 1);
   assert.equal(finalizedResult.discord.sent, true);
   assert.equal(finalizedResult.discord.thread.thread_id, '111');
 
   const report = JSON.parse(await readFile(join(directory, 'analysis-report.json'), 'utf8'));
   const markdown = await readFile(join(directory, 'analysis-report.md'), 'utf8');
   const tickerMarkdown = await readFile(join(directory, 'ticker-reports/NVDA.md'), 'utf8');
-  assert.equal(report.summaries[0].decision, 'BUY');
+  assert.equal(report.summaries[0].decision, undefined);
   assert.match(markdown, /A signed \$2 billion AI accelerator order was disclosed\./);
   assert.match(tickerMarkdown, /## Exact news and what happened/);
   assert.match(tickerMarkdown, /A signed \$2 billion AI accelerator order was disclosed\./);
   assert.match(tickerMarkdown, /\[Open the post\]\(<https:\/\/example\.com\/order>\)/);
-  assert.match(tickerMarkdown, /## Decision/);
-  assert.match(tickerMarkdown, /\*\*Decision:\*\* BUY/);
+  assert.match(tickerMarkdown, /## What the evidence shows/);
+  assert.doesNotMatch(tickerMarkdown, /\b(BUY|SELL|NO_ACTION|Decision)\b/);
   assert.match(tickerMarkdown, /\*\*Confirmed:\*\* Yes/);
   assert.equal(report.conviction_stats, undefined);
 
@@ -131,7 +132,7 @@ test('Analysis CLI validates both sub-agent handoffs and renders reports', async
     'send', '--to', 'discord:999:111', '--file'
   ]);
   assert.match(delivery.report, /## Exact news and what happened/);
-  assert.match(delivery.report, /## Decision/);
+  assert.match(delivery.report, /## What the evidence shows/);
   assert.deepEqual(JSON.parse(await readFile(threadLog, 'utf8')), {
     threadName: `Daily Trading Summary — ${runId.slice(0, 10)}`
   });

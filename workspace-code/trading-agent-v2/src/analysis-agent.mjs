@@ -25,10 +25,7 @@ export async function runAnalysisAgent({
     stats: {
       input_items: normalizedItems.length,
       stock_impacts: signalResult.stats.stockImpacts,
-      tickers_summarized: summaryResult.stats.tickersSummarized,
-      buy: summaryResult.stats.buy,
-      sell: summaryResult.stats.sell,
-      no_action: summaryResult.stats.noAction
+      tickers_summarized: summaryResult.stats.tickersSummarized
     }
   };
 }

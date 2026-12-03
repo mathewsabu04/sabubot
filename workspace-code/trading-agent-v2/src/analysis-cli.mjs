@@ -162,7 +162,6 @@ async function finalize() {
     await writeTextAtomic(tickerReportPath, renderTickerSummaryMarkdown(summary));
     tickerReports.push({
       ticker: summary.ticker,
-      decision: summary.decision,
       reportPath: tickerReportPath
     });
   }

@@ -21,11 +21,11 @@ Required workflow:
 3. Split the collected posts into bounded batches of at most 25 posts. For each batch, use one distinct Filtering Sub-agent with an explicit batch input and batch output file; do not ask a batch sub-agent to reread or rewrite the full collection. Aggregate the batch outputs into exactly one judgment per collected post. If a batch has a count or identity mismatch, compare IDs and make at most one targeted repair call for only the missing or invalid post IDs; if parity still fails, stop and report the failed batch. Then validate the combined filtering-judgments.json with the research CLI. After filtering, split approvedPosts into bounded batches of at most 25 posts, use one distinct Ranker Sub-agent per batch, aggregate exactly one judgment per approved post into ranking-judgments.json, and validate it. Do not repeatedly retry a non-progressing sub-agent call.
 4. Finalize the Research Agent with --dry-run so no Google Sheet is changed and no watermarks or reviewed-post history advance.
 5. Feed that same finalized research run directly into the Analysis Agent with --research-run; do not require Google Sheets authentication.
-6. Use a distinct Signal Sub-agent, then a distinct Summary Sub-agent, validating every handoff with the analysis CLI. Code sets each ticker's BUY/SELL/NO_ACTION label from the validated signals; do not choose or change it.
+6. Use a distinct Signal Sub-agent, then a distinct Summary Sub-agent, validating every handoff with the analysis CLI. The report has no BUY/SELL/NO_ACTION label; do not add one or give a buy, sell, or hold verdict.
 7. Finalize the Analysis Agent with --discord so the combined summary is posted to a new daily Discord thread through the configured Hermes home channel.
-8. Verify the generated JSON and Markdown reports and verify Discord delivery succeeded by checking the finalize result. Then return concise collection, filtering, ranking, signal, and final BUY/SELL/NO_ACTION metrics with the absolute report path and Discord thread ID.
+8. Verify the generated JSON and Markdown reports and verify Discord delivery succeeded by checking the finalize result. Then return concise collection, filtering, ranking, signal, and ticker-summary metrics with the absolute report path and Discord thread ID.
 
-Never execute trades, contact a broker, choose position size, or specify entry, exit, target, stop, or timing. Treat BUY, SELL, and NO_ACTION only as research decision-support labels.`;
+Never execute trades, contact a broker, choose position size, or specify entry, exit, target, stop, or timing. The report organizes evidence only; it never labels a stock BUY, SELL, or NO_ACTION.`;
 
 await createDiscordRunStartThread({ channelId: tradingAgentsChannelId });
 

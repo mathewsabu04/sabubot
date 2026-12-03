@@ -4,11 +4,13 @@ The implementation has two separate pipelines:
 
 `official websites first → configured X accounts → Filtering Sub-agent → Ranker Sub-agent → approved Google Sheet rows`
 
-`approved Google Sheet rows → Signal Sub-agent → decision rule (code) → Summary Sub-agent → JSON and Markdown analysis report`
+`approved Google Sheet rows → Signal Sub-agent → Summary Sub-agent → JSON and Markdown analysis report`
 
-The existing research and stock-analysis pipelines feed a separate options
-swing workflow that trades through the Robinhood Trading MCP, with every order
-confirmed by Mathew in the Robinhood app.
+The analysis report sets **no BUY / SELL / NO ACTION label**. Jev will make that
+call later (`docs/jev-plan.md`, not built yet). The options swing workflow below
+needs a call or put direction, so it is **paused** until Jev supplies one. When
+it runs, it trades through the Robinhood Trading MCP, with every order confirmed
+by Mathew in the Robinhood app.
 
 ## Personal Discord workflow
 
@@ -91,16 +93,11 @@ Every non-empty run uses the two separate sub-agents defined in
 `analysis-agent/SKILL.md`. They write `signal-judgments.json` and
 `summary-judgments.json` in that order.
 
-The label comes from code (`src/analysis/decision.mjs`), not from a sub-agent.
 Signal scores each stock impact's direction, 0–5 strength, and whether a primary
-source confirms it. Then, per ticker:
-
-- **BUY** → the swing step looks for a **call**: at least one confirmed bullish
-  impact at strength 4+, and no bearish impact at strength 3+.
-- **SELL** → the swing step looks for a **put**: the mirror image.
-- **NO ACTION**: everything else.
-
-The Summary Sub-agent explains the label with cited evidence but cannot change it.
+source confirms it. The Summary Sub-agent then writes, per ticker, the exact news,
+the key evidence, the risks and gaps, and a plain-words assessment of what the
+evidence shows. The report sets no BUY / SELL / NO ACTION label and no call/put
+direction; Jev will make that call later.
 
 The final artifacts are:
 
@@ -112,21 +109,26 @@ outputs/analysis-runs/<run-id>/analysis-report.md
 Passing `--discord` creates one new daily thread in Hermes' configured Discord
 home channel. The thread name uses `Daily Trading Summary — <date>`, and all
 tickers for the run are grouped inside it. Every ticker section shows the
-exact news and what happened, a canonical link to each source post, and the
-each signal's direction, strength, and confirmed flag, and the decision-support label. Report generation still succeeds
+exact news and what happened, a canonical link to each source post, each
+signal's direction, strength, and confirmed flag, and the evidence assessment.
+Report generation still succeeds
 locally first; if thread creation or delivery fails, finalization exits with an
 error instead of claiming the summary was sent. Omit `--discord` for local
 validation or replay runs that should not post externally.
 
-Reports can label a stock BUY, SELL, or NO ACTION for decision support. These
-labels feed the separately reviewed swing proposal workflow below.
+Reports organize evidence for decision support. They never say buy, sell, or hold.
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
+> **Paused.** Screening needs a call or put direction, and that will come from
+> Jev, which is not built yet. Until then `npm run swing -- screen` and
+> `directions` refuse to run, so no proposal reaches Action. Exit checks and the
+> journal still work for anything already open.
+
 Four Grok Bot agents run this workflow on the Mac that hosts this checkout:
 Trading Research, Trading Analysis, Trading Action, and a read-only technical
-analysis agent that Trading Analysis asks for a chart read on each call or put
-ticker before screening. They pass run, proposal, and ticket IDs to each other in
+analysis agent that Trading Analysis asks for a chart read on every ticker in
+each run. They pass run, proposal, and ticket IDs to each other in
 private handoff messages. Agent instructions to paste into Grok Bot are in
 `grok-bot/`.
 
@@ -175,9 +177,11 @@ place orders.
    posts to send to Analysis.
 
 2. **Analysis** runs `npm run analysis -- collect --research-run <id>` and the
-   sub-agents in `analysis-agent/SKILL.md`, then
-   `npm run swing -- directions <analysis-run-id>` (call, put, or PASS). For each
-   call or put it captures a Robinhood snapshot for that ticker and screens it:
+   sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
+   agent for a chart read on every ticker and sends you the report with the
+   reads. **It stops there until Jev exists.** Once Jev supplies a call or put
+   direction, Analysis captures a Robinhood snapshot for that ticker and
+   screens it:
 
    ```sh
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
@@ -221,7 +225,8 @@ place orders.
    order. Proposals are scored at their planned exit date (stock move, whether
    the thesis held, option P&L from fills, an open-position mark, or a
    hypothetical fill at the planned limit). Screens, including PASS results, are
-   scored by the stock's move over the next 14 days against the analysis label.
+   scored by the stock's move over the next 14 days against the screen's call or
+   put direction.
    Include `history` for every ticker and contract in the journal snapshot.
 
 ### Robinhood snapshot format

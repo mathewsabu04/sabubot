@@ -5,7 +5,6 @@ import {
   createSummarySubagent,
   renderSummaryMarkdown,
   renderTickerSummaryMarkdown,
-  SUMMARY_DECISIONS,
   validateSummaryJudgment,
 } from '../src/analysis/summary.mjs';
 
@@ -91,7 +90,7 @@ function judgmentFor(context) {
           commitment: 'CloudCo disclosed a $2 billion infrastructure commitment.',
         },
       ],
-      evidenceForDecision: [
+      keyEvidence: [
         {
           postId: 'post-1',
           sourceUrl: 'https://example.com/posts/1',
@@ -110,7 +109,7 @@ function judgmentFor(context) {
           postIds: [],
         },
       ],
-      decisionRationale: 'The direct commitment outweighs the unconfirmed slowdown warning.',
+      evidenceAssessment: 'The direct commitment outweighs the unconfirmed slowdown warning.',
     };
   }
   return {
@@ -118,7 +117,7 @@ function judgmentFor(context) {
     company: 'Advanced Micro Devices',
     exactNews,
     disclosedInvestments: [],
-    evidenceForDecision: [
+    keyEvidence: [
       {
         postId: 'post-2',
         sourceUrl: 'https://example.com/posts/2',
@@ -132,7 +131,7 @@ function judgmentFor(context) {
         postIds: ['post-2'],
       },
     ],
-    decisionRationale: 'The supplied evidence is neutral and insufficient.',
+    evidenceAssessment: 'The supplied evidence is neutral and insufficient.',
   };
 }
 
@@ -149,18 +148,17 @@ test('creates exactly one summary per distinct ticker in deterministic ticker or
 
   assert.deepEqual(result.summaries.map((summary) => summary.ticker), ['AMD', 'NVDA']);
   assert.deepEqual(providedContexts.map((context) => context.ticker), ['AMD', 'NVDA']);
-  assert.deepEqual(result.stats, { tickersSummarized: 2, buy: 1, sell: 0, noAction: 1 });
+  assert.deepEqual(result.stats, { tickersSummarized: 2 });
   assert.equal(result.summaries[1].signals.bullish[0].postId, 'post-1');
   assert.equal(result.summaries[1].signals.bearish[0].postId, 'post-2');
   assert.equal(result.summaries[1].signals.bullish[0].confirmed, true);
-  assert.equal(result.summaries[1].decision, 'BUY');
-  assert.equal(result.summaries[0].decision, 'NO_ACTION');
-  assert.equal(providedContexts[1].decision, 'BUY');
+  assert.equal(Object.hasOwn(result.summaries[1], 'decision'), false);
+  assert.equal(Object.hasOwn(providedContexts[1], 'decision'), false);
   assert.equal(Object.isFrozen(result.summaries[1].sourcePosts), true);
   assert.equal(Object.isFrozen(providedContexts[0]), true);
 });
 
-test('renders each ticker with exact news, post links, decision, and signals', async () => {
+test('renders each ticker with exact news, post links, evidence assessment, and signals', async () => {
   const agent = createSummarySubagent({ judgmentProvider: judgmentFor });
   const result = await agent.summarize(signalResult());
 
@@ -170,9 +168,9 @@ test('renders each ticker with exact news, post links, decision, and signals', a
   assert.match(result.markdown, /## Exact news and what happened/u);
   assert.match(result.markdown, /CloudCo disclosed a \$2 billion NVIDIA infrastructure commitment\./u);
   assert.match(result.markdown, /\[Open the post\]\(<https:\/\/example\.com\/posts\/1>\)/u);
-  assert.match(result.markdown, /## Decision/u);
-  assert.match(result.markdown, /\*\*Decision:\*\* BUY/u);
-  assert.match(result.markdown, /\*\*Rule:\*\* 1 confirmed bullish impact/u);
+  assert.match(result.markdown, /## What the evidence shows/u);
+  assert.match(result.markdown, /The direct commitment outweighs the unconfirmed slowdown warning\./u);
+  assert.doesNotMatch(result.markdown, /\b(BUY|SELL|NO_ACTION|Decision)\b/u);
   assert.match(result.markdown, /## Signals/u);
   assert.match(result.markdown, /\*\*Direction:\*\* bullish · \*\*Strength:\*\* 5\/5 · \*\*Confirmed:\*\* Yes/u);
   assert.match(result.markdown, /The commitment creates direct accelerator demand\./u);
@@ -235,38 +233,7 @@ test('renderer requires one-to-one news and signal coverage', async () => {
   assert.throws(() => renderTickerSummaryMarkdown(duplicateSignal), /duplicate signal postId/u);
 });
 
-test('the decision rule, not the Summary sub-agent, sets BUY / SELL / NO_ACTION', async () => {
-  const unconfirmed = signalResult();
-  unconfirmed.signals[0].stockImpacts[0].confirmed = false;
-  const agent = createSummarySubagent({ judgmentProvider: judgmentFor });
-  const downgraded = await agent.summarize(unconfirmed);
-  assert.equal(downgraded.summaries[1].decision, 'NO_ACTION');
-
-  const conflicted = signalResult();
-  conflicted.signals[1].stockImpacts[0].strength = 3;
-  assert.equal((await agent.summarize(conflicted)).summaries[1].decision, 'NO_ACTION');
-
-  const sellSignals = signalResult();
-  sellSignals.signals = [sellSignals.signals[1]];
-  sellSignals.signals[0].stockImpacts = [{
-    ...sellSignals.signals[0].stockImpacts[0], strength: 4, confirmed: true,
-  }];
-  const sellResult = await createSummarySubagent({
-    judgmentProvider: (context) => ({
-      ...judgmentFor(context),
-      exactNews: context.sourcePosts.map((source) => ({
-        postId: source.postId, sourceUrl: source.sourceUrl, detail: source.whatHappened,
-      })),
-      disclosedInvestments: [],
-      evidenceForDecision: [{
-        postId: 'post-2', sourceUrl: 'https://example.com/posts/2', detail: 'The demand warning.',
-      }],
-      contradictionsRisksMissingInformation: [],
-    }),
-  }).summarize(sellSignals);
-  assert.equal(sellResult.summaries[0].decision, 'SELL');
-  assert.deepEqual(sellResult.stats, { tickersSummarized: 1, buy: 0, sell: 1, noAction: 0 });
-
+test('the Summary sub-agent cannot add a BUY / SELL / NO_ACTION label', async () => {
   await assert.rejects(
     () => createSummarySubagent({
       judgmentProvider: (context) => ({ ...judgmentFor(context), decision: 'BUY' }),
@@ -282,10 +249,10 @@ test('rejects missing, extra, mistyped, and invalid-enum judgment fields', async
 
   await assert.rejects(
     () => baseAgent((judgment) => {
-      const { decisionRationale: _missing, ...rest } = judgment;
+      const { evidenceAssessment: _missing, ...rest } = judgment;
       return rest;
     }).summarize(signalResult()),
-    /decisionRationale is required/u,
+    /evidenceAssessment is required/u,
   );
   await assert.rejects(
     () => baseAgent((judgment) => ({ ...judgment, orderSize: 100 }))
@@ -317,7 +284,7 @@ test('requires exact news coverage and prevents invented post IDs or URLs', asyn
   await assert.rejects(
     () => badAgent((judgment) => ({
       ...judgment,
-      evidenceForDecision: [{
+      keyEvidence: [{
         postId: 'invented',
         sourceUrl: 'https://example.com/invented',
         detail: 'Invented evidence.',
@@ -354,12 +321,8 @@ test('handles a fully reviewed batch with no public-stock signals', async () => 
   );
 
   assert.equal(providerCalls, 0);
-  assert.deepEqual(result.stats, { tickersSummarized: 0, buy: 0, sell: 0, noAction: 0 });
+  assert.deepEqual(result.stats, { tickersSummarized: 0 });
   assert.match(result.markdown, /No publicly traded stock signals were available/u);
-});
-
-test('exports the exact supported decision enum', () => {
-  assert.deepEqual(SUMMARY_DECISIONS, ['BUY', 'SELL', 'NO_ACTION']);
 });
 
 test('validates issue source references and kinds directly', () => {
@@ -367,16 +330,15 @@ test('validates issue source references and kinds directly', () => {
     ticker: 'NVDA',
     company: 'NVIDIA',
     sourcePosts: [{ postId: 'p', sourceUrl: 'https://example.com/p' }],
-    decision: 'NO_ACTION',
   };
   const judgment = {
     ticker: 'NVDA',
     company: 'NVIDIA',
     exactNews: [{ postId: 'p', sourceUrl: 'https://example.com/p', detail: 'News.' }],
     disclosedInvestments: [],
-    evidenceForDecision: [{ postId: 'p', sourceUrl: 'https://example.com/p', detail: 'Evidence.' }],
+    keyEvidence: [{ postId: 'p', sourceUrl: 'https://example.com/p', detail: 'Evidence.' }],
     contradictionsRisksMissingInformation: [{ kind: 'unknown', detail: 'Issue.', postIds: [] }],
-    decisionRationale: 'Insufficient evidence.',
+    evidenceAssessment: 'Insufficient evidence.',
   };
 
   assert.throws(

@@ -23,8 +23,9 @@ The whole repo is also an Obsidian vault (`.obsidian/`); `wiki/` holds durable,
 cross-linked knowledge and is read in Obsidian.
 
 > **The one guardrail that overrides everything: research, never advice.** Every
-> part of this system organizes evidence so *Mathew* can decide. BUY / SELL /
-> NO ACTION in analysis reports are decision-support labels, not orders. Never
+> part of this system organizes evidence so *Mathew* can decide. Analysis
+> reports carry no BUY / SELL / NO ACTION label (Jev will set one later, and even
+> then it is decision support, not an order). Never
 > choose size, entry, timing, target, or stop; never call a broker or create an
 > order intent; never log in or transact on his behalf; never click "signal
 > group" scam links. Both skills enforce this — keep it intact.
@@ -81,9 +82,10 @@ before running a job. Run npm commands from `workspace-code/trading-agent-v2/`.
   state, and Sheet export; sub-agents only write the judgment files.
 - **`/ai-infrastructure-analysis-agent`** —
   `npm run analysis -- collect` → Signal sub-agent → `signals` → Summary
-  sub-agent → `finalize` (add `--discord` to post the daily thread). Code sets
-  BUY / SELL / NO ACTION from the signals (`src/analysis/decision.mjs`); BUY
-  leads to a call screen, SELL to a put screen. Use
+  sub-agent → `finalize` (add `--discord` to post the daily thread). The report
+  sets no BUY / SELL / NO ACTION label; Jev will make that call later
+  (`docs/jev-plan.md`, not built). Until then the options swing screen is
+  paused. Use
   `collect --research-run <id>` to replay one local research run instead of
   reading the Sheet. Reports land in `outputs/analysis-runs/<run-id>/`.
 
@@ -120,7 +122,8 @@ launch the combined workflow and to post the daily Discord summary
 
 - **Needs the Mac awake.** Collection drives a local Chrome profile, so a cloud
   schedule hits a login wall.
-- **Options swing workflow trades through Robinhood, confirmed by Mathew.** The
+- **Options swing workflow trades through Robinhood, confirmed by Mathew.**
+  Paused until Jev supplies call/put directions (screening refuses to run). The
   Grok Bot Trading Action agent places single-leg option orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
   `place <ticket-id>` and then confirms the order in the Robinhood app (Trade

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { decideTicker } from '../analysis/decision.mjs';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000; // The sandbox feed is delayed by 15 minutes.
@@ -11,15 +10,10 @@ function requireCalendarDate(value) {
   return time;
 }
 
-// BUY -> buy a call, SELL -> buy a put. The label is re-derived from the signals
-// so a report from before the decision rule (or a hand-edited one) cannot slip through.
-export function tradeDirection(summary) {
-  const decision = decideTicker(summary.signals);
-  if (decision !== summary.decision) return null;
-  if (decision === 'BUY') return 'call';
-  if (decision === 'SELL') return 'put';
-  return null;
-}
+// The analysis report carries no BUY / SELL / NO ACTION label. Jev will supply
+// the call or put direction (docs/jev-plan.md); until then nothing calls this
+// with a direction, so the swing workflow is paused.
+export const OPTION_TYPES = Object.freeze(['call', 'put']);
 
 function quoteTime(value) {
   if (!Number.isFinite(value) || value <= 0) return NaN;
@@ -43,11 +37,10 @@ export function optionQuote(option, now) {
   return { bid: option.bid, ask: option.ask, asOf: new Date(asOf).toISOString(), spread };
 }
 
-export async function screenOptions({ broker, report, summary, now = Date.now() }) {
-  const type = tradeDirection(summary);
+export async function screenOptions({ broker, report, summary, type, now = Date.now() }) {
+  if (!OPTION_TYPES.includes(type)) throw new Error('Screen needs a call or put direction');
   const base = { analysisRunId: report.run_id, researchRunId: report.source.run_id, ticker: summary.ticker,
-    decision: summary.decision ?? null, createdAt: new Date(now).toISOString() };
-  if (!type) return { ...base, status: 'PASS', reason: 'No confirmed, unconflicted directional stock judgment' };
+    type, createdAt: new Date(now).toISOString() };
 
   const ticker = summary.ticker;
   const [quotes, expirations, history] = await Promise.all([
@@ -76,9 +69,9 @@ export async function screenOptions({ broker, report, summary, now = Date.now() 
   })).sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot) || a.spread - b.spread).slice(0, 8);
   if (!candidates.length) return { ...base, status: 'PASS', reason: 'No contract passed the expiration, liquidity, and quote checks' };
 
-  return { ...base, status: 'CANDIDATES', type, spot, feed: 'Tradier sandbox, 15-minute delay, Greeks unavailable',
+  return { ...base, status: 'CANDIDATES', spot, feed: 'Tradier sandbox, 15-minute delay, Greeks unavailable',
     stockBars: history.slice(-20),
-    evidence: summary.evidenceForDecision, rationale: summary.decisionRationale, candidates };
+    evidence: summary.keyEvidence, rationale: summary.evidenceAssessment, candidates };
 }
 
 export function planOption(screen, { contract, exitDate, invalidation, earningsDate, earningsUrl }, now = Date.now()) {
