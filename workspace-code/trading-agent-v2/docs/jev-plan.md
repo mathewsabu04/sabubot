@@ -1,7 +1,12 @@
 # Plan: Jev sets the BUY / SELL / NO ACTION label
 
-Status: **plan only, nothing built.** Written 2026-12-02. Needs Mathew's go-ahead
-and a TypeSafe Jev API key (waitlist) before any code changes.
+Status (updated 2026-12-03): **first version written as a Grok Bot agent, not yet
+running.** The **Jev Label** agent (`grok-bot/jev.md`) asks Jev for each ticker's
+label with one `curl` call and saves the request, the response and `labels.json`
+in the analysis run folder. It runs once Mathew creates the agent in Grok Bot and
+adds a TypeSafe API key (waitlist) to `.env` (`grok-bot/SETUP.md`, steps 3 and 5).
+**No code is built:** the analysis CLI doesn't call Jev or validate chart reads,
+the report still carries no label, and the options screen stays paused.
 
 ## Goal
 
@@ -13,14 +18,19 @@ The label stays decision-support. Jev never picks the contract, exit date,
 invalidation price, size or timing, and never touches Robinhood. Every order still
 needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
-## Today (updated 2026-12-02)
+## Today (updated 2026-12-03)
 
 > Research → Analysis (Signal, Summary; **no label**) → chart read for **every
-> ticker** → report to Mathew. Options screen paused.
+> ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
+> agent sends Mathew the labels separately. Options screen paused.
+
+The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
+report, not inside it. Nothing reads them yet: the options screen needs a call or
+put direction, and turning a Jev label into one isn't built.
 
 The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept
 for comparison. Reports carry no BUY / SELL / NO ACTION label, `npm run swing --
-screen` refuses to run, and nothing reaches Action until Jev supplies a call or put
+screen` refuses to run, and nothing reaches Action until a Jev label can supply a call or put
 direction. Step 9 below (recording the old rule's label next to Jev's) therefore no
 longer applies; shadow mode would compare Jev against later price moves only.
 
@@ -36,29 +46,69 @@ longer applies; shadow mode would compare Jev against later price moves only.
 ### Trading Analysis
 3. `collect` the approved posts, grouped by ticker.
 4. Signal sub-agent scores each post (direction, strength, confirmed), as now.
-5. **New:** send **every** candidate ticker to the technical analysis agent, not
-   just BUY/SELL ones.
-6. **New:** the technical analysis agent saves its read as a file in a fixed format
-   (below) under the analysis run folder, instead of only replying in chat.
-7. **New:** code sends Jev, per ticker, the posts and links, the Signal notes and
-   the chart-read file, and asks "BUY, SELL, or NO_ACTION?" with defined meanings.
-   Jev returns a label and a confidence. The label, confidence, Jev version
-   (pinned, for example `jev-1.13.0`, never `jev-latest`) and the exact inputs are
-   saved in the run folder.
-8. **New:** if Jev fails or returns anything malformed, the run stops. No fallback
+5. **Done in `grok-bot/analysis.md`:** send **every** candidate ticker to the
+   technical analysis agent, not just BUY/SELL ones.
+6. **Done in `grok-bot/analysis.md`:** Trading Analysis saves each reply as a file
+   in a fixed format (below) under the analysis run folder. (The plan first had
+   the technical analysis agent save it; Trading Analysis does it instead, so
+   `technicals.md` is unchanged.)
+7. **Done in `grok-bot/jev.md`, by the Jev Label agent rather than code:** send Jev, per ticker, the posts and links, the Signal notes and
+   the chart-read file, and asks one Choice question: "BUY, SELL, or NO_ACTION?",
+   with each option described as a situation (see "The Jev question" below). Jev
+   returns a probability for each of the three. Code applies the close-call rule
+   to get the final label. All three probabilities, the final label, the Jev
+   version (pinned, for example `jev-1.13.0`, never `jev-latest`) and the exact
+   request payload are saved in the run folder, so any answer can be rerun.
+8. **Done in `grok-bot/jev.md`:** if Jev fails or returns anything malformed, the run stops. No fallback
    guess. If a ticker's chart read is missing, it is sent as "no chart data", and
    Jev's question says to lean NO_ACTION without it.
-9. The old news-only rule (`src/analysis/decision.mjs`) still runs and is recorded
-   next to Jev's label for comparison.
-10. Summary sub-agent writes the report showing the news, the chart read and Jev's
-    label with its confidence. Then `finalize`.
-11. Options screen, proposal and hand-off to Action, unchanged.
+9. ~~The old news-only rule still runs for comparison.~~ Dropped: the rule was
+   removed on 2026-12-02.
+10. **Not built:** Summary sub-agent writes the report showing the news, the chart
+    read and Jev's label with all three probabilities, and says when the label is
+    NO_ACTION only because of the close-call rule. For now Jev Label sends the
+    labels to Mathew on its own, after the report is finished.
+11. **Not built:** a Jev label becomes the call or put direction the options
+    screen needs; then proposal and hand-off to Action, unchanged.
 
 ### Trading Action (no change)
 12. Ticket → Robinhood review → Mathew types `place <ticket-id>` → Mathew confirms
     in the Robinhood app → exit checks → weekly journal.
-13. **New:** the weekly journal adds Jev's label, its confidence, the rule's label
-    and the chart lean, so it shows over time whether Jev's calls hold up.
+13. **Not built:** the weekly journal adds Jev's label, all three probabilities, whether
+    the close-call rule applied, and the chart lean, so it shows over time whether
+    Jev's calls hold up.
+
+## The Jev question
+
+Jev decides the label. These details follow TypeSafe's guidance for Choice
+questions; adjust the exact wording once the live docs are available.
+
+- **Each option is described as a situation, not one word.** Draft criteria:
+  - `BUY`: the approved posts report confirmed news that is good for the
+    company's business, and the chart read is not leaning bearish.
+  - `SELL`: the approved posts report confirmed news that is bad for the
+    company's business, and the chart read is not leaning bullish.
+  - `NO_ACTION`: the news is unconfirmed, mixed or minor, or the news and the
+    chart point in opposite directions.
+  Option names are descriptive (`BUY`, `SELL`, `NO_ACTION`), never `A`/`B`/`C`.
+- **All three probabilities are kept**, not just the top pick. A close call
+  (for example BUY 0.45, NO_ACTION 0.40) shows in the report and the journal.
+- **Close-call rule, in code.** If the top option's probability is below a set
+  line, the label becomes `NO_ACTION`. Starting line: **0.6** (Mathew's call to
+  change). Review it after shadow mode against the journal, not against a few
+  hand-picked cases. Jev's `confidence` field is recorded but is not the gate;
+  the rule reads the probabilities.
+- **The state is what a person would look at:** per ticker, the approved posts
+  (author, time, full text, link), the Signal notes, and the chart-read file.
+  No other tickers' posts, no empty fields. A missing chart read is sent as a
+  stated fact (`"chartRead": "no chart data"`), and the `NO_ACTION` criterion
+  covers it.
+- **Question wording lives in one place.** Today that is the request template in
+  `grok-bot/jev.md`; if the Jev call moves into code, it becomes one module in
+  `src/analysis/`. Each change gets a new version note in the run output.
+- **Testing with the live API needs Mathew's OK first**: a spending budget, a
+  note of what data is sent (public posts and chart numbers only), and his
+  `TYPESAFE_API_KEY`.
 
 ## Chart-read file (proposed format)
 
@@ -86,34 +136,37 @@ numbers are copied from Robinhood, never estimated.
 
 ## Rollout
 
-1. **Shadow mode (a few weeks).** Steps 5–9 run, but the rule's label still drives
-   the options screen. Jev's label is only recorded.
-2. **Review.** Compare Jev and the rule against how the journaled tickers moved.
+1. **Shadow mode (a few weeks).** The Jev Label agent runs and its labels are only
+   recorded; the options screen stays paused.
+2. **Review.** Compare Jev's labels against how the tickers moved.
    Check whether Jev's confidence numbers match how often it is right.
-3. **Switch, if Mathew decides.** Jev's label drives the options screen; the rule
-   stays as a recorded side note.
+3. **Switch, if Mathew decides.** Jev's label drives the options screen (step 11).
 
 ## What has to change
 
-| Where | Change |
-| --- | --- |
-| `.env` | Jev API key |
-| `src/analysis/` | Jev call, chart-read validation, saving inputs and answers |
-| Analysis CLI | a stage between `signals` and Summary that runs Jev |
-| `grok-bot/technicals.md` | write the chart read as a file in the format above |
-| `grok-bot/analysis.md` | ask for the chart read on every ticker before the label; Jev sets the label |
-| `analysis-agent/SKILL.md`, `README.md`, repo `CLAUDE.md` | they say code sets the label; update when switching |
-| `src/swing/review.mjs` (journal) | Jev label, confidence, rule label, chart lean |
-| `test/` | tests for the Jev stage, chart-read validation and the stop-on-failure rule |
+| Where | Change | Status |
+| --- | --- | --- |
+| `.env` | `TYPESAFE_API_KEY`, `TYPESAFE_MODEL` (pinned) | Mathew adds them (`grok-bot/SETUP.md` step 5) |
+| `grok-bot/analysis.md` | chart read on every ticker, saved as a file; hand the run to Jev Label | written |
+| `grok-bot/jev.md` | Jev Label agent: Jev call, close-call rule, `labels.json` | written; agent not yet created in Grok Bot |
+| `grok-bot/SETUP.md` | create Jev Label, connectors off, add the key | written |
+| `README.md`, `analysis-agent/SKILL.md`, repo `CLAUDE.md` | describe the Jev Label agent | updated 2026-12-03 |
+| `src/analysis/` | chart-read validation (today nothing checks the files) | not built |
+| Analysis CLI | optional: move the Jev call into a stage between `signals` and Summary | not built |
+| Summary sub-agent | show Jev's label and probabilities in the report | not built |
+| `src/swing/` | turn a Jev label into a call/put direction for the screen | not built |
+| `src/swing/review.mjs` (journal) | Jev label, probabilities, close call, chart lean | not built |
+| `test/` | chart-read validation and any code-side Jev stage | not built |
 
 ## Open questions
 
-- **Jev's API format.** Read TypeSafe's docs once access arrives, especially how
-  answer definitions and confidence numbers work.
+- **Jev's API format.** Read TypeSafe's docs once access arrives
+  (https://docs.typesafe.ai/llms.txt), especially the Choice question type and
+  how option criteria and probabilities come back.
 - **Robinhood load.** A chart read on every ticker means more calls. The indicators
   tool handles up to 10 tickers at once.
-- **Hand-off timing.** Trading Analysis has to wait for the chart read before the
-  label can be set, so it needs a time limit after which a missing read counts as
-  "no chart data".
+- **Hand-off timing.** Trading Analysis doesn't wait forever for a chart read; a
+  missing one has no file, and Jev Label sends it as "no chart data".
+  `analysis.md` sets no exact time limit yet.
 - **Stale Grok Bot descriptions.** Trading Analysis and Trading Action still say
   "Tradier" and "paper" in their app descriptions. Fix those in the app.

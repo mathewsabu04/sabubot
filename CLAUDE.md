@@ -16,16 +16,16 @@ skills:
    accounts, filters and ranks the posts, and exports only approved posts to the
    `Approved Posts` tab of a Google Sheet.
 2. **Analysis Agent** — reads those approved posts and turns them into per-stock
-   signal and summary reports (JSON + Markdown), optionally posted
-   to a daily Discord thread through Hermes.
+   signal and summary reports (JSON + Markdown) that stay on the Mac. Nothing
+   is posted to Discord, and the Hermes agent isn't used.
 
 The whole repo is also an Obsidian vault (`.obsidian/`); `wiki/` holds durable,
 cross-linked knowledge and is read in Obsidian.
 
 > **The one guardrail that overrides everything: research, never advice.** Every
 > part of this system organizes evidence so *Mathew* can decide. Analysis
-> reports carry no BUY / SELL / NO ACTION label (Jev will set one later, and even
-> then it is decision support, not an order). Never
+> reports carry no BUY / SELL / NO ACTION label; the separate Jev Label Grok agent
+> sets one, and it is decision support, not an order. Never
 > choose size, entry, timing, target, or stop; never call a broker or create an
 > order intent; never log in or transact on his behalf; never click "signal
 > group" scam links. Both skills enforce this — keep it intact.
@@ -54,7 +54,7 @@ sabubot/
 │       ├── outputs/              ← runs/ and analysis-runs/ artifacts
 │       └── test/                 ← `npm test`
 ├── hermes/
-│   └── bot/x-scrape.mjs          ← shared X scraper (dedicated Chrome profile over CDP)
+│   └── bot/x-scrape.mjs          ← shared X scraper (Chrome profile over CDP; folder name is historical)
 ├── projects/                     ← project registry (index.md + one profile per project)
 ├── skills/                       ← reusable procedures
 ├── outputs/                      ← reviewable deliverables
@@ -82,26 +82,27 @@ before running a job. Run npm commands from `workspace-code/trading-agent-v2/`.
   state, and Sheet export; sub-agents only write the judgment files.
 - **`/ai-infrastructure-analysis-agent`** —
   `npm run analysis -- collect` → Signal sub-agent → `signals` → Summary
-  sub-agent → `finalize` (add `--discord` to post the daily thread). The report
-  sets no BUY / SELL / NO ACTION label; Jev will make that call later
-  (`docs/jev-plan.md`, not built). Until then the options swing screen is
-  paused. Use
+  sub-agent → `finalize` (writes the report files only). The report
+  sets no BUY / SELL / NO ACTION label. The Jev Label Grok Bot agent
+  (`grok-bot/jev.md`, `docs/jev-plan.md`) asks TypeSafe's Jev for it and saves
+  `jev/labels.json` beside the report; it needs a TypeSafe key, and no CLI code
+  calls Jev. The options swing screen stays paused. Use
   `collect --research-run <id>` to replay one local research run instead of
   reading the Sheet. Reports land in `outputs/analysis-runs/<run-id>/`.
 
-`npm run trading-agents` runs both end to end through Hermes (research dry-run
-finalization → analysis → Discord). `npm test` verifies.
+`npm test` verifies.
 
 Each pipeline's sub-agents are separate stages by design — do not merge them.
 Missing or identity-mismatched judgments stop the run; never invent one.
 
-## Hermes
+## No Hermes, no Discord
 
-Hermes is an **external agent** installed on the Mac (`hermes` CLI,
-`~/.hermes/hermes-agent`), not code in this repo. Trading Agent v2 uses it to
-launch the combined workflow and to post the daily Discord summary
-(`src/delivery/hermes.mjs`). The only Hermes-era file left in the repo is
-`hermes/bot/x-scrape.mjs`, which the Research Agent's X collector still imports.
+Trading Agent v2 doesn't use the Hermes agent and doesn't post to Discord. The
+combined `npm run trading-agents` launcher and the Discord delivery code were
+removed on 2026-12-02. The only Hermes-era file left is
+`hermes/bot/x-scrape.mjs`, a plain Chrome X scraper the Research Agent's X
+collector imports; it doesn't call Hermes. Don't add Hermes or Discord back
+without Mathew asking.
 
 ## Where state lives
 
@@ -123,7 +124,8 @@ launch the combined workflow and to post the daily Discord summary
 - **Needs the Mac awake.** Collection drives a local Chrome profile, so a cloud
   schedule hits a login wall.
 - **Options swing workflow trades through Robinhood, confirmed by Mathew.**
-  Paused until Jev supplies call/put directions (screening refuses to run). The
+  Paused until a Jev label can supply a call/put direction (not built; screening
+  refuses to run). The
   Grok Bot Trading Action agent places single-leg option orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
   `place <ticket-id>` and then confirms the order in the Robinhood app (Trade

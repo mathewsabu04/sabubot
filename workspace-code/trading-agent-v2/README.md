@@ -6,21 +6,24 @@ The implementation has two separate pipelines:
 
 `approved Google Sheet rows → Signal Sub-agent → Summary Sub-agent → JSON and Markdown analysis report`
 
-The analysis report sets **no BUY / SELL / NO ACTION label**. Jev will make that
-call later (`docs/jev-plan.md`, not built yet). The options swing workflow below
-needs a call or put direction, so it is **paused** until Jev supplies one. When
+The analysis report sets **no BUY / SELL / NO ACTION label**. That call belongs to
+Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agent
+(`grok-bot/jev.md`, `docs/jev-plan.md`). It saves its labels next to the report in
+`jev/labels.json` and needs a TypeSafe API key before it can run. The options swing
+workflow below needs a call or put direction, and turning a Jev label into one
+isn't built, so the workflow is **paused**. When
 it runs, it trades through the Robinhood Trading MCP, with every order confirmed
 by Mathew in the Robinhood app.
 
-## Personal Discord workflow
-
-This project owns the personal research and analysis agents used through Discord.
-Run `npm run trading-agents` for the existing combined workflow described below.
+Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
+on the Mac in the run folders. The agents run through the Claude Code skills or
+the Grok Bot agents in `grok-bot/`.
 
 ## Setup
 
 1. Copy `config/accounts.example.json` to the ignored `config/accounts.json` and add X handles.
-2. Log into X once in the dedicated research Chrome profile used by the shared Hermes scraper.
+2. Log into X once in the dedicated research Chrome profile used by the shared X scraper
+   (`hermes/bot/x-scrape.mjs`; the folder name is historical, it doesn't use Hermes).
 3. Create an `Approved Posts` tab in the destination Google Sheet.
 4. Share the Sheet with a Google service-account email, then set:
 
@@ -34,20 +37,6 @@ GOOGLE_SERVICE_ACCOUNT_JSON=<absolute path to service-account JSON>
 The research and analysis npm commands load these settings from the ignored `.env`
 file when present. A Sheet ID alone does not provide API authentication; browser
 handoffs still require verification in the signed-in Sheet.
-
-## One-command workflow
-
-Run both agents end to end with:
-
-```text
-npm run trading-agents
-```
-
-This launches Hermes to execute the required Research filtering/ranking and Analysis
-Signal and Summary sub-agents in sequence. The command uses safe Research
-Agent dry-run finalization, passes that local research run directly to the Analysis
-Agent, and posts the finalized summary to a new daily Discord thread. It never
-executes trades.
 
 ## Research workflow
 
@@ -80,7 +69,7 @@ The Analysis Agent reads the configured `Approved Posts` Google Sheet by default
 ```text
 npm run analysis -- collect
 npm run analysis -- signals --run <analysis-run-id>
-npm run analysis -- finalize --run <analysis-run-id> --discord
+npm run analysis -- finalize --run <analysis-run-id>
 ```
 
 To replay one local Research Agent run instead of reading the Sheet:
@@ -97,7 +86,7 @@ Signal scores each stock impact's direction, 0–5 strength, and whether a prima
 source confirms it. The Summary Sub-agent then writes, per ticker, the exact news,
 the key evidence, the risks and gaps, and a plain-words assessment of what the
 evidence shows. The report sets no BUY / SELL / NO ACTION label and no call/put
-direction; Jev will make that call later.
+direction; the Jev Label agent sets the label separately (see below).
 
 The final artifacts are:
 
@@ -106,29 +95,26 @@ outputs/analysis-runs/<run-id>/analysis-report.json
 outputs/analysis-runs/<run-id>/analysis-report.md
 ```
 
-Passing `--discord` creates one new daily thread in Hermes' configured Discord
-home channel. The thread name uses `Daily Trading Summary — <date>`, and all
-tickers for the run are grouped inside it. Every ticker section shows the
-exact news and what happened, a canonical link to each source post, each
-signal's direction, strength, and confirmed flag, and the evidence assessment.
-Report generation still succeeds
-locally first; if thread creation or delivery fails, finalization exits with an
-error instead of claiming the summary was sent. Omit `--discord` for local
-validation or replay runs that should not post externally.
+Each ticker also gets its own file in `ticker-reports/`. Every ticker section
+shows the exact news and what happened, a link to each source post, each signal's
+direction, strength, and confirmed flag, and the evidence assessment.
+`finalize` only writes these files; it doesn't send them anywhere.
 
 Reports organize evidence for decision support. They never say buy, sell, or hold.
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
-> **Paused.** Screening needs a call or put direction, and that will come from
-> Jev, which is not built yet. Until then `npm run swing -- screen` and
+> **Paused.** Screening needs a call or put direction. Jev Label gives a BUY /
+> SELL / NO_ACTION label, but turning it into a direction isn't built. Until
+> then `npm run swing -- screen` and
 > `directions` refuse to run, so no proposal reaches Action. Exit checks and the
 > journal still work for anything already open.
 
-Four Grok Bot agents run this workflow on the Mac that hosts this checkout:
-Trading Research, Trading Analysis, Trading Action, and a read-only technical
+Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
+Trading Research, Trading Analysis, Trading Action, a read-only technical
 analysis agent that Trading Analysis asks for a chart read on every ticker in
-each run. They pass run, proposal, and ticket IDs to each other in
+each run, and Jev Label, which asks TypeSafe's Jev for each ticker's label (no
+Robinhood or X connector). They pass run, proposal, and ticket IDs to each other in
 private handoff messages. Agent instructions to paste into Grok Bot are in
 `grok-bot/`.
 
@@ -178,9 +164,13 @@ place orders.
 
 2. **Analysis** runs `npm run analysis -- collect --research-run <id>` and the
    sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
-   agent for a chart read on every ticker and sends you the report with the
-   reads. **It stops there until Jev exists.** Once Jev supplies a call or put
-   direction, Analysis captures a Robinhood snapshot for that ticker and
+   agent for a chart read on every ticker, saves each read as
+   `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json`, sends you the
+   report with the reads, and hands the run ID to **Jev Label**. Jev Label asks
+   Jev for each ticker's label, applies the 0.6 close-call rule, saves
+   `jev/labels.json` in the run folder, and sends you the labels. **The workflow
+   stops there for now.** Once a Jev label can supply a call or put direction,
+   Analysis captures a Robinhood snapshot for that ticker and
    screens it:
 
    ```sh

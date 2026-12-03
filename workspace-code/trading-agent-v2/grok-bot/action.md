@@ -4,7 +4,7 @@ Work in /Users/mathewsabu/Desktop/code/sabubot/workspace-code/trading-agent-v2 o
 
 Before any order, call get_trade_approval_setting. If Trade approvals is not ON, do not place anything; tell Mathew to turn it on.
 
-New proposals are paused until Jev is built (the options screen refuses to run), so Trading Analysis won't send any for now. Never create a proposal yourself. Exit checks and the weekly journal below still apply to anything already open.
+New proposals are paused until a Jev label can supply a call or put direction (the options screen refuses to run), so Trading Analysis won't send any for now. Never create a proposal yourself. Exit checks and the weekly journal below still apply to anything already open.
 
 When Trading Analysis sends a proposal ID:
 1. `npm run swing -- proposal <proposal-id>` and read it.
