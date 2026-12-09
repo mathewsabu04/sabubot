@@ -10,9 +10,8 @@ The analysis report sets **no BUY / SELL / NO ACTION label**. That call belongs 
 Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agent
 (`grok-bot/jev.md`, `docs/jev-plan.md`). It saves its labels next to the report in
 `jev/labels.json` and needs a TypeSafe API key before it can run. The options swing
-workflow below needs a call or put direction, and turning a Jev label into one
-isn't built, so the workflow is **paused**. When
-it runs, it trades through the Robinhood Trading MCP, with every order confirmed
+workflow below takes its direction from that file: a final BUY screens calls, a final
+SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP, with every order confirmed
 by Mathew in the Robinhood app.
 
 Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
@@ -104,12 +103,13 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
-> **Paused.** Screening needs a call or put direction. Jev Label gives a BUY /
-> SELL / NO_ACTION label, but turning it into a direction isn't built. Until
-> then `npm run swing -- screen` refuses to run, so no proposal reaches Action.
-> `npm run swing -- directions <analysis-run-id>` only lists each ticker's
-> bullish and bearish signals and picks no call or put. Exit checks and the
-> journal still work for anything already open.
+> **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker>`
+> reads `jev/labels.json` for that run: BUY screens calls, SELL screens puts, and it
+> refuses NO_ACTION, a missing label, or one under the 0.6 gate.
+> `npm run swing -- directions <analysis-run-id>` is read-only and lists each
+> ticker's signals and the direction Jev's label gives. Proposals go to Action for
+> review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
+> message and his confirmation in the Robinhood app.
 
 Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
 Trading Research, Trading Analysis, Trading Action, a read-only technical
@@ -169,20 +169,20 @@ place orders.
    `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json`, sends you the
    report with the reads, and hands the run ID to **Jev Label**. Jev Label asks
    Jev for each ticker's label, applies the 0.6 close-call rule, saves
-   `jev/labels.json` in the run folder, and sends you the labels. **The workflow
-   stops there for now.** Once a Jev label can supply a call or put direction,
-   Analysis captures a Robinhood snapshot for that ticker and
-   screens it:
+   `jev/labels.json` in the run folder, and sends you and Analysis the labels.
+   For each ticker labeled BUY or SELL, Analysis captures a Robinhood snapshot and
+   screens it (the direction comes from the label; NO_ACTION tickers are skipped):
 
    ```sh
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
    npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url>
    ```
 
-   Screening keeps standard contracts 30–60 days to expiration with a bid–ask
+   Screening keeps standard contracts 60–120 days to expiration with a bid–ask
    spread at most 20% of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. `propose` refuses exits more than 14
-   days out and holds that span earnings.
+   requires quotes under 30 minutes old. `propose` refuses exits more than 60
+   days out and holds that span earnings. Analysis then sends every saved proposal
+   (ID, path, short summary) to Action for review and ticket prep only.
 
 3. **Action** captures a fresh snapshot and builds the order ticket:
 

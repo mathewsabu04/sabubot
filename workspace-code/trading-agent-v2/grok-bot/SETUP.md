@@ -45,8 +45,11 @@ the matching agent's instructions.
 On 2026-12-02 the BUY / SELL / NO ACTION label was removed from the analysis report
 (the Jev Label agent now makes that call, see `jev.md` and `../docs/jev-plan.md`).
 `analysis.md` now asks for a chart read on every ticker, saves each one as a file, and
-hands the run to Jev Label; `action.md` notes that new proposals are paused. Re-paste
-both. The app descriptions of Trading Analysis and Trading
+hands the run to Jev Label; `action.md` accepts proposals from Analysis for review and ticket prep only. Re-paste
+both.
+
+On 2026-12-09 the options screen was switched on (Mathew's go-ahead). After Jev Label reports, `analysis.md` has Trading Analysis
+screen only the BUY (call) and SELL (put) tickers, save proposals, and send them to Trading Action; `jev.md` now sends the labels to Analysis too. Re-paste `analysis.md`, `jev.md`, and `action.md`. The app descriptions of Trading Analysis and Trading
 Action should also drop any mention of BUY / SELL labels (and of "Tradier" and "paper").
 
 `technicals.md` was written on 2026-12-02 from the technical analysis agent's chat history

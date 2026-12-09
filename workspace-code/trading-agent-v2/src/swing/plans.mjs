@@ -10,9 +10,8 @@ function requireCalendarDate(value) {
   return time;
 }
 
-// The analysis report carries no BUY / SELL / NO ACTION label. Jev will supply
-// the call or put direction (docs/jev-plan.md); until then nothing calls this
-// with a direction, so the swing workflow is paused.
+// The analysis report carries no BUY / SELL / NO ACTION label. The direction comes
+// from the Jev Label result (src/swing/jev.mjs): BUY is a call, SELL is a put.
 export const OPTION_TYPES = Object.freeze(['call', 'put']);
 
 function quoteTime(value) {
@@ -51,7 +50,7 @@ export async function screenOptions({ broker, report, summary, type, now = Date.
   const today = requireCalendarDate(dateOnly(now));
   const dates = [...new Set(expirations)].filter(date => {
     const days = (Date.parse(`${date}T00:00:00Z`) - today) / DAY;
-    return days >= 30 && days <= 60;
+    return days >= 60 && days <= 120;
   }).sort().slice(0, 5);
   const chains = await Promise.all(dates.map(date => broker.chain(ticker, date)));
   const candidates = chains.flatMap((chain, index) => chain.flatMap(option => {
@@ -80,8 +79,8 @@ export function planOption(screen, { contract, exitDate, invalidation, earningsD
   if (now - Date.parse(selected.asOf) > QUOTE_AGE) throw new Error('Run a new screen before proposing a trade');
   const today = requireCalendarDate(dateOnly(now));
   const exit = requireCalendarDate(exitDate);
-  if (exit <= today || exit > today + 14 * DAY || exitDate >= selected.expiration) {
-    throw new Error('Choose an exit date within 14 calendar days and before expiration');
+  if (exit <= today || exit > today + 60 * DAY || exitDate >= selected.expiration) {
+    throw new Error('Choose an exit date within 60 calendar days and before expiration');
   }
   if (!Number.isFinite(invalidation) || invalidation <= 0 ||
       (screen.type === 'call' ? invalidation >= screen.spot : invalidation <= screen.spot)) {

@@ -4,7 +4,8 @@ import { createInterface } from 'node:readline/promises';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { createTradierSandbox } from './swing/tradier.mjs';
-import { planOption } from './swing/plans.mjs';
+import { planOption, screenOptions } from './swing/plans.mjs';
+import { jevDirection } from './swing/jev.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildJournal, exitCheck } from './swing/review.mjs';
@@ -56,24 +57,44 @@ async function main() {
       return { researchRunId: id, approved: researchResultToAnalysisItems(finalized) };
     }
     case 'directions': {
-      // Read-only: report each ticker's signals. Choosing call/put (or PASS) is deferred to Jev
-      // (not built yet, docs/jev-plan.md). Any old `decision` field in a report is ignored.
+      // Read-only: report each ticker's signals and, when Jev Label has saved labels.json,
+      // the direction its final label gives (BUY -> call, SELL -> put, NO_ACTION -> none).
       const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(id), 'analysis-report.json'), 'Analysis report not found');
+      const labels = await readJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'));
       const brief = list => (Array.isArray(list) ? list : []).map(({ postId, strength, confirmed }) => ({ postId, strength, confirmed }));
+      const jev = ticker => {
+        if (!labels) return { label: null, direction: null, reason: 'No Jev labels yet; do not screen' };
+        try {
+          const { label, direction, probability, reason } = jevDirection(labels, id, ticker);
+          return { label, direction, ...(probability == null ? {} : { probability }), ...(reason ? { reason } : {}) };
+        } catch (error) {
+          return { label: null, direction: null, reason: error.message };
+        }
+      };
       return {
         analysisRunId: id,
-        decision: 'deferred to JEV (to be implemented later); no call/put is selected and nothing is auto-screened',
         tickers: (report.summaries ?? []).map(item => ({
           ticker: item.ticker,
+          jev: jev(item.ticker),
           bullish: brief(item.signals?.bullish),
           bearish: brief(item.signals?.bearish)
         }))
       };
     }
-    case 'screen':
-      // Paused: analysis reports no longer carry a BUY / SELL / NO ACTION label, and
-      // Jev, which will choose call or put, is not built yet (docs/jev-plan.md).
-      throw new Error('Option screening is paused until Jev supplies a call or put direction (docs/jev-plan.md)');
+    case 'screen': {
+      // The direction comes only from Jev's saved label; a NO_ACTION or failed gate is refused.
+      const ticker = tickerName(args[0]);
+      const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(id), 'analysis-report.json'), 'Analysis report not found');
+      if (report.run_id !== id) throw new Error('Analysis run ID mismatch');
+      const summary = (report.summaries ?? []).find(item => item.ticker === ticker);
+      if (!summary) throw new Error('Ticker is absent from the analysis report');
+      const labels = await requireJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'), 'Jev labels not found; run Jev Label first');
+      const { direction } = jevDirection(labels, id, ticker);
+      if (!direction) throw new Error(`No screen for ${ticker}: Jev label is NO_ACTION`);
+      const result = await screenOptions({ broker: await broker(), report, summary, type: direction });
+      await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
+      return result;
+    }
     case 'propose': {
       const [symbol, contract, exitDate, invalidation, earningsDate, earningsUrl] = args;
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run an option screen first');

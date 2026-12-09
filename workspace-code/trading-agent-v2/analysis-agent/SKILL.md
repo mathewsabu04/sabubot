@@ -25,8 +25,8 @@ The report carries **no BUY / SELL / NO ACTION label**. That call belongs to Jev
 run afterwards by the separate Jev Label Grok Bot agent (`grok-bot/jev.md`,
 `docs/jev-plan.md`), which saves its labels in the run folder's `jev/` folder.
 Neither this skill's code nor its sub-agents pick a label, a lean, or a call/put
-direction, and the options swing workflow is paused (`npm run swing -- screen`
-refuses to run).
+direction. The swing CLI takes the direction from Jev's saved label (BUY is a call,
+SELL is a put) and refuses NO_ACTION (`npm run swing -- screen`).
 
 ## Run procedure
 

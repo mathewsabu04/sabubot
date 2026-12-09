@@ -12,13 +12,13 @@ import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 
 const now = Date.parse('2026-12-01T16:00:00Z');
 const asOf = new Date(now - 60_000).toISOString();
-const contract = occSymbol('XYZ', '2027-01-15', 'call', 100);
+const contract = occSymbol('XYZ', '2027-02-19', 'call', 100);
 
 function snapshot(extra = {}) {
   return {
     source: 'robinhood-mcp', capturedAt: asOf, marketOpen: true, buyingPower: 1000,
     quotes: [{ symbol: 'XYZ', last: 100, asOf }],
-    options: [{ underlying: 'XYZ', expiration: '2027-01-15', type: 'call', strike: 100, bid: 1.95, ask: 2.05,
+    options: [{ underlying: 'XYZ', expiration: '2027-02-19', type: 'call', strike: 100, bid: 1.95, ask: 2.05,
       asOf, openInterest: 400, volume: 20, instrumentId: 'rh-instrument-1' }],
     history: { XYZ: [{ date: '2026-11-30', close: 99 }] },
     positions: [], orders: [], ...extra
@@ -43,7 +43,7 @@ test('a Robinhood snapshot passes through the same screen and produces an exact 
     await assert.rejects(previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 150, now }), /budget/);
     const ticket = await previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 250, now });
     assert.equal(ticket.environment, 'robinhood-live');
-    assert.deepEqual(ticket.robinhoodOrder, { symbol: 'XYZ', expiration: '2027-01-15', strike: 100,
+    assert.deepEqual(ticket.robinhoodOrder, { symbol: 'XYZ', expiration: '2027-02-19', strike: 100,
       optionType: 'call', side: 'buy', positionEffect: 'open', quantity: 1, orderType: 'limit',
       limitPrice: '2.05', timeInForce: 'gfd' });
     await assert.rejects(broker.place(ticket, false), /never by this CLI/);

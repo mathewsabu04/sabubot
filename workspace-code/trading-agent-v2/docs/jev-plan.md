@@ -6,7 +6,7 @@ label with one `curl` call and saves the request, the response and `labels.json`
 in the analysis run folder. It runs once Mathew creates the agent in Grok Bot and
 adds a TypeSafe API key (waitlist) to `.env` (`grok-bot/SETUP.md`, steps 3 and 5).
 **No code is built:** the analysis CLI doesn't call Jev or validate chart reads,
-the report still carries no label, and the options screen stays paused.
+the report still carries no label. Update 2026-12-09: the options screen is **on** (Mathew's go-ahead): the swing CLI reads `jev/labels.json` (`src/swing/jev.mjs`), so BUY screens calls, SELL screens puts, and NO_ACTION gets nothing.
 
 ## Goal
 
@@ -22,16 +22,21 @@ needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
 > Research → Analysis (Signal, Summary; **no label**) → chart read for **every
 > ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
-> agent sends Mathew the labels separately. Options screen paused.
+> agent sends Mathew and Analysis the labels → Analysis screens each BUY (call) and
+> SELL (put) ticker, saves proposals, and sends them to **Action** for review and
+> ticket prep only. NO_ACTION tickers get no proposal.
 
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
-report, not inside it. Nothing reads them yet: the options screen needs a call or
-put direction, and turning a Jev label into one isn't built.
+report, not inside it. `npm run swing -- screen` and `directions` read them: a final
+BUY is a call, a final SELL is a put, and NO_ACTION, a missing label, a label from
+another run, or one under the 0.6 gate is refused. Analysis (which already holds the
+read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
+Orders still need Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
 The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept
-for comparison. Reports carry no BUY / SELL / NO ACTION label, `npm run swing --
-screen` refuses to run, and nothing reaches Action until a Jev label can supply a call or put
-direction. Step 9 below (recording the old rule's label next to Jev's) therefore no
+for comparison. Reports carry no BUY / SELL / NO ACTION label, nothing
+reached Action while the screen was off; since 2026-12-09 it takes its direction
+from Jev's label. Step 9 below (recording the old rule's label next to Jev's) therefore no
 longer applies; shadow mode would compare Jev against later price moves only.
 
 ## With Jev
@@ -79,6 +84,18 @@ longer applies; shadow mode would compare Jev against later price moves only.
     Jev's calls hold up.
 
 ## The Jev question
+
+**Swing horizon (2026-12-05, Mathew's decision):** Mathew holds swing trades for
+weeks to a month or two. On 2026-12-03 Jev labeled AMZN BUY (0.86); on 2026-12-04
+the same two posts got NO_ACTION (0.93) only because the 1h, 2h and daily 9/20 EMAs
+crossed bearish, the daily by one cent on 0.8x volume. So, in `grok-bot/jev.md`:
+the question asks about a new swing trade held about 2 to 8 weeks; the chart is
+judged on the daily and weekly trend; posts from the last 14 days are included;
+and a label is about opening a trade, never an exit signal. In
+`grok-bot/technicals.md`: the swing lean comes from weekly and daily only, 1h/2h
+are a separate timing note, and a daily or weekly cross with a gap under 0.5% of
+price on below-average volume counts as "no clear trend change". The criteria
+drafts below are the original wording; `grok-bot/jev.md` holds the current one.
 
 Jev decides the label. These details follow TypeSafe's guidance for Choice
 questions; adjust the exact wording once the live docs are available.
@@ -137,7 +154,7 @@ numbers are copied from Robinhood, never estimated.
 ## Rollout
 
 1. **Shadow mode (a few weeks).** The Jev Label agent runs and its labels are only
-   recorded; the options screen stays paused.
+   recorded. (Superseded 2026-12-09: Mathew switched the options screen on, so BUY and SELL labels now become proposals for Action to review.)
 2. **Review.** Compare Jev's labels against how the tickers moved.
    Check whether Jev's confidence numbers match how often it is right.
 3. **Switch, if Mathew decides.** Jev's label drives the options screen (step 11).
@@ -154,7 +171,7 @@ numbers are copied from Robinhood, never estimated.
 | `src/analysis/` | chart-read validation (today nothing checks the files) | not built |
 | Analysis CLI | optional: move the Jev call into a stage between `signals` and Summary | not built |
 | Summary sub-agent | show Jev's label and probabilities in the report | not built |
-| `src/swing/` | turn a Jev label into a call/put direction for the screen | not built |
+| `src/swing/jev.mjs`, `src/swing-cli.mjs` | turn a Jev label into a call/put direction for the screen | built 2026-12-09 (`test/swing-jev.test.mjs`) |
 | `src/swing/review.mjs` (journal) | Jev label, probabilities, close call, chart lean | not built |
 | `test/` | chart-read validation and any code-side Jev stage | not built |
 
