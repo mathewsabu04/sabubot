@@ -32,18 +32,33 @@ export function occSymbol(ticker, expiration, type, strike) {
   return `${ticker}${expiration.replaceAll('-', '').slice(2)}${occType}${String(Math.round(strike * 1000)).padStart(8, '0')}`;
 }
 
+function normalizeGreeks(greeks) {
+  if (!greeks || typeof greeks !== 'object') return null;
+  const out = {};
+  for (const [key, label] of [
+    ['delta', 'delta'], ['gamma', 'gamma'], ['theta', 'theta'], ['vega', 'vega'], ['rho', 'rho'],
+    ['impliedVolatility', 'implied volatility']
+  ]) {
+    if (greeks[key] == null || greeks[key] === '') continue;
+    out[key] = number(greeks[key], label);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function normalizeOption(option) {
   const ticker = String(option.underlying ?? '').toUpperCase();
   const type = String(option.type ?? '').toLowerCase();
   const strike = number(option.strike, 'option strike');
   const symbol = occSymbol(ticker, option.expiration, type, strike);
+  const greeks = normalizeGreeks(option.greeks);
   return {
     symbol, underlying: ticker, root_symbol: ticker, expiration_date: option.expiration, option_type: type,
     strike, contract_size: 100, bid: number(option.bid, 'option bid'), ask: number(option.ask, 'option ask'),
     bid_date: time(option.asOf), ask_date: time(option.asOf),
     open_interest: option.openInterest == null ? null : number(option.openInterest, 'open interest'),
     volume: option.volume == null ? null : number(option.volume, 'volume'),
-    robinhoodInstrumentId: option.instrumentId ?? null
+    robinhoodInstrumentId: option.instrumentId ?? null,
+    ...(greeks ? { greeks } : {})
   };
 }
 

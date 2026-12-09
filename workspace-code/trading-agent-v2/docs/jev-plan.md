@@ -23,14 +23,16 @@ needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 > Research → Analysis (Signal, Summary; **no label**) → chart read for **every
 > ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
 > agent sends Mathew and Analysis the labels → Analysis screens each BUY (call) and
-> SELL (put) ticker, saves proposals, and sends them to **Action** for review and
-> ticket prep only. NO_ACTION tickers get no proposal.
+> SELL (put) ticker from a Robinhood snapshot (`--snapshot outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`),
+> saves proposals whose `feed` names Robinhood and the quote time, and sends them to **Action** for review and
+> ticket prep only. NO_ACTION tickers get no proposal. With `SWING_BROKER=robinhood` the CLI does not price those proposals from Tradier.
 
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
 report, not inside it. `npm run swing -- screen` and `directions` read them: a final
 BUY is a call, a final SELL is a put, and NO_ACTION, a missing label, a label from
 another run, or one under the 0.6 gate is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
+It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
 Orders still need Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
 The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept

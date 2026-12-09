@@ -49,6 +49,8 @@ test('a supplied call or put direction selects only the corresponding listed opt
     const { broker, summary, option } = fixture(type);
     const screen = await screenOptions({ broker, report, summary, type, now });
     assert.equal(screen.type, type);
+    assert.equal(screen.venue, 'tradier');
+    assert.equal(screen.feed, 'Tradier sandbox, 15-minute delay, Greeks unavailable');
     assert.equal(screen.candidates[0].contract, option.symbol);
     assert.equal(screen.researchRunId, 'research-1');
     assert.equal((await screenOptions({ broker, report, summary, type, now: now + 60 * 60_000 })).status, 'PASS');

@@ -67,6 +67,8 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
   const call = JSON.parse((await run('screen', RUN, 'BUYX', '--snapshot', snapshotPath)).stdout);
   assert.equal(call.type, 'call');
   assert.equal(call.status, 'CANDIDATES');
+  assert.equal(call.venue, 'robinhood');
+  assert.equal(call.feed, `Robinhood, quote as of ${asOf}`);
   assert.match(call.candidates[0].contract, /C00100000$/);
   const put = JSON.parse((await run('screen', RUN, 'SELLX', '--snapshot', snapshotPath)).stdout);
   assert.equal(put.type, 'put');

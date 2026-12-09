@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { dateOnly, optionQuote, underlyingPrice } from './plans.mjs';
+import { dateOnly, describeOptionQuote, underlyingPrice } from './plans.mjs';
 
 const ACTIVE = new Set(['pending', 'open', 'partially_filled', 'pending_cancel', 'pending_replace']);
 const APPROVAL_LIFETIME = 5 * 60_000;
@@ -15,12 +15,25 @@ async function conditions(broker, plan, side, now = Date.now()) {
   const [clock, quotes, positions, orders] = await Promise.all([
     broker.clock(), broker.quotes(symbols), broker.positions(), broker.orders()
   ]);
-  if (clock?.state !== 'open') throw new Error('Tradier reports the market is closed');
+  if (clock?.state !== 'open') {
+    throw new Error(broker.venue === 'robinhood'
+      ? 'BLOCKED: Robinhood snapshot says the market is closed. Refusing to use Tradier.'
+      : 'Tradier reports the market is closed');
+  }
   if (plan.expiration <= dateOnly(now)) throw new Error('Contract is at expiration');
-  const quote = optionQuote(quotes.find(item => item.symbol === plan.contract), now);
-  if (!quote) throw new Error('Contract quote failed the spread or freshness check');
+  const described = describeOptionQuote(quotes.find(item => item.symbol === plan.contract), now);
+  if (!described.ok) {
+    if (broker.venue === 'robinhood' && described.issue !== 'spread') {
+      throw new Error(`BLOCKED: Robinhood option quote for ${plan.contract} failed the freshness check (${described.issue}). Refusing to use Tradier.`);
+    }
+    throw new Error('Contract quote failed the spread or freshness check');
+  }
+  const quote = { bid: described.bid, ask: described.ask, asOf: described.asOf, spread: described.spread };
   if (opening) {
     const stock = underlyingPrice(quotes.find(item => item.symbol === plan.ticker), now);
+    if (broker.venue === 'robinhood' && stock === null) {
+      throw new Error(`BLOCKED: Robinhood stock quote for ${plan.ticker} failed the freshness check. Refusing to use Tradier.`);
+    }
     if (stock === null || (plan.type === 'call' ? stock <= plan.invalidation : stock >= plan.invalidation)) {
       throw new Error('The underlying quote is unavailable or the stock thesis has been invalidated');
     }
