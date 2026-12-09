@@ -28,6 +28,19 @@ Neither this skill's code nor its sub-agents pick a label, a lean, or a call/put
 direction. The swing CLI takes the direction from Jev's saved label (BUY is a call,
 SELL is a put) and refuses NO_ACTION (`npm run swing -- screen`).
 
+## Swing quotes
+
+When `SWING_BROKER=robinhood`, `screen` and `propose` take their option quotes
+from a Robinhood snapshot file (`--snapshot`), not from the Tradier sandbox. The
+Grok Bot Trading Analysis agent (`grok-bot/analysis.md`) captures that file
+through the Robinhood MCP (`get_option_chains`, `get_option_instruments`,
+`get_option_quotes`, `get_equity_quotes`, `get_equity_historicals`) and writes
+`outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`. It passes the same path
+to both commands. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
+from the option quote. If the snapshot is missing or the quote is stale, the CLI
+prints `BLOCKED` and does not call Tradier. This skill still does not call a
+broker or place an order.
+
 ## Run procedure
 
 1. Run `npm run analysis -- collect`. By default it reads every row from the

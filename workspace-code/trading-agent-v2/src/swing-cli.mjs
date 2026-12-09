@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { createTradierSandbox } from './swing/tradier.mjs';
-import { planOption, screenOptions } from './swing/plans.mjs';
+import { planOption, repriceFromRobinhood, screenOptions } from './swing/plans.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
@@ -18,13 +18,23 @@ const snapshotPath = snapshotFlag >= 0 ? argv.splice(snapshotFlag, 2)[1] ?? '' :
 const [command, id, ...args] = argv;
 const maxDebit = Number(process.env.SWING_MAX_DEBIT_USD);
 let snapshotBroker;
+function blocked(message) {
+  return new Error(message.startsWith('BLOCKED:') ? message : `BLOCKED: ${message}`);
+}
 async function broker() {
   if (snapshotPath !== null) {
-    if (!snapshotPath) throw new Error('Pass a Robinhood snapshot file after --snapshot');
-    snapshotBroker ??= createSnapshotBroker(await requireJson(resolve(snapshotPath), 'Robinhood snapshot not found'));
+    if (!snapshotPath) throw blocked('Pass a Robinhood snapshot file after --snapshot. Refusing to fetch Tradier quotes.');
+    try {
+      const snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
+      snapshotBroker ??= createSnapshotBroker(snapshot);
+    } catch (error) {
+      throw blocked(`${error.message}. Refusing to fetch Tradier quotes.`);
+    }
     return snapshotBroker;
   }
-  if (process.env.SWING_BROKER === 'robinhood') throw new Error('Pass --snapshot <file> captured from the Robinhood MCP');
+  if (process.env.SWING_BROKER === 'robinhood') {
+    throw blocked('Robinhood quote data is missing. Pass --snapshot <file> written by the Analysis agent from the Robinhood MCP. Refusing to fetch Tradier quotes.');
+  }
   return createTradierSandbox({
     token: process.env.TRADIER_SANDBOX_TOKEN, accountId: process.env.TRADIER_SANDBOX_ACCOUNT_ID
   });
@@ -98,7 +108,10 @@ async function main() {
     case 'propose': {
       const [symbol, contract, exitDate, invalidation, earningsDate, earningsUrl] = args;
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run an option screen first');
-      const plan = planOption(screen, { contract, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
+      const priced = snapshotPath !== null || process.env.SWING_BROKER === 'robinhood'
+        ? await repriceFromRobinhood({ broker: await broker(), screen, contract })
+        : screen;
+      const plan = planOption(priced, { contract, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
       await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
       return plan;
     }

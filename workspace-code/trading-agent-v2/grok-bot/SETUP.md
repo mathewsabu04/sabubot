@@ -52,6 +52,8 @@ On 2026-12-09 the options screen was switched on (Mathew's go-ahead). After Jev 
 screen only the BUY (call) and SELL (put) tickers, save proposals, and send them to Trading Action; `jev.md` now sends the labels to Analysis too. Re-paste `analysis.md`, `jev.md`, and `action.md`. The app descriptions of Trading Analysis and Trading
 Action should also drop any mention of BUY / SELL labels (and of "Tradier" and "paper").
 
+Proposal quotes come from a Robinhood snapshot, not the Tradier sandbox. When `SWING_BROKER=robinhood`, Analysis must pass `--snapshot` to both `screen` and `propose`. The snapshot file is `outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`, filled from `get_option_chains`, `get_option_instruments`, `get_option_quotes`, `get_equity_quotes`, and `get_equity_historicals`. The proposal `feed` is `Robinhood, quote as of <quote timestamp>`. A missing or stale snapshot is `BLOCKED`; the CLI does not fall back to Tradier. Re-paste `analysis.md` and `action.md` after this change.
+
 `technicals.md` was written on 2026-12-02 from the technical analysis agent's chat history
 (the criteria Mathew gave it and what it confirmed it saved), because its in-app
 instructions aren't stored on the Mac. Compare it with the agent's profile and memory in

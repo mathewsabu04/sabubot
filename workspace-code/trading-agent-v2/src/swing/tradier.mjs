@@ -34,6 +34,7 @@ export function createTradierSandbox({ token, accountId, fetchImpl = fetch }) {
   }
 
   return {
+    venue: 'tradier',
     clock: async () => (await request('markets/clock')).clock,
     quotes: async symbols => asList((await request('markets/quotes', { symbols })).quotes?.quote),
     history: async (symbol, start) => asList((await request('markets/history', { symbol, start })).history?.day),

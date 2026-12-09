@@ -103,9 +103,11 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
-> **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker>`
+> **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker> --snapshot <file>`
 > reads `jev/labels.json` for that run: BUY screens calls, SELL screens puts, and it
-> refuses NO_ACTION, a missing label, or one under the 0.6 gate.
+> refuses NO_ACTION, a missing label, or one under the 0.6 gate. With
+> `SWING_BROKER=robinhood` the snapshot is a Robinhood chain file; the CLI does not
+> price the proposal from Tradier.
 > `npm run swing -- directions <analysis-run-id>` is read-only and lists each
 > ticker's signals and the direction Jev's label gives. Proposals go to Action for
 > review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
@@ -171,18 +173,27 @@ place orders.
    Jev for each ticker's label, applies the 0.6 close-call rule, saves
    `jev/labels.json` in the run folder, and sends you and Analysis the labels.
    For each ticker labeled BUY or SELL, Analysis captures a Robinhood snapshot and
-   screens it (the direction comes from the label; NO_ACTION tickers are skipped):
+   screens it (the direction comes from the label; NO_ACTION tickers are skipped).
+   With `SWING_BROKER=robinhood`, both commands require that snapshot. The CLI
+   prices bid, ask, open interest, volume, Greeks, and `asOf` from the file and
+   does not call Tradier. A missing file, or a missing or stale quote, is a
+   `BLOCKED` error.
 
    ```sh
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
-   npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url>
+   npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url> --snapshot <snapshot.json>
    ```
 
    Screening keeps standard contracts 60–120 days to expiration with a bid–ask
    spread at most 20% of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. `propose` refuses exits more than 60
-   days out and holds that span earnings. Analysis then sends every saved proposal
-   (ID, path, short summary) to Action for review and ticket prep only.
+   requires quotes under 30 minutes old. The saved proposal's `feed` is
+   `Robinhood, quote as of <ISO timestamp>`, using the option quote's own
+   timestamp (`updated_at` on the Robinhood quote). It also records `spot` from
+   the Robinhood stock quote used for the invalidation check. `propose` refuses exits more
+   than 60 days out, holds that span earnings, and an invalidation on the wrong
+   side of the stock quote. The ticket is still one contract, capped by
+   `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
+   short summary) to Action for review and ticket prep only.
 
 3. **Action** captures a fresh snapshot and builds the order ticket:
 
@@ -228,7 +239,9 @@ place orders.
   "quotes":    [ { "symbol": "NVDA", "last": 181.2, "asOf": "<ISO time>" } ],
   "options":   [ { "underlying": "NVDA", "expiration": "2027-01-15", "type": "call", "strike": 180,
                    "bid": 9.1, "ask": 9.4, "asOf": "<ISO time>", "openInterest": 5120, "volume": 830,
-                   "instrumentId": "<robinhood option instrument id>" } ],
+                   "instrumentId": "<robinhood option instrument id>",
+                   "greeks": { "delta": 0.52, "gamma": 0.02, "theta": -0.05, "vega": 0.12, "rho": 0.03,
+                               "impliedVolatility": 0.41 } } ],
   "expirations": { "NVDA": ["2027-01-08", "2027-01-15"] },
   "history":   { "NVDA": [ { "date": "2026-11-30", "close": 180.4 } ] },
   "positions": [ { "contract": "NVDA270115C00180000", "quantity": 1 } ],
@@ -236,21 +249,44 @@ place orders.
                    "status": "filled", "filledPrice": 9.35, "filledQuantity": 1 } ] }
 ```
 
-Map fields from `get_equity_quotes`, `get_option_chains`/`get_option_instruments`,
-`get_option_quotes`, `get_portfolio` (buying power for the Agentic account),
-`get_option_positions`, `get_option_orders`, and `get_equity_historicals` /
-`get_option_historicals`. Contracts use OCC symbols
-(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` must be the time
-the agent read that quote; stale quotes fail the checks. Order statuses accepted:
-queued, unconfirmed, confirmed, open, pending, partially_filled, filled,
-cancelled, rejected, failed, expired.
+Map fields from the Robinhood MCP, copying numbers exactly. Do not fill them
+from Tradier.
+
+- `get_option_chains` (`underlying_symbol`) supplies `expirations`. Keep dates
+  60–120 days out.
+- `get_option_instruments` (`chain_id` or `chain_symbol`, `expiration_dates`,
+  `type`, `state=active`) supplies each option's `underlying` (`chain_symbol`),
+  `expiration`, `type`, `strike`, and `instrumentId` (`id`).
+- `get_option_quotes` (`instrument_ids`, batches of 20) supplies `bid`
+  (`quote.bid_price`), `ask` (`quote.ask_price`), `asOf` (`quote.updated_at`),
+  `openInterest` (`quote.open_interest`), `volume` (`quote.volume`), and
+  `greeks` (`delta`, `gamma`, `theta`, `vega`, `rho`, and `impliedVolatility`
+  from `quote.implied_volatility`).
+- `get_equity_quotes` supplies `quotes[].last`: whichever of
+  `quote.last_trade_price` and `quote.last_non_reg_trade_price` has the later
+  venue timestamp. `quotes[].asOf` is that timestamp.
+- `get_equity_historicals` (daily bars, last 45 days) supplies `history`.
+- `get_portfolio` supplies `buyingPower` for the Agentic account.
+  `get_option_positions` and `get_option_orders` supply `positions` and `orders`.
+
+Contracts use OCC symbols
+(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` is the quote
+timestamp above, not the moment the file was written and not a 15-minute delay.
+`capturedAt` is when the file was written. Quotes older than 30 minutes fail
+the checks. With `SWING_BROKER=robinhood`, a missing snapshot or a missing or
+stale quote fails with `BLOCKED` and the CLI does not call Tradier. Order
+statuses accepted: queued, unconfirmed, confirmed, open, pending,
+partially_filled, filled, cancelled, rejected, failed, expired.
 
 ### Tradier sandbox (optional, paper only)
 
-Without `--snapshot` (and without `SWING_BROKER=robinhood`), the same commands
-use the Tradier sandbox with `TRADIER_SANDBOX_TOKEN` and
-`TRADIER_SANDBOX_ACCOUNT_ID`; paper tickets then use `paper-preview`, an
-interactive `paper-approve`, and `paper-submit`.
+Without `--snapshot`, and only when `SWING_BROKER` is not `robinhood`, the same
+commands use the Tradier sandbox with `TRADIER_SANDBOX_TOKEN` and
+`TRADIER_SANDBOX_ACCOUNT_ID`. That feed is delayed 15 minutes and has no Greeks;
+a proposal priced from it keeps `feed` set to `Tradier sandbox, 15-minute delay, Greeks unavailable`.
+Paper tickets then use `paper-preview`, an interactive `paper-approve`, and
+`paper-submit`. When `SWING_BROKER=robinhood`, `screen` and `propose` never take
+this path: they require `--snapshot` and fail `BLOCKED` instead of calling Tradier.
 
 ## Verification
 
