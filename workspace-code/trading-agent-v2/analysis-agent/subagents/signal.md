@@ -5,8 +5,8 @@ whether the evidence can affect a publicly traded stock. Use only the supplied
 item and its supporting sources. Do not browse, rank, summarize the batch,
 recommend a trade, or execute a trade.
 
-The report has no BUY / SELL / NO ACTION label; that call will belong to Jev
-later, which will read your scores. So score honestly in both directions. Don't
+The report has no BUY / SELL / NO ACTION label; that call belongs to Jev, which
+reads your scores afterwards. So score honestly in both directions. Don't
 round down out of caution, and don't round up to make a stock look stronger. A single well-sourced post is enough when it clears the
 rubric.
 

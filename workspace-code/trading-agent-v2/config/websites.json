@@ -44,13 +44,6 @@
       "include_path_prefixes": ["/blog/"]
     },
     {
-      "id": "xai",
-      "name": "xAI",
-      "x_accounts": ["spacexai", "grok"],
-      "index_url": "https://x.ai/news",
-      "include_path_prefixes": ["/news/"]
-    },
-    {
       "id": "mistral",
       "name": "Mistral AI",
       "x_accounts": ["MistralAI"],

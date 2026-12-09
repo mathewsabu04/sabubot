@@ -17,6 +17,7 @@ first). With voice on, Research was transcribing TV audio and acting on it.
 | Trading Analysis | off | on, read tools only |
 | Trading Action | off | on |
 | technical analysis agent | off | on, read tools only |
+| Jev Label | off | off |
 
 Add Robinhood as a custom connector with the URL
 `https://agent.robinhood.com/mcp/trading`, then complete Robinhood's sign-in and
@@ -38,14 +39,20 @@ your confirmation in the Robinhood app.
 
 ## 3. Replace each agent's instructions
 
-Paste `research.md`, `analysis.md`, `action.md`, and `technicals.md` from this folder into
+Create a new agent named **Jev Label** (voice off, no connectors). Then paste `research.md`, `analysis.md`, `action.md`, `technicals.md`, and `jev.md` from this folder into
 the matching agent's instructions.
 
 On 2026-12-02 the BUY / SELL / NO ACTION label was removed from the analysis report
-(Jev will make that call later, see `../docs/jev-plan.md`). `analysis.md` now asks for a
-chart read on every ticker and stops after the report; `action.md` notes that new
-proposals are paused. Re-paste both. The app descriptions of Trading Analysis and Trading
+(the Jev Label agent now makes that call, see `jev.md` and `../docs/jev-plan.md`).
+`analysis.md` now asks for a chart read on every ticker, saves each one as a file, and
+hands the run to Jev Label; `action.md` accepts proposals from Analysis for review and ticket prep only. Re-paste
+both.
+
+On 2026-12-09 the options screen was switched on (Mathew's go-ahead). After Jev Label reports, `analysis.md` has Trading Analysis
+screen only the BUY (call) and SELL (put) tickers, save proposals, and send them to Trading Action; `jev.md` now sends the labels to Analysis too. Re-paste `analysis.md`, `jev.md`, and `action.md`. The app descriptions of Trading Analysis and Trading
 Action should also drop any mention of BUY / SELL labels (and of "Tradier" and "paper").
+
+Proposal quotes come from a Robinhood snapshot, not the Tradier sandbox. When `SWING_BROKER=robinhood`, Analysis must pass `--snapshot` to both `screen` and `propose`. The snapshot file is `outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`, filled from `get_option_chains`, `get_option_instruments`, `get_option_quotes`, `get_equity_quotes`, and `get_equity_historicals`. The proposal `feed` is `Robinhood, quote as of <quote timestamp>`. A missing or stale snapshot is `BLOCKED`; the CLI does not fall back to Tradier. Re-paste `analysis.md` and `action.md` after this change.
 
 `technicals.md` was written on 2026-12-02 from the technical analysis agent's chat history
 (the criteria Mathew gave it and what it confirmed it saved), because its in-app
@@ -64,3 +71,12 @@ Create recurring tasks in Grok Bot (the Mac must be awake, because the CLI runs 
 
 Keep the Research schedule on dry-run finalization until you have reviewed a few
 runs, then switch it to live finalization so watermarks advance.
+
+## 5. Jev key
+
+1. Get a TypeSafe API key (waitlist at https://typesafe.ai).
+2. Add two lines to `workspace-code/trading-agent-v2/.env` yourself:
+   `TYPESAFE_API_KEY=...` and `TYPESAFE_MODEL=...`.
+3. Pick the pinned model name from the list of models your key can use
+   (`curl -s https://api.typesafe.ai/v1/models -H "Authorization: Bearer <key>"`). Use a
+   versioned name, not `jev-latest`.

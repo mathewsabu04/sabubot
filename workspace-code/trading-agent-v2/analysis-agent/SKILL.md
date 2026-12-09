@@ -21,10 +21,25 @@ schema validation, identity parity, report rendering, and filesystem writes.
 
 ## No label
 
-The report carries **no BUY / SELL / NO ACTION label**. That call will belong to
-Jev, which is not built yet (`docs/jev-plan.md`). Until then neither code nor a
-sub-agent picks a label, a lean, or a call/put direction, and the options swing
-workflow is paused (`npm run swing -- screen` refuses to run).
+The report carries **no BUY / SELL / NO ACTION label**. That call belongs to Jev,
+run afterwards by the separate Jev Label Grok Bot agent (`grok-bot/jev.md`,
+`docs/jev-plan.md`), which saves its labels in the run folder's `jev/` folder.
+Neither this skill's code nor its sub-agents pick a label, a lean, or a call/put
+direction. The swing CLI takes the direction from Jev's saved label (BUY is a call,
+SELL is a put) and refuses NO_ACTION (`npm run swing -- screen`).
+
+## Swing quotes
+
+When `SWING_BROKER=robinhood`, `screen` and `propose` take their option quotes
+from a Robinhood snapshot file (`--snapshot`), not from the Tradier sandbox. The
+Grok Bot Trading Analysis agent (`grok-bot/analysis.md`) captures that file
+through the Robinhood MCP (`get_option_chains`, `get_option_instruments`,
+`get_option_quotes`, `get_equity_quotes`, `get_equity_historicals`) and writes
+`outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`. It passes the same path
+to both commands. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
+from the option quote. If the snapshot is missing or the quote is stale, the CLI
+prints `BLOCKED` and does not call Tradier. This skill still does not call a
+broker or place an order.
 
 ## Run procedure
 
@@ -34,14 +49,12 @@ workflow is paused (`npm run swing -- screen` refuses to run).
 2. Spawn the Signal Sub-agent for every item in `input.json`.
 3. Run `npm run analysis -- signals --run <run-id>` to validate Signal judgments.
 4. Spawn the Summary Sub-agent with `signal-results.json`.
-5. Run `npm run analysis -- finalize --run <run-id> --discord` to validate
-   summaries, write `analysis-report.json` plus `analysis-report.md`, and send
-   the combined ticker report through Hermes to one new Discord thread named
-   `Daily Trading Summary — <date>`. The daily thread includes every ticker's
-   exact news and what happened, canonical source-post links, each signal's
-   direction, strength, and confirmed flag, and the evidence assessment. Omit
-   `--discord` only for local validation or replay runs that must not post
-   externally.
+5. Run `npm run analysis -- finalize --run <run-id>` to validate summaries and
+   write `analysis-report.json`, `analysis-report.md`, and one file per ticker
+   in `ticker-reports/`. Each ticker shows its exact news and what happened,
+   source-post links, each signal's direction, strength, and confirmed flag,
+   and the evidence assessment. Nothing is posted or sent anywhere: no Discord,
+   no Hermes.
 6. Report items analyzed, stock impacts, and ticker summaries.
 
 ## Decision boundary

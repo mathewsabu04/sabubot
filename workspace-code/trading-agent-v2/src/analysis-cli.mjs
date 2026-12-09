@@ -15,7 +15,6 @@ import { loadConfig } from './core/config.mjs';
 import { createServiceAccountTokenProvider, loadServiceAccount } from './export/google-auth.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
 import { createTickerDecisionLookup } from './analysis/lookups.mjs';
-import { sendDiscordDailySummary } from './delivery/hermes.mjs';
 import { readJson, writeJsonAtomic, writeTextAtomic } from './storage/json-files.mjs';
 
 const parsed = parseArgs({
@@ -27,8 +26,7 @@ const parsed = parseArgs({
     'signal-judgments': { type: 'string' },
     'summary-judgments': { type: 'string' },
     'spreadsheet-id': { type: 'string' },
-    'service-account': { type: 'string' },
-    discord: { type: 'boolean', default: false }
+    'service-account': { type: 'string' }
   }
 });
 
@@ -165,22 +163,12 @@ async function finalize() {
       reportPath: tickerReportPath
     });
   }
-  const discord = parsed.values.discord
-    ? {
-        sent: true,
-        thread: await sendDiscordDailySummary({
-          reportPath: reportMarkdownPath,
-          runId: input.run_id
-        })
-      }
-    : { sent: false, thread: null };
   process.stdout.write(`${JSON.stringify({
     run_id: input.run_id,
     items: input.items.length,
     ...result.stats,
     report_json: reportJsonPath,
-    report_markdown: reportMarkdownPath,
-    discord
+    report_markdown: reportMarkdownPath
   }, null, 2)}\n`);
 }
 

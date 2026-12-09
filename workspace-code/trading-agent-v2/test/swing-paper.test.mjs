@@ -8,13 +8,13 @@ import { approvePaper, paperStatus, previewPaper, submitPaper } from '../src/swi
 import { createTradierSandbox } from '../src/swing/tradier.mjs';
 
 const now = Date.parse('2026-11-30T17:30:00Z');
-const expiration = '2027-01-15';
+const expiration = '2027-02-19';
 const bullish = { strength: 4, confirmed: true };
 const bearish = { strength: 4, confirmed: true };
 const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
 
 function fixture(type) {
-  const symbol = `XYZ270115${type === 'call' ? 'C' : 'P'}00100000`;
+  const symbol = `XYZ270219${type === 'call' ? 'C' : 'P'}00100000`;
   const option = {
     symbol, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: expiration,
     contract_size: 100, option_type: type, strike: 100, open_interest: 385, volume: 3,
@@ -49,6 +49,8 @@ test('a supplied call or put direction selects only the corresponding listed opt
     const { broker, summary, option } = fixture(type);
     const screen = await screenOptions({ broker, report, summary, type, now });
     assert.equal(screen.type, type);
+    assert.equal(screen.venue, 'tradier');
+    assert.equal(screen.feed, 'Tradier sandbox, 15-minute delay, Greeks unavailable');
     assert.equal(screen.candidates[0].contract, option.symbol);
     assert.equal(screen.researchRunId, 'research-1');
     assert.equal((await screenOptions({ broker, report, summary, type, now: now + 60 * 60_000 })).status, 'PASS');

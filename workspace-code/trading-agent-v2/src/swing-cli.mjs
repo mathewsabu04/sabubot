@@ -4,7 +4,8 @@ import { createInterface } from 'node:readline/promises';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { createTradierSandbox } from './swing/tradier.mjs';
-import { planOption } from './swing/plans.mjs';
+import { planOption, repriceFromRobinhood, screenOptions } from './swing/plans.mjs';
+import { jevDirection } from './swing/jev.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildJournal, exitCheck } from './swing/review.mjs';
@@ -17,13 +18,23 @@ const snapshotPath = snapshotFlag >= 0 ? argv.splice(snapshotFlag, 2)[1] ?? '' :
 const [command, id, ...args] = argv;
 const maxDebit = Number(process.env.SWING_MAX_DEBIT_USD);
 let snapshotBroker;
+function blocked(message) {
+  return new Error(message.startsWith('BLOCKED:') ? message : `BLOCKED: ${message}`);
+}
 async function broker() {
   if (snapshotPath !== null) {
-    if (!snapshotPath) throw new Error('Pass a Robinhood snapshot file after --snapshot');
-    snapshotBroker ??= createSnapshotBroker(await requireJson(resolve(snapshotPath), 'Robinhood snapshot not found'));
+    if (!snapshotPath) throw blocked('Pass a Robinhood snapshot file after --snapshot. Refusing to fetch Tradier quotes.');
+    try {
+      const snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
+      snapshotBroker ??= createSnapshotBroker(snapshot);
+    } catch (error) {
+      throw blocked(`${error.message}. Refusing to fetch Tradier quotes.`);
+    }
     return snapshotBroker;
   }
-  if (process.env.SWING_BROKER === 'robinhood') throw new Error('Pass --snapshot <file> captured from the Robinhood MCP');
+  if (process.env.SWING_BROKER === 'robinhood') {
+    throw blocked('Robinhood quote data is missing. Pass --snapshot <file> written by the Analysis agent from the Robinhood MCP. Refusing to fetch Tradier quotes.');
+  }
   return createTradierSandbox({
     token: process.env.TRADIER_SANDBOX_TOKEN, accountId: process.env.TRADIER_SANDBOX_ACCOUNT_ID
   });
@@ -55,15 +66,52 @@ async function main() {
       if (finalized.run_id !== id) throw new Error('Research run ID mismatch');
       return { researchRunId: id, approved: researchResultToAnalysisItems(finalized) };
     }
-    case 'directions':
-    case 'screen':
-      // Paused: analysis reports no longer carry a BUY / SELL / NO ACTION label, and
-      // Jev, which will choose call or put, is not built yet (docs/jev-plan.md).
-      throw new Error('Option screening is paused until Jev supplies a call or put direction (docs/jev-plan.md)');
+    case 'directions': {
+      // Read-only: report each ticker's signals and, when Jev Label has saved labels.json,
+      // the direction its final label gives (BUY -> call, SELL -> put, NO_ACTION -> none).
+      const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(id), 'analysis-report.json'), 'Analysis report not found');
+      const labels = await readJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'));
+      const brief = list => (Array.isArray(list) ? list : []).map(({ postId, strength, confirmed }) => ({ postId, strength, confirmed }));
+      const jev = ticker => {
+        if (!labels) return { label: null, direction: null, reason: 'No Jev labels yet; do not screen' };
+        try {
+          const { label, direction, probability, reason } = jevDirection(labels, id, ticker);
+          return { label, direction, ...(probability == null ? {} : { probability }), ...(reason ? { reason } : {}) };
+        } catch (error) {
+          return { label: null, direction: null, reason: error.message };
+        }
+      };
+      return {
+        analysisRunId: id,
+        tickers: (report.summaries ?? []).map(item => ({
+          ticker: item.ticker,
+          jev: jev(item.ticker),
+          bullish: brief(item.signals?.bullish),
+          bearish: brief(item.signals?.bearish)
+        }))
+      };
+    }
+    case 'screen': {
+      // The direction comes only from Jev's saved label; a NO_ACTION or failed gate is refused.
+      const ticker = tickerName(args[0]);
+      const report = await requireJson(join(root, 'outputs/analysis-runs', safeId(id), 'analysis-report.json'), 'Analysis report not found');
+      if (report.run_id !== id) throw new Error('Analysis run ID mismatch');
+      const summary = (report.summaries ?? []).find(item => item.ticker === ticker);
+      if (!summary) throw new Error('Ticker is absent from the analysis report');
+      const labels = await requireJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'), 'Jev labels not found; run Jev Label first');
+      const { direction } = jevDirection(labels, id, ticker);
+      if (!direction) throw new Error(`No screen for ${ticker}: Jev label is NO_ACTION`);
+      const result = await screenOptions({ broker: await broker(), report, summary, type: direction });
+      await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
+      return result;
+    }
     case 'propose': {
       const [symbol, contract, exitDate, invalidation, earningsDate, earningsUrl] = args;
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run an option screen first');
-      const plan = planOption(screen, { contract, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
+      const priced = snapshotPath !== null || process.env.SWING_BROKER === 'robinhood'
+        ? await repriceFromRobinhood({ broker: await broker(), screen, contract })
+        : screen;
+      const plan = planOption(priced, { contract, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
       await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
       return plan;
     }

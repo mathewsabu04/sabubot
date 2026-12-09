@@ -6,7 +6,6 @@
   "description": "AI-infrastructure X research and triage pipeline",
   "scripts": {
     "test": "node --test",
-    "trading-agents": "node scripts/run-trading-agents.mjs",
     "research": "node --env-file-if-exists=.env src/cli.mjs",
     "analysis": "node --env-file-if-exists=.env src/analysis-cli.mjs",
     "swing": "node --env-file-if-exists=.env src/swing-cli.mjs",

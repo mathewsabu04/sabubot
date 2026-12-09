@@ -10,12 +10,12 @@ import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 
 const start = Date.parse('2026-11-30T17:30:00Z');
 const DAY = 86_400_000;
-const contract = 'XYZ270115C00100000';
+const contract = 'XYZ270219C00100000';
 
 function fixture() {
   const market = { now: start, spot: 100, bid: 1.95, ask: 2.05 };
   const option = () => ({
-    symbol: contract, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: '2027-01-15',
+    symbol: contract, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: '2027-02-19',
     contract_size: 100, option_type: 'call', strike: 100, open_interest: 385, volume: 3,
     bid: market.bid, ask: market.ask, bid_date: market.now - 60_000, ask_date: market.now - 60_000
   });
@@ -29,7 +29,7 @@ function fixture() {
     quotes: async input => [option(), { symbol: 'XYZ', last: market.spot, trade_date: market.now - 60_000 }]
       .filter(item => input.split(',').includes(item.symbol)),
     history: async symbol => histories[symbol] ?? [],
-    expirations: async () => ['2027-01-15'], chain: async () => [option()],
+    expirations: async () => ['2027-02-19'], chain: async () => [option()],
     clock: async () => ({ state: 'open' }), positions: async () => positions, orders: async () => orders,
     optionBuyingPower: async () => 500, order: async id => orders.find(item => item.id === id),
     place: async (ticket, preview) => {

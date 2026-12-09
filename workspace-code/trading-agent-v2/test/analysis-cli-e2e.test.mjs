@@ -62,57 +62,29 @@ test('Analysis CLI validates both sub-agent handoffs and renders reports', async
     contradictionsRisksMissingInformation: [{ kind: 'missing-information', detail: 'Delivery timing and revenue recognition were not supplied.', postIds: ['approved-1'] }],
     evidenceAssessment: 'A signed, quantified order points to more supplier revenue; delivery timing is unknown.'
   }]));
+  // A fake `hermes` on PATH records any call, to prove finalize sends nothing anywhere.
   const binDirectory = join(workspace, 'bin');
-  const fakeHermesInstall = join(workspace, 'fake-hermes-agent');
-  const fakeHermesPython = join(fakeHermesInstall, 'venv/bin/python');
-  const deliveryLog = join(workspace, 'hermes-delivery.json');
-  const threadLog = join(workspace, 'hermes-thread.json');
+  const hermesLog = join(workspace, 'hermes-called.json');
   const fakeHermes = join(binDirectory, 'hermes');
   await mkdir(binDirectory);
-  await mkdir(dirname(fakeHermesPython), { recursive: true });
   await writeFile(fakeHermes, [
     '#!/usr/bin/env node',
-    "const { readFileSync, writeFileSync } = require('node:fs');",
-    'const args = process.argv.slice(2);',
-    "if (args[0] === '--version') {",
-    "  process.stdout.write(`Hermes v0.20.5\\nInstall directory: ${process.env.FAKE_HERMES_INSTALL}\\n`);",
-    '  process.exit(0);',
-    '}',
-    "const fileIndex = args.indexOf('--file');",
-    'writeFileSync(process.env.HERMES_DELIVERY_LOG, JSON.stringify({',
-    '  args,',
-    "  report: readFileSync(args[fileIndex + 1], 'utf8')",
-    '}));'
-  ].join('\n'));
-  await writeFile(fakeHermesPython, [
-    '#!/usr/bin/env node',
-    "const { writeFileSync } = require('node:fs');",
-    'const threadName = process.argv.at(-1);',
-    "writeFileSync(process.env.HERMES_THREAD_LOG, JSON.stringify({ threadName }));",
-    "process.stdout.write(JSON.stringify({ success: true, parent_channel_id: '999', thread_id: '111' }));"
+    "require('node:fs').writeFileSync(process.env.HERMES_LOG, JSON.stringify(process.argv.slice(2)));"
   ].join('\n'));
   await chmod(fakeHermes, 0o700);
-  await chmod(fakeHermesPython, 0o700);
+  const env = { ...process.env, PATH: `${binDirectory}${delimiter}${process.env.PATH}`, HERMES_LOG: hermesLog };
 
-  const finalized = await execFileAsync(
-    process.execPath,
-    [cli, 'finalize', '--run', runId, '--discord'],
-    {
-      cwd: workspace,
-      env: {
-        ...process.env,
-        PATH: `${binDirectory}${delimiter}${process.env.PATH}`,
-        FAKE_HERMES_INSTALL: fakeHermesInstall,
-        HERMES_DELIVERY_LOG: deliveryLog,
-        HERMES_THREAD_LOG: threadLog
-      }
-    }
+  await assert.rejects(
+    execFileAsync(process.execPath, [cli, 'finalize', '--run', runId, '--discord'], { cwd: workspace, env }),
+    /Unknown option '--discord'/
   );
+
+  const finalized = await execFileAsync(process.execPath, [cli, 'finalize', '--run', runId], { cwd: workspace, env });
   const finalizedResult = JSON.parse(finalized.stdout);
   assert.equal(finalizedResult.buy, undefined);
   assert.equal(finalizedResult.tickersSummarized, 1);
-  assert.equal(finalizedResult.discord.sent, true);
-  assert.equal(finalizedResult.discord.thread.thread_id, '111');
+  assert.equal(finalizedResult.discord, undefined);
+  await assert.rejects(readFile(hermesLog, 'utf8'), { code: 'ENOENT' });
 
   const report = JSON.parse(await readFile(join(directory, 'analysis-report.json'), 'utf8'));
   const markdown = await readFile(join(directory, 'analysis-report.md'), 'utf8');
@@ -127,13 +99,4 @@ test('Analysis CLI validates both sub-agent handoffs and renders reports', async
   assert.match(tickerMarkdown, /\*\*Confirmed:\*\* Yes/);
   assert.equal(report.conviction_stats, undefined);
 
-  const delivery = JSON.parse(await readFile(deliveryLog, 'utf8'));
-  assert.deepEqual(delivery.args.slice(0, 4), [
-    'send', '--to', 'discord:999:111', '--file'
-  ]);
-  assert.match(delivery.report, /## Exact news and what happened/);
-  assert.match(delivery.report, /## What the evidence shows/);
-  assert.deepEqual(JSON.parse(await readFile(threadLog, 'utf8')), {
-    threadName: `Daily Trading Summary — ${runId.slice(0, 10)}`
-  });
 });

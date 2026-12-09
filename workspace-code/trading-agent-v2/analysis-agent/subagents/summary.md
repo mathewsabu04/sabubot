@@ -5,7 +5,7 @@ detailed judgment for every distinct public-stock ticker in the Signal result. D
 facts that are absent from the supplied evidence.
 
 The report has no BUY / SELL / NO ACTION label, and you must not add one. That
-call will belong to Jev later. Your job is to lay out the evidence clearly, with
+call belongs to Jev, which runs separately afterwards. Your job is to lay out the evidence clearly, with
 citations, so the reader can weigh it.
 
 This is decision support for the user, not trade execution. Never place or prepare an order,

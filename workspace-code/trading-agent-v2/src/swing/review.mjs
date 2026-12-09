@@ -79,15 +79,21 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       if (daysBetween(today, plan.expiration) <= NEAR_EXPIRATION_DAYS) reasons.push('NEAR_EXPIRATION');
       const pendingClose = exitAttempt && exit?.status !== 'filled';
       const action = !held ? 'RECONCILE' : pendingClose ? 'CLOSE_PENDING' : reasons.length ? 'CLOSE' : 'HOLD';
+      const robinhood = broker.venue === 'robinhood';
       return {
         proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,
         spot, quoteNote: spot === null ? 'Fresh stock quote unavailable; invalidation not checked' : undefined,
         action, reasons,
-        next: action === 'CLOSE' ? `npm run swing -- paper-preview ${plan.id} close`
-          : action === 'CLOSE_PENDING' ? 'Check the close ticket with paper-status before any new close preview'
-          : action === 'RECONCILE' ? 'Filled entry but no matching paper position; check the Tradier sandbox account'
-          : null
+        next: action === 'CLOSE'
+          ? `npm run swing -- ${robinhood ? `ticket ${plan.id} close --snapshot <file>` : `paper-preview ${plan.id} close`}`
+          : action === 'CLOSE_PENDING'
+            ? `Check the close ticket with ${robinhood ? 'order-status' : 'paper-status'} before any new close ${robinhood ? 'ticket' : 'preview'}`
+            : action === 'RECONCILE'
+              ? (robinhood
+                ? 'Filled entry but no matching Robinhood position in the snapshot; check the Agentic account'
+                : 'Filled entry but no matching paper position; check the Tradier sandbox account')
+              : null
       };
     })
   };

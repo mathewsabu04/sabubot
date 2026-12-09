@@ -6,21 +6,23 @@ The implementation has two separate pipelines:
 
 `approved Google Sheet rows → Signal Sub-agent → Summary Sub-agent → JSON and Markdown analysis report`
 
-The analysis report sets **no BUY / SELL / NO ACTION label**. Jev will make that
-call later (`docs/jev-plan.md`, not built yet). The options swing workflow below
-needs a call or put direction, so it is **paused** until Jev supplies one. When
-it runs, it trades through the Robinhood Trading MCP, with every order confirmed
+The analysis report sets **no BUY / SELL / NO ACTION label**. That call belongs to
+Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agent
+(`grok-bot/jev.md`, `docs/jev-plan.md`). It saves its labels next to the report in
+`jev/labels.json` and needs a TypeSafe API key before it can run. The options swing
+workflow below takes its direction from that file: a final BUY screens calls, a final
+SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP, with every order confirmed
 by Mathew in the Robinhood app.
 
-## Personal Discord workflow
-
-This project owns the personal research and analysis agents used through Discord.
-Run `npm run trading-agents` for the existing combined workflow described below.
+Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
+on the Mac in the run folders. The agents run through the Claude Code skills or
+the Grok Bot agents in `grok-bot/`.
 
 ## Setup
 
 1. Copy `config/accounts.example.json` to the ignored `config/accounts.json` and add X handles.
-2. Log into X once in the dedicated research Chrome profile used by the shared Hermes scraper.
+2. Log into X once in the dedicated research Chrome profile used by the shared X scraper
+   (`hermes/bot/x-scrape.mjs`; the folder name is historical, it doesn't use Hermes).
 3. Create an `Approved Posts` tab in the destination Google Sheet.
 4. Share the Sheet with a Google service-account email, then set:
 
@@ -34,20 +36,6 @@ GOOGLE_SERVICE_ACCOUNT_JSON=<absolute path to service-account JSON>
 The research and analysis npm commands load these settings from the ignored `.env`
 file when present. A Sheet ID alone does not provide API authentication; browser
 handoffs still require verification in the signed-in Sheet.
-
-## One-command workflow
-
-Run both agents end to end with:
-
-```text
-npm run trading-agents
-```
-
-This launches Hermes to execute the required Research filtering/ranking and Analysis
-Signal and Summary sub-agents in sequence. The command uses safe Research
-Agent dry-run finalization, passes that local research run directly to the Analysis
-Agent, and posts the finalized summary to a new daily Discord thread. It never
-executes trades.
 
 ## Research workflow
 
@@ -80,7 +68,7 @@ The Analysis Agent reads the configured `Approved Posts` Google Sheet by default
 ```text
 npm run analysis -- collect
 npm run analysis -- signals --run <analysis-run-id>
-npm run analysis -- finalize --run <analysis-run-id> --discord
+npm run analysis -- finalize --run <analysis-run-id>
 ```
 
 To replay one local Research Agent run instead of reading the Sheet:
@@ -97,7 +85,7 @@ Signal scores each stock impact's direction, 0–5 strength, and whether a prima
 source confirms it. The Summary Sub-agent then writes, per ticker, the exact news,
 the key evidence, the risks and gaps, and a plain-words assessment of what the
 evidence shows. The report sets no BUY / SELL / NO ACTION label and no call/put
-direction; Jev will make that call later.
+direction; the Jev Label agent sets the label separately (see below).
 
 The final artifacts are:
 
@@ -106,29 +94,30 @@ outputs/analysis-runs/<run-id>/analysis-report.json
 outputs/analysis-runs/<run-id>/analysis-report.md
 ```
 
-Passing `--discord` creates one new daily thread in Hermes' configured Discord
-home channel. The thread name uses `Daily Trading Summary — <date>`, and all
-tickers for the run are grouped inside it. Every ticker section shows the
-exact news and what happened, a canonical link to each source post, each
-signal's direction, strength, and confirmed flag, and the evidence assessment.
-Report generation still succeeds
-locally first; if thread creation or delivery fails, finalization exits with an
-error instead of claiming the summary was sent. Omit `--discord` for local
-validation or replay runs that should not post externally.
+Each ticker also gets its own file in `ticker-reports/`. Every ticker section
+shows the exact news and what happened, a link to each source post, each signal's
+direction, strength, and confirmed flag, and the evidence assessment.
+`finalize` only writes these files; it doesn't send them anywhere.
 
 Reports organize evidence for decision support. They never say buy, sell, or hold.
 
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
-> **Paused.** Screening needs a call or put direction, and that will come from
-> Jev, which is not built yet. Until then `npm run swing -- screen` and
-> `directions` refuse to run, so no proposal reaches Action. Exit checks and the
-> journal still work for anything already open.
+> **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker> --snapshot <file>`
+> reads `jev/labels.json` for that run: BUY screens calls, SELL screens puts, and it
+> refuses NO_ACTION, a missing label, or one under the 0.6 gate. With
+> `SWING_BROKER=robinhood` the snapshot is a Robinhood chain file; the CLI does not
+> price the proposal from Tradier.
+> `npm run swing -- directions <analysis-run-id>` is read-only and lists each
+> ticker's signals and the direction Jev's label gives. Proposals go to Action for
+> review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
+> message and his confirmation in the Robinhood app.
 
-Four Grok Bot agents run this workflow on the Mac that hosts this checkout:
-Trading Research, Trading Analysis, Trading Action, and a read-only technical
+Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
+Trading Research, Trading Analysis, Trading Action, a read-only technical
 analysis agent that Trading Analysis asks for a chart read on every ticker in
-each run. They pass run, proposal, and ticket IDs to each other in
+each run, and Jev Label, which asks TypeSafe's Jev for each ticker's label (no
+Robinhood or X connector). They pass run, proposal, and ticket IDs to each other in
 private handoff messages. Agent instructions to paste into Grok Bot are in
 `grok-bot/`.
 
@@ -178,20 +167,33 @@ place orders.
 
 2. **Analysis** runs `npm run analysis -- collect --research-run <id>` and the
    sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
-   agent for a chart read on every ticker and sends you the report with the
-   reads. **It stops there until Jev exists.** Once Jev supplies a call or put
-   direction, Analysis captures a Robinhood snapshot for that ticker and
-   screens it:
+   agent for a chart read on every ticker, saves each read as
+   `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json`, sends you the
+   report with the reads, and hands the run ID to **Jev Label**. Jev Label asks
+   Jev for each ticker's label, applies the 0.6 close-call rule, saves
+   `jev/labels.json` in the run folder, and sends you and Analysis the labels.
+   For each ticker labeled BUY or SELL, Analysis captures a Robinhood snapshot and
+   screens it (the direction comes from the label; NO_ACTION tickers are skipped).
+   With `SWING_BROKER=robinhood`, both commands require that snapshot. The CLI
+   prices bid, ask, open interest, volume, Greeks, and `asOf` from the file and
+   does not call Tradier. A missing file, or a missing or stale quote, is a
+   `BLOCKED` error.
 
    ```sh
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
-   npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url>
+   npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url> --snapshot <snapshot.json>
    ```
 
-   Screening keeps standard contracts 30–60 days to expiration with a bid–ask
+   Screening keeps standard contracts 60–120 days to expiration with a bid–ask
    spread at most 20% of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. `propose` refuses exits more than 14
-   days out and holds that span earnings.
+   requires quotes under 30 minutes old. The saved proposal's `feed` is
+   `Robinhood, quote as of <ISO timestamp>`, using the option quote's own
+   timestamp (`updated_at` on the Robinhood quote). It also records `spot` from
+   the Robinhood stock quote used for the invalidation check. `propose` refuses exits more
+   than 60 days out, holds that span earnings, and an invalidation on the wrong
+   side of the stock quote. The ticket is still one contract, capped by
+   `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
+   short summary) to Action for review and ticket prep only.
 
 3. **Action** captures a fresh snapshot and builds the order ticket:
 
@@ -237,7 +239,9 @@ place orders.
   "quotes":    [ { "symbol": "NVDA", "last": 181.2, "asOf": "<ISO time>" } ],
   "options":   [ { "underlying": "NVDA", "expiration": "2027-01-15", "type": "call", "strike": 180,
                    "bid": 9.1, "ask": 9.4, "asOf": "<ISO time>", "openInterest": 5120, "volume": 830,
-                   "instrumentId": "<robinhood option instrument id>" } ],
+                   "instrumentId": "<robinhood option instrument id>",
+                   "greeks": { "delta": 0.52, "gamma": 0.02, "theta": -0.05, "vega": 0.12, "rho": 0.03,
+                               "impliedVolatility": 0.41 } } ],
   "expirations": { "NVDA": ["2027-01-08", "2027-01-15"] },
   "history":   { "NVDA": [ { "date": "2026-11-30", "close": 180.4 } ] },
   "positions": [ { "contract": "NVDA270115C00180000", "quantity": 1 } ],
@@ -245,21 +249,44 @@ place orders.
                    "status": "filled", "filledPrice": 9.35, "filledQuantity": 1 } ] }
 ```
 
-Map fields from `get_equity_quotes`, `get_option_chains`/`get_option_instruments`,
-`get_option_quotes`, `get_portfolio` (buying power for the Agentic account),
-`get_option_positions`, `get_option_orders`, and `get_equity_historicals` /
-`get_option_historicals`. Contracts use OCC symbols
-(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` must be the time
-the agent read that quote; stale quotes fail the checks. Order statuses accepted:
-queued, unconfirmed, confirmed, open, pending, partially_filled, filled,
-cancelled, rejected, failed, expired.
+Map fields from the Robinhood MCP, copying numbers exactly. Do not fill them
+from Tradier.
+
+- `get_option_chains` (`underlying_symbol`) supplies `expirations`. Keep dates
+  60–120 days out.
+- `get_option_instruments` (`chain_id` or `chain_symbol`, `expiration_dates`,
+  `type`, `state=active`) supplies each option's `underlying` (`chain_symbol`),
+  `expiration`, `type`, `strike`, and `instrumentId` (`id`).
+- `get_option_quotes` (`instrument_ids`, batches of 20) supplies `bid`
+  (`quote.bid_price`), `ask` (`quote.ask_price`), `asOf` (`quote.updated_at`),
+  `openInterest` (`quote.open_interest`), `volume` (`quote.volume`), and
+  `greeks` (`delta`, `gamma`, `theta`, `vega`, `rho`, and `impliedVolatility`
+  from `quote.implied_volatility`).
+- `get_equity_quotes` supplies `quotes[].last`: whichever of
+  `quote.last_trade_price` and `quote.last_non_reg_trade_price` has the later
+  venue timestamp. `quotes[].asOf` is that timestamp.
+- `get_equity_historicals` (daily bars, last 45 days) supplies `history`.
+- `get_portfolio` supplies `buyingPower` for the Agentic account.
+  `get_option_positions` and `get_option_orders` supply `positions` and `orders`.
+
+Contracts use OCC symbols
+(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` is the quote
+timestamp above, not the moment the file was written and not a 15-minute delay.
+`capturedAt` is when the file was written. Quotes older than 30 minutes fail
+the checks. With `SWING_BROKER=robinhood`, a missing snapshot or a missing or
+stale quote fails with `BLOCKED` and the CLI does not call Tradier. Order
+statuses accepted: queued, unconfirmed, confirmed, open, pending,
+partially_filled, filled, cancelled, rejected, failed, expired.
 
 ### Tradier sandbox (optional, paper only)
 
-Without `--snapshot` (and without `SWING_BROKER=robinhood`), the same commands
-use the Tradier sandbox with `TRADIER_SANDBOX_TOKEN` and
-`TRADIER_SANDBOX_ACCOUNT_ID`; paper tickets then use `paper-preview`, an
-interactive `paper-approve`, and `paper-submit`.
+Without `--snapshot`, and only when `SWING_BROKER` is not `robinhood`, the same
+commands use the Tradier sandbox with `TRADIER_SANDBOX_TOKEN` and
+`TRADIER_SANDBOX_ACCOUNT_ID`. That feed is delayed 15 minutes and has no Greeks;
+a proposal priced from it keeps `feed` set to `Tradier sandbox, 15-minute delay, Greeks unavailable`.
+Paper tickets then use `paper-preview`, an interactive `paper-approve`, and
+`paper-submit`. When `SWING_BROKER=robinhood`, `screen` and `propose` never take
+this path: they require `--snapshot` and fail `BLOCKED` instead of calling Tradier.
 
 ## Verification
 
