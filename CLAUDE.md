@@ -86,7 +86,8 @@ before running a job. Run npm commands from `workspace-code/trading-agent-v2/`.
   sets no BUY / SELL / NO ACTION label. The Jev Label Grok Bot agent
   (`grok-bot/jev.md`, `docs/jev-plan.md`) asks TypeSafe's Jev for it and saves
   `jev/labels.json` beside the report; it needs a TypeSafe key, and no CLI code
-  calls Jev. The options swing screen stays paused. Use
+  calls Jev. The options swing screen runs only on tickers Jev labeled BUY
+  (call) or SELL (put); it refuses NO_ACTION or a missing label. Use
   `collect --research-run <id>` to replay one local research run instead of
   reading the Sheet. Reports land in `outputs/analysis-runs/<run-id>/`.
 
@@ -124,8 +125,9 @@ without Mathew asking.
 - **Needs the Mac awake.** Collection drives a local Chrome profile, so a cloud
   schedule hits a login wall.
 - **Options swing workflow trades through Robinhood, confirmed by Mathew.**
-  Paused until a Jev label can supply a call/put direction (not built; screening
-  refuses to run). The
+  Switched on 2026-12-09 (Mathew's go-ahead): `npm run swing -- screen` takes
+  call for a Jev BUY and put for a Jev SELL from the saved `jev/labels.json`,
+  and refuses NO_ACTION, a missing label, or one under the 0.6 gate. The
   Grok Bot Trading Action agent places single-leg option orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
   `place <ticket-id>` and then confirms the order in the Robinhood app (Trade
