@@ -116,10 +116,11 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
 Trading Research, Trading Analysis, Trading Action, a read-only technical
 analysis agent that Trading Analysis asks for a chart read on every ticker in
-each run, and Jev Label, which asks TypeSafe's Jev for each ticker's label (no
-Robinhood or X connector). They pass run, proposal, and ticket IDs to each other in
-private handoff messages. Agent instructions to paste into Grok Bot are in
-`grok-bot/`.
+each run, and Jev Label, which asks TypeSafe's Jev for each ticker's label (its
+rules allow no Robinhood or X tools). They pass run, proposal, and ticket IDs to each
+other in private handoff messages. Each agent reads its rules from its file in
+`grok-bot/`; Grok Bot has no instructions box, and every agent shares your
+connectors (see `grok-bot/SETUP.md`).
 
 The Robinhood Trading MCP (`https://agent.robinhood.com/mcp/trading`) is
 connected to the Grok Bot agents, not to this CLI. Whenever a step needs
