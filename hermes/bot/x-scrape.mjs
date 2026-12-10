@@ -39,7 +39,7 @@ const ADDITIONAL_TRUSTED_ROSTER = ['aleabitoreddit', 'amitisinvesting'];
 // still happen downstream.
 const AI_LAB_AND_COMPANY_ROSTER = [
   'OpenAI', 'AnthropicAI', 'claudeai', 'GoogleDeepMind', 'GeminiApp',
-  'AIatMeta', 'spacexai', 'grok', 'MistralAI', 'cohere', 'Alibaba_Qwen',
+  'AIatMeta', 'SpaceXSI', 'grok', 'MistralAI', 'cohere', 'Alibaba_Qwen',
   'Kimi_Moonshot', 'HuggingFace', 'nvidia', 'AMD',
 ];
 

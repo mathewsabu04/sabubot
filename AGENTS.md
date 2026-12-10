@@ -22,7 +22,7 @@ them.
 - `projects/index.md`: project registry and discovery map
 - `projects/<project-id>.md`: stable profiles for each connected project (`hermes`, `memory`, `trading-agent`)
 - `workspace-code/trading-agent-v2/`: evidence-producing trading-research and analysis workflows
-- `hermes/bot/x-scrape.mjs`: shared X scraper used by trading-agent-v2; Hermes itself is an external agent installed outside the repo (`hermes` CLI)
+- `hermes/bot/x-scrape.mjs`: shared X scraper used by trading-agent-v2 (folder name is historical; trading-agent-v2 doesn't use the Hermes agent or Discord)
 - `wiki/`: durable linked knowledge
 - `skills/`: reusable procedures
 - `outputs/`: reviewable deliverables

@@ -1012,3 +1012,27 @@ second-half individual-subscriber ARR growth, Q2 opex growth of **17%**, roughly
 flat GAAP net income, and disclosed CFO/CEO transitions. No ecosystem-map layer
 was changed; the next catalyst is company-verified Q3 earnings on 2026-09-10
 after market.
+
+## [2026-08-27] lint | Retire legacy trading-agent implementation
+
+Removed the obsolete `workspace-code/trading-agent/` implementation from live
+routing after the v2 replacement became the active codebase. Updated
+[[Trading Research Agent]] and the wiki index to describe the surviving v2
+research and analysis pipelines. Historical ingest entries and durable company
+dossiers were retained as provenance.
+
+## [2026-08-28] lint | Remove obsolete wiki pages
+
+Removed the `Hermes Dispatch` page, which documented the retired standalone Hermes
+implementation and legacy producer commands. Kept the company dossiers,
+ecosystem map, and weekly research intake because they contain unique sourced
+historical research even though Trading Agent v2 does not maintain them.
+
+## [2026-08-28] lint | Remove legacy dossier archive
+
+After user confirmation, removed the seven legacy company dossier pages for
+AMD, Adobe, Amazon, Microsoft, Nvidia, Oracle, and SpaceX, along with the AI
+Infrastructure Value Chain and Weekly X Research Intake 2026-08-01 pages.
+Trading Agent v2 does not read or maintain these pages. Collapsed the wiki
+index to the current workspace and v2 project pages; the append-only log retains
+the historical run record.
