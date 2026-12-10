@@ -8,7 +8,8 @@ import { planOption, repriceFromRobinhood, screenOptions } from './swing/plans.m
 import { jevDirection } from './swing/jev.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
-import { buildJournal, exitCheck } from './swing/review.mjs';
+import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
+import { decideStopReview, stopReviewRequest } from './swing/tracker.mjs';
 
 const root = process.cwd();
 const dir = resolve(root, 'state/swing-paper');
@@ -152,13 +153,50 @@ async function main() {
       return recordRobinhoodOrder({ dir, ticket: await loadTicket(id), orderId: args[0] });
     case 'exit-check':
       return exitCheck({ dir, broker: await broker() });
+    case 'stop-request': {
+      // Writes the Jev request shell for a stop review. Jev Label fills in the posts and chart read.
+      const plan = await loadPlan(id);
+      const folder = stopReviewDir(dir, plan.id);
+      if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
+      const attempt = await requireJson(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'No recorded entry order for this proposal');
+      const ticket = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
+      const request = stopReviewRequest({ plan, model: process.env.TYPESAFE_MODEL,
+        enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
+      await writeJsonAtomic(join(folder, 'jev-request.json'), request);
+      return { written: `state/swing-paper/stop-reviews/${plan.id}/jev-request.json`, ticker: plan.ticker,
+        enteredAt: request.state.enteredAt,
+        next: 'Jev Label fills approvedPosts, signalNotes, and chartRead, sends it, and saves jev-response.json beside it. Save the TA read as chart-read.json there too.' };
+    }
+    case 'stop-review': {
+      // Decides HOLD or SELL once per trade from the recovery math, Jev's answers, and TA's chart read.
+      const plan = await loadPlan(id);
+      const folder = stopReviewDir(dir, plan.id);
+      if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
+      const now = Date.now();
+      const check = await exitCheck({ dir, broker: await broker(), now });
+      const position = check.positions.find(item => item.proposalId === plan.id);
+      if (position?.action !== 'STOP_REVIEW') {
+        throw new Error(`No stop review: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}`);
+      }
+      const decision = decideStopReview({
+        plan, position, now,
+        recovery: position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' },
+        request: await readJson(join(folder, 'jev-request.json')),
+        response: await readJson(join(folder, 'jev-response.json')),
+        chart: await readJson(join(folder, 'chart-read.json'))
+      });
+      await writeJsonAtomic(join(folder, 'decision.json'), decision);
+      return { ...decision, next: decision.decision === 'SELL'
+        ? `Send Action Agent: close ${plan.id} (stop loss, review said sell). Action runs ticket ${plan.id} close --snapshot <file>.`
+        : 'No order. Report the hold and the checks to Mathew.' };
+    }
     case 'journal': {
       const journal = await buildJournal({ dir, broker: await broker() });
       await writeJsonAtomic(join(dir, 'journal.json'), journal);
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use evidence, directions, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, or journal (add --snapshot <file> for Robinhood)');
+      throw new Error('Use evidence, directions, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
   }
 }
 

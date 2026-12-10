@@ -1,0 +1,236 @@
+/**
+ * Tracker rules for open swing trades: the 40% stop, the 50% take profit, the -60% hard
+ * floor, the one-hold-per-trade stop review, and the recovery math behind it.
+ *
+ * Everything here is read-only. It decides HOLD or SELL from saved evidence; it never
+ * creates tickets or orders. Jev answers the judgment questions (label and new bad news),
+ * TA Agent supplies the chart read, and this code holds the truth table that combines them.
+ */
+
+const DAY = 86_400_000;
+const QUOTE_AGE = 30 * 60_000;
+const REVIEW_AGE = 24 * 3_600_000;
+const RISK_FREE_RATE = 0.04;
+
+export const STOP_LOSS_PCT = -40;
+export const TAKE_PROFIT_PCT = 50;
+export const HARD_FLOOR_PCT = -60;
+export const JEV_GATE = 0.6;
+export const BAD_NEWS_MAX = 0.3;
+
+const round = (value, places = 2) => Number.isFinite(value) ? Number(value.toFixed(places)) : null;
+const days = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY;
+const quoteTime = value => !Number.isFinite(value) || value <= 0 ? NaN : value < 1e12 ? value * 1000 : value;
+
+/** The option's bid (what one contract would sell for) if the quote is fresh, else null. */
+export function freshOptionQuote(quote, now) {
+  const asOf = Math.min(quoteTime(quote?.bid_date), quoteTime(quote?.ask_date));
+  if (!Number.isFinite(asOf) || now - asOf > QUOTE_AGE || asOf > now + 60_000) return null;
+  if (!Number.isFinite(quote.bid) || !Number.isFinite(quote.ask) || quote.bid < 0 || quote.ask < quote.bid) return null;
+  return { bid: quote.bid, ask: quote.ask, mid: (quote.bid + quote.ask) / 2, asOf: new Date(asOf).toISOString() };
+}
+
+/** Gain or loss on the option, from the entry fill to the current bid, as a percent. */
+export const pnlPct = (entry, bid) => Number.isFinite(entry) && entry > 0 && Number.isFinite(bid)
+  ? round((bid / entry - 1) * 100, 1) : null;
+
+/** Which of the stop, floor, and target rules the current gain or loss trips. */
+export function priceReasons(pct, { held = false } = {}) {
+  if (pct === null) return [];
+  if (pct >= TAKE_PROFIT_PCT) return ['TAKE_PROFIT'];
+  if (pct <= HARD_FLOOR_PCT) return ['HARD_FLOOR'];
+  if (pct <= STOP_LOSS_PCT && !held) return ['STOP_LOSS'];
+  return [];
+}
+
+// Standard normal CDF (Abramowitz and Stegun 7.1.26, error under 1.5e-7).
+function normCdf(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const erf = 1 - poly * Math.exp(-(x * x) / 2);
+  return x >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}
+
+/** Black-Scholes value of one share's worth of a European option (an estimate for U.S. options). */
+export function optionValue({ type, spot, strike, years, vol, rate = RISK_FREE_RATE }) {
+  if (years <= 0 || vol <= 0) return Math.max(0, type === 'call' ? spot - strike : strike - spot);
+  const d1 = (Math.log(spot / strike) + (rate + vol * vol / 2) * years) / (vol * Math.sqrt(years));
+  const d2 = d1 - vol * Math.sqrt(years);
+  const discount = strike * Math.exp(-rate * years);
+  return type === 'call'
+    ? spot * normCdf(d1) - discount * normCdf(d2)
+    : discount * normCdf(-d2) - spot * normCdf(-d1);
+}
+
+function bisect(f, low, high, steps = 100) {
+  let fLow = f(low);
+  if (fLow * f(high) > 0) return null;
+  for (let i = 0; i < steps; i += 1) {
+    const mid = (low + high) / 2;
+    const fMid = f(mid);
+    if (fLow * fMid <= 0) high = mid;
+    else { low = mid; fLow = fMid; }
+  }
+  return (low + high) / 2;
+}
+
+/** Volatility that makes the model value match the option's current mid price. */
+export function impliedVol({ type, spot, strike, years, price }) {
+  if (!(price > 0) || !(years > 0)) return null;
+  return bisect(vol => optionValue({ type, spot, strike, years, vol }) - price, 0.01, 5);
+}
+
+/**
+ * Recovery math for a stop review: how far the stock must move by the planned exit date for
+ * the option to be worth its entry price again, compared with one standard deviation of the
+ * stock's expected move over that time (from the option's own implied volatility).
+ */
+export function recoveryCheck({ plan, entry, spot, mid, today }) {
+  const toExit = days(today, plan.exitDate);
+  const nowYears = days(today, plan.expiration) / 365;
+  const exitYears = days(plan.exitDate, plan.expiration) / 365;
+  const base = { daysToExit: toExit, entry, spot, mid: round(mid, 3) };
+  if (!(toExit > 0) || !(spot > 0)) return { ...base, passes: false, reason: 'No time left before the planned exit date' };
+  const vol = impliedVol({ type: plan.type, spot, strike: plan.strike, years: nowYears, price: mid });
+  if (vol === null) return { ...base, passes: false, reason: 'Implied volatility could not be worked out from the quote' };
+  const target = bisect(price => optionValue({ type: plan.type, spot: price, strike: plan.strike, years: exitYears, vol }) - entry,
+    spot * 0.2, spot * 5);
+  if (target === null) return { ...base, impliedVol: round(vol, 3), passes: false, reason: 'No stock price within reach gets the option back to its entry price' };
+  const requiredMovePct = (target / spot - 1) * 100;
+  const expectedMovePct = vol * Math.sqrt(toExit / 365) * 100;
+  const needed = plan.type === 'call' ? requiredMovePct : -requiredMovePct;
+  const passes = needed <= expectedMovePct;
+  return {
+    ...base, impliedVol: round(vol, 3), breakEvenStockPrice: round(target),
+    requiredMovePct: round(requiredMovePct, 1), expectedMovePct: round(expectedMovePct, 1), passes,
+    reason: passes
+      ? `The stock needs a ${round(Math.abs(requiredMovePct), 1)}% move by ${plan.exitDate}; a typical move by then is about ${round(expectedMovePct, 1)}%`
+      : `The stock needs a ${round(Math.abs(requiredMovePct), 1)}% move by ${plan.exitDate}, more than the typical ${round(expectedMovePct, 1)}% move by then`
+  };
+}
+
+// ---- Jev questions for a stop review. All wording lives here; stop-review refuses a request that differs. ----
+
+// The same label question Jev Label asks for new trades (grok-bot/jev.md). A stop review asks
+// it again on today's news and chart: would this still be a new trade in the same direction?
+const LABEL_QUESTION = {
+  type: 'choice',
+  instructions: 'Based on `approvedPosts`, `signalNotes` and `chartRead`, which label fits this stock for a new swing trade held about 2 to 8 weeks (`holdingPeriod`)? Posts can be up to 14 days old; compare `publishedAt` with `asOf`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.',
+  criteria: {
+    BUY: "The approved posts report confirmed news that should help the company's business over the next several weeks, and the daily trend in the chart read is not clearly bearish.",
+    SELL: "The approved posts report confirmed news that should hurt the company's business over the next several weeks, and the daily trend in the chart read is not clearly bullish.",
+    NO_ACTION: 'The news is unconfirmed, mixed or minor, the news and the daily trend clearly point in opposite directions, or there is no chart data.'
+  }
+};
+
+function badNewsQuestion(type) {
+  const [effect, example] = type === 'call'
+    ? ['hurt', 'a lost customer, a cut forecast, or a new export restriction']
+    : ['help', 'a large new customer, a raised forecast, or a lifted restriction'];
+  return {
+    type: 'noul',
+    instructions: `Does a post in \`approvedPosts\` published after \`enteredAt\` report confirmed news that should ${effect} the company's business over the next several weeks?`,
+    criteria: {
+      true: `A post published after \`enteredAt\` reports confirmed news, such as ${example}, that should ${effect} the company's business over the next several weeks.`,
+      false: `Every post published after \`enteredAt\` reports news that is unconfirmed, minor, or points the other way, or no post was published after \`enteredAt\`.`
+    }
+  };
+}
+
+export const stopReviewQuestions = type => ({ label: LABEL_QUESTION, newBadNews: badNewsQuestion(type) });
+
+/** The Jev request shell for a stop review. Jev Label fills approvedPosts, signalNotes, and chartRead. */
+export function stopReviewRequest({ plan, model, enteredAt, now }) {
+  if (!model || /-latest$/.test(model)) throw new Error('Set TYPESAFE_MODEL in .env to a pinned Jev model, never -latest');
+  return {
+    model,
+    state: {
+      ticker: plan.ticker,
+      asOf: new Date(now).toISOString(),
+      holdingPeriod: 'swing trade held about 2 to 8 weeks',
+      enteredAt,
+      approvedPosts: [],
+      signalNotes: [],
+      chartRead: 'no chart data'
+    },
+    questions: stopReviewQuestions(plan.type)
+  };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function jevCheck({ plan, request, response, now }) {
+  if (!request || !response) return { passes: false, reason: 'Jev request or response file is missing' };
+  if (request.state?.ticker !== plan.ticker) return { passes: false, reason: 'Jev request is for a different ticker' };
+  if (!same(request.questions, stopReviewQuestions(plan.type))) {
+    return { passes: false, reason: 'Jev request questions differ from the stop-review wording' };
+  }
+  const asOf = Date.parse(request.state?.asOf);
+  if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
+    return { passes: false, reason: 'Jev request is more than a day old' };
+  }
+  if (!Array.isArray(request.state?.approvedPosts) || !request.state.approvedPosts.length) {
+    return { passes: false, reason: 'Jev request has no approved posts to judge' };
+  }
+  const label = response.answers?.label;
+  const news = response.answers?.newBadNews;
+  const probs = label?.probabilities;
+  if (label?.type !== 'choice' || !['BUY', 'SELL', 'NO_ACTION'].every(key => Number.isFinite(probs?.[key])) ||
+      news?.type !== 'noul' || !Number.isFinite(news.noul)) {
+    return { passes: false, reason: 'Jev response is missing the label or the news answer' };
+  }
+  const top = Object.entries(probs).sort((a, b) => b[1] - a[1])[0];
+  const finalLabel = top[1] >= JEV_GATE ? top[0] : 'NO_ACTION';
+  const wanted = plan.type === 'call' ? 'BUY' : 'SELL';
+  const labelPasses = finalLabel === wanted;
+  const newsPasses = news.noul < BAD_NEWS_MAX;
+  return {
+    passes: labelPasses && newsPasses, finalLabel, wanted, probabilities: probs, newBadNews: news.noul,
+    reason: [
+      labelPasses ? `Jev still says ${wanted} (${probs[wanted]})` : `Jev says ${finalLabel}, not ${wanted}`,
+      newsPasses ? `no new bad news (${news.noul})` : `new bad news is possible or likely (${news.noul})`
+    ].join('; ')
+  };
+}
+
+function chartCheck({ plan, chart, now }) {
+  if (!chart) return { passes: false, reason: 'Chart read file is missing' };
+  const asOf = Date.parse(chart.asOf);
+  if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
+    return { passes: false, reason: 'Chart read is more than a day old' };
+  }
+  const wanted = plan.type === 'call' ? 'bullish' : 'bearish';
+  const leanPasses = chart.swingLean === wanted;
+  const levelPasses = chart.keyLevelHolds === true;
+  return {
+    passes: leanPasses && levelPasses, swingLean: chart.swingLean ?? null, keyLevel: chart.keyLevel ?? null,
+    keyLevelHolds: chart.keyLevelHolds ?? null,
+    reason: [
+      leanPasses ? `TA swing lean is ${wanted}` : `TA swing lean is ${chart.swingLean ?? 'missing'}, not ${wanted}`,
+      levelPasses ? `the key ${plan.type === 'call' ? 'support' : 'resistance'} level holds` : `the key ${plan.type === 'call' ? 'support' : 'resistance'} level does not hold or is missing`
+    ].join('; ')
+  };
+}
+
+/**
+ * The stop-review truth table. HOLD only when every check passes; any failure or missing
+ * piece is SELL. The thesis check (invalidation price) is already enforced by the exit check,
+ * which never offers a review once the thesis is invalidated.
+ */
+export function decideStopReview({ plan, position, recovery, request, response, chart, now }) {
+  const checks = {
+    recovery,
+    jev: jevCheck({ plan, request, response, now }),
+    chart: chartCheck({ plan, chart, now })
+  };
+  const hold = Object.values(checks).every(check => check.passes === true);
+  return {
+    proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
+    decision: hold ? 'HOLD' : 'SELL', decidedAt: new Date(now).toISOString(),
+    pnlPct: position.pnlPct, entry: position.entry, bid: position.bid, spot: position.spot,
+    checks,
+    note: hold
+      ? `Held once. From now on this trade sells at ${HARD_FLOOR_PCT}%, the invalidation price, the exit date, or near expiration; the ${STOP_LOSS_PCT}% stop no longer applies.`
+      : 'Sell: send the close to Action Agent.'
+  };
+}
