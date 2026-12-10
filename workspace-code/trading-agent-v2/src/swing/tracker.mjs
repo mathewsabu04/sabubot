@@ -113,7 +113,7 @@ export function recoveryCheck({ plan, entry, spot, mid, today }) {
 
 // The same label question Jev Label asks for new trades (grok-bot/jev.md). A stop review asks
 // it again on today's news and chart: would this still be a new trade in the same direction?
-const LABEL_QUESTION = {
+export const LABEL_QUESTION = {
   type: 'choice',
   instructions: 'Based on `approvedPosts`, `signalNotes` and `chartRead`, which label fits this stock for a new swing trade held about 2 to 8 weeks (`holdingPeriod`)? Posts can be up to 14 days old; compare `publishedAt` with `asOf`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.',
   criteria: {
