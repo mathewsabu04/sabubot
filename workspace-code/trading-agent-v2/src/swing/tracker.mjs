@@ -123,13 +123,13 @@ const LABEL_QUESTION = {
   }
 };
 
-function badNewsQuestion(type) {
+export function badNewsQuestion(type, field = 'approvedPosts') {
   const [effect, example] = type === 'call'
     ? ['hurt', 'a lost customer, a cut forecast, or a new export restriction']
     : ['help', 'a large new customer, a raised forecast, or a lifted restriction'];
   return {
     type: 'noul',
-    instructions: `Does a post in \`approvedPosts\` published after \`enteredAt\` report confirmed news that should ${effect} the company's business over the next several weeks?`,
+    instructions: `Does a post in \`${field}\` published after \`enteredAt\` report confirmed news that should ${effect} the company's business over the next several weeks?`,
     criteria: {
       true: `A post published after \`enteredAt\` reports confirmed news, such as ${example}, that should ${effect} the company's business over the next several weeks.`,
       false: `Every post published after \`enteredAt\` reports news that is unconfirmed, minor, or points the other way, or no post was published after \`enteredAt\`.`

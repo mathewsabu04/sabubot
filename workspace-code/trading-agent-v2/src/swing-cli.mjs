@@ -9,7 +9,12 @@ import { jevDirection } from './swing/jev.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
-import { decideStopReview, stopReviewRequest } from './swing/tracker.mjs';
+import { decideStopReview, freshOptionQuote, stopReviewRequest } from './swing/tracker.mjs';
+import {
+  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, healthDir, healthRecovery, healthRequest,
+  latestChartRead, latestLabel, newsCheck, postsSinceEntry, previousHealth, recentRead
+} from './swing/health.mjs';
+import { dateOnly } from './swing/plans.mjs';
 
 const root = process.cwd();
 const dir = resolve(root, 'state/swing-paper');
@@ -190,13 +195,69 @@ async function main() {
         ? `Send Action Agent: close ${plan.id} (stop loss, review said sell). Action runs ticket ${plan.id} close --snapshot <file>.`
         : 'No order. Report the hold and the checks to Mathew.' };
     }
+    case 'health-request': {
+      // Gathers every filtered post about the stock since entry and writes today's Jev health request.
+      const plan = await loadPlan(id);
+      const now = Date.now();
+      const today = dateOnly(now);
+      const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
+      const posts = await postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt });
+      const request = healthRequest({ plan, company, model: process.env.TYPESAFE_MODEL, enteredAt, posts, now });
+      if (!request) return { ticker: plan.ticker, enteredAt, posts: 0, next: 'No news since entry; skip Jev and run health.' };
+      const path = join(healthDir(dir, plan.id), `${today}-jev-request.json`);
+      await writeJsonAtomic(path, request);
+      return { written: `state/swing-paper/health/${plan.id}/${today}-jev-request.json`, ticker: plan.ticker, enteredAt,
+        posts: posts.length, next: `Jev Label sends it and saves ${today}-jev-response.json beside it; then run health.` };
+    }
+    case 'health': {
+      // Today's green / yellow / red health check for one open trade. Red sells.
+      const plan = await loadPlan(id);
+      const now = Date.now();
+      const today = dateOnly(now);
+      const folder = healthDir(dir, plan.id);
+      const saved = await readJson(join(folder, `${today}.json`));
+      if (saved?.color === 'RED') return { ...saved, next: `Already RED today. Send Action Agent: close ${plan.id}.` };
+      const activeBroker = await broker();
+      const check = await exitCheck({ dir, broker: activeBroker, now });
+      const position = check.positions.find(item => item.proposalId === plan.id);
+      if (position?.action !== 'HOLD') {
+        throw new Error(`No health check: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}. Handle that first.`);
+      }
+      const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
+      const [posts, label, previous, history, quotes, read] = await Promise.all([
+        postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt }),
+        latestLabel({ root, plan, enteredAt }),
+        previousHealth(dir, plan.id, today),
+        activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
+        activeBroker.quotes(plan.contract),
+        latestChartRead({ root, dir, plan })
+      ]);
+      const option = freshOptionQuote(quotes.find(quote => quote.symbol === plan.contract), now);
+      const bars = [...history].sort((a, b) => a.date.localeCompare(b.date));
+      // TA Agent's read when it is from today or the last trading day; code otherwise.
+      const code = position.spot === null ? null : chartCheck({ type: plan.type, bars, spot: position.spot, today });
+      const chart = code === null
+        ? { source: 'none', daily: { trend: null }, weekly: { trend: null }, rsi: {}, levels: {}, key: { level: null, broken: null, near: null } }
+        : recentRead(read, today) ? chartFromRead({ type: plan.type, read, code, bars, spot: position.spot, today }) : code;
+      const result = decideHealth({
+        plan, position, now, label, previous, chart,
+        news: newsCheck({ plan, posts, now,
+          request: await readJson(join(folder, `${today}-jev-request.json`)),
+          response: await readJson(join(folder, `${today}-jev-response.json`)) }),
+        recovery: healthRecovery({ plan, position, mid: option?.mid, today })
+      });
+      await writeJsonAtomic(join(folder, `${today}.json`), result);
+      return { ...result, next: result.color === 'RED'
+        ? `Send Action Agent: close ${plan.id} (health check RED: ${result.red.join(', ')}).`
+        : result.color === 'YELLOW' ? 'No order. Tell Mathew why it is yellow; ask TA Agent for a full chart read.' : 'No order.' };
+    }
     case 'journal': {
       const journal = await buildJournal({ dir, broker: await broker() });
       await writeJsonAtomic(join(dir, 'journal.json'), journal);
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use evidence, directions, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
+      throw new Error('Use evidence, directions, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
   }
 }
 
