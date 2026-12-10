@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000;
+// The Action agent's per-trade cap, the same $300 as SWING_MAX_DEBIT_USD in .env.
+// One contract costs its planned limit (the ask, rounded to cents) times 100.
+export const MAX_DEBIT_PER_TRADE = 300;
+export const oneContractCost = ask => Math.round(Math.round(ask * 100) / 100 * 100);
+export const NO_CONTRACT_UNDER_CAP = `No contract under the $${MAX_DEBIT_PER_TRADE} cap`;
 export const TRADIER_FEED = 'Tradier sandbox, 15-minute delay, Greeks unavailable';
 export const robinhoodFeed = asOf => `Robinhood, quote as of ${asOf}`;
 export const dateOnly = milliseconds => new Date(milliseconds).toISOString().slice(0, 10);
@@ -79,7 +84,7 @@ export async function screenOptions({ broker, report, summary, type, now = Date.
   }
   const chains = await Promise.all(dates.map(date => broker.chain(ticker, date)));
   let sawFresh = false;
-  const candidates = chains.flatMap((chain, index) => chain.flatMap(option => {
+  const ranked = chains.flatMap((chain, index) => chain.flatMap(option => {
     const expiration = dates[index];
     const occDate = expiration.replaceAll('-', '').slice(2);
     const occType = type === 'call' ? 'C' : 'P';
@@ -96,11 +101,14 @@ export async function screenOptions({ broker, report, summary, type, now = Date.
     return [toCandidate(option, expiration, {
       bid: described.bid, ask: described.ask, asOf: described.asOf, spread: described.spread
     })];
-  })).sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot) || a.spread - b.spread).slice(0, 8);
+  })).sort((a, b) => Math.abs(a.strike - spot) - Math.abs(b.strike - spot) || a.spread - b.spread);
+  const affordable = ranked.filter(option => oneContractCost(option.ask) <= MAX_DEBIT_PER_TRADE);
+  const candidates = affordable.slice(0, 8);
   if (!candidates.length) {
     if (robinhood && !sawFresh) {
       throw new Error(`BLOCKED: Robinhood option quotes for ${ticker} are missing or stale. Refusing to use Tradier.`);
     }
+    if (ranked.length) return { ...base, status: 'PASS', reason: NO_CONTRACT_UNDER_CAP };
     return { ...base, status: 'PASS', reason: 'No contract passed the expiration, liquidity, and quote checks' };
   }
 
@@ -170,6 +178,9 @@ export function planOption(screen, { contract, exitDate, invalidation, earningsD
     if (earnings >= today && earnings <= exit) throw new Error('PASS: earnings fall within the holding period');
   }
   const limit = Math.round(selected.ask * 100) / 100;
+  if (oneContractCost(selected.ask) > MAX_DEBIT_PER_TRADE) {
+    throw new Error(`PASS: ${selected.contract} costs $${oneContractCost(selected.ask)} for one contract, over the $${MAX_DEBIT_PER_TRADE} per-trade cap`);
+  }
   return {
     id: randomUUID(), analysisRunId: screen.analysisRunId, researchRunId: screen.researchRunId,
     ticker: screen.ticker, type: screen.type, evidence: screen.evidence, rationale: screen.rationale,

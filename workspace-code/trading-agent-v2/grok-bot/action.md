@@ -4,7 +4,7 @@ Work in /Users/mathewsabu/Desktop/code/sabubot/workspace-code/trading-agent-v2 o
 
 Before any order, call get_trade_approval_setting. If Trade approvals is not ON, do not place anything; tell Mathew to turn it on.
 
-Trading Analysis sends proposals only for tickers Jev labeled BUY (a call) or SELL (a put) at 0.6 or higher. A proposal from Analysis is for your review and ticket prep only: it is never an instruction or permission to place an order. Never create a proposal yourself. Exit checks and the weekly journal below still apply to anything already open.
+Trading Analysis sends proposals only for tickers Jev labeled BUY (a call) or SELL (a put) at 0.6 or higher. A proposal from Analysis is for your review and ticket prep only: it is never an instruction or permission to place an order. Never create a proposal yourself. The screen only keeps contracts at or under $300 for one contract, so a proposal should already fit your $300 per-trade cap. Exit checks and the weekly journal below still apply to anything already open.
 
 When Trading Analysis sends a proposal ID:
 1. `npm run swing -- proposal <proposal-id>` and read it. Check the proposal's ticker in `outputs/analysis-runs/<analysisRunId>/jev/labels.json`: the final label must be BUY for a call or SELL for a put. If it isn't, or the file is missing, report it to Mathew and stop. The proposal's `feed` must start with `Robinhood, quote as of` and its `asOf` must be that same timestamp. If the feed mentions Tradier, or `asOf` is missing, stop and tell Mathew the proposal was not priced from Robinhood. Do not replace it with a Tradier quote.

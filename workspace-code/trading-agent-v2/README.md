@@ -187,7 +187,9 @@ place orders.
 
    Screening keeps standard contracts 60–120 days to expiration with a bid–ask
    spread at most 20% of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. The saved proposal's `feed` is
+   requires quotes under 30 minutes old. The screen only keeps contracts that cost
+   $300 or less for one contract (the planned limit times 100), and `propose`
+   refuses a limit over that $300 cap. The saved proposal's `feed` is
    `Robinhood, quote as of <ISO timestamp>`, using the option quote's own
    timestamp (`updated_at` on the Robinhood quote). It also records `spot` from
    the Robinhood stock quote used for the invalidation check. `propose` refuses exits more

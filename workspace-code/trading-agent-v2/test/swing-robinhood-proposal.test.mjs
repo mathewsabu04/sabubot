@@ -53,7 +53,7 @@ test('SWING_BROKER=robinhood prices proposals from the snapshot and refuses Trad
   await writeFile(join(workspace, 'state/swing-paper', `screen-${RUN}-BUYX.json`), JSON.stringify({
     analysisRunId: RUN, researchRunId: 'research-1', ticker: 'BUYX', type: 'call', status: 'CANDIDATES',
     spot: 110, venue: 'tradier', feed: 'Tradier sandbox, 15-minute delay, Greeks unavailable',
-    candidates: [{ contract, strike: 100, expiration, multiplier: 100, bid: 9, ask: 9.4, asOf,
+    candidates: [{ contract, strike: 100, expiration, multiplier: 100, bid: 2.4, ask: 2.5, asOf,
       spread: 0.04, openInterest: 10, volume: 1 }]
   }));
 
@@ -88,7 +88,7 @@ test('SWING_BROKER=robinhood prices proposals from the snapshot and refuses Trad
   const paperEnv = cliEnv();
   delete paperEnv.SWING_BROKER;
   const paper = JSON.parse((await execFileAsync(process.execPath, [cli, ...proposeArgs], { cwd: workspace, env: paperEnv })).stdout);
-  assert.equal(paper.bid, 9);
+  assert.equal(paper.bid, 2.4);
   assert.equal(paper.feed, 'Tradier sandbox, 15-minute delay, Greeks unavailable');
 
   const screened = JSON.parse((await run(['screen', RUN, 'BUYX', '--snapshot', snapshotPath], { SWING_BROKER: 'robinhood' })).stdout);
