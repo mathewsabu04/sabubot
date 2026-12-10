@@ -83,11 +83,13 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 
 > **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker> --snapshot <file>`
 > reads `jev/labels.json` for that run: BUY screens calls, SELL screens puts, and it
-> refuses NO_ACTION, a missing label, or one under the 0.6 gate. With
+> refuses NO_ACTION, a missing label, one under the 0.6 gate, or any ticker that is
+> not Jev's **top pick** (the BUY or SELL ticker with the highest probability for its
+> label; ties are all allowed). With
 > `SWING_BROKER=robinhood` the snapshot is a Robinhood chain file; the CLI does not
 > price the proposal from Tradier.
 > `npm run swing -- directions <analysis-run-id>` is read-only and lists each
-> ticker's signals and the direction Jev's label gives. Proposals go to Action for
+> ticker's signals, the direction Jev's label gives, and the top pick. Proposals go to Action for
 > review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
 > message and his confirmation in the Robinhood app.
 
@@ -148,11 +150,19 @@ place orders.
    sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
    agent for a chart read on every ticker, saves each read as
    `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json`, sends you the
-   report with the reads, and hands the run ID to **Jev Label**. Jev Label asks
-   Jev for each ticker's label, applies the 0.6 close-call rule, saves
-   `jev/labels.json` in the run folder, and sends you and Analysis the labels.
-   For each ticker labeled BUY or SELL, Analysis captures a Robinhood snapshot and
-   screens it (the direction comes from the label; NO_ACTION tickers are skipped).
+   report with the reads, and hands the run ID to **Jev Label**. Code builds Jev's
+   requests and labels file, so Jev Label only sends the requests:
+
+   ```sh
+   npm run swing -- jev-request <analysis-run-id>   # one request per ticker: 14-day news, chart read, fixed question
+   # Jev Label sends each jev/<TICKER>-request.json and saves jev/<TICKER>-response.json
+   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call rule, labels.json, top pick
+   ```
+
+   Jev Label sends you and Analysis the labels and the top pick. Analysis captures
+   a Robinhood snapshot for the **top pick only**, quoting only strikes within 10%
+   of the stock price, and screens it (the direction comes from the label; other
+   tickers are not screened).
    With `SWING_BROKER=robinhood`, both commands require that snapshot. The CLI
    prices bid, ask, open interest, volume, Greeks, and `asOf` from the file and
    does not call Tradier. A missing file, or a missing or stale quote, is a
@@ -247,8 +257,9 @@ place orders.
    A stop review happens once per trade:
 
    ```sh
-   npm run swing -- stop-request <proposal-id>     # writes the Jev request with fixed questions
-   # Jev Label fills posts and chart read and saves jev-response.json; Tracker saves chart-read.json
+   # Tracker saves TA's read as chart-read.json first
+   npm run swing -- stop-request <proposal-id>     # writes the complete Jev request: questions, 14-day news, chart read
+   # Jev Label sends it unchanged and saves jev-response.json
    npm run swing -- stop-review <proposal-id> --snapshot <snapshot.json>
    ```
 

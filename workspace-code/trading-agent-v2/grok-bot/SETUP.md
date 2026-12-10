@@ -95,6 +95,11 @@ Change history:
   isn't one. It now also checks support and resistance lines (the key level) and RSI.
   The Tracker saves TA's yellow and red reads so the next day's check can reuse them.
 
+- **2026-12-10:** to save tokens, code now builds Jev's requests (`jev-request`) and
+  labels file (`jev-labels`), and fills the stop-review request; Jev Label only sends
+  them. Analysis screens **only Jev's top pick** (highest BUY or SELL probability;
+  ties allowed), and quotes only strikes within 10% of the stock price (Mathew's call).
+
   **Schedule it in Grok Bot:** set the Tracker Agent's scheduled task to each market day
   at about 3:00 PM Eastern, and remove the old scheduled exit check from Action Agent.
 

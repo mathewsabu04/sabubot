@@ -53,8 +53,7 @@ The result is saved as `state/swing-paper/health/<proposal-id>/<date>.json`. A r
 
 The exit-check output already includes `recovery`: how far the stock must move by the planned exit date for the option to be worth its entry price again, against a typical move by then. Then:
 
-1. `npm run swing -- stop-request <proposal-id>`. It writes `state/swing-paper/stop-reviews/<proposal-id>/jev-request.json` with the questions already filled in.
-2. **Chart:** ask TA Agent for a fresh chart read of the ticker for a stop review. Save its answer to `state/swing-paper/stop-reviews/<proposal-id>/chart-read.json`:
+1. **Chart:** ask TA Agent for a fresh chart read of the ticker for a stop review. Save its answer to `state/swing-paper/stop-reviews/<proposal-id>/chart-read.json`:
 
 ```json
 {
@@ -67,7 +66,8 @@ The exit-check output already includes `recovery`: how far the stock must move b
 ```
 
    `keyLevel` is the nearest support **below** the price for a call (the nearest resistance **above** for a put), as TA reported it. `keyLevelHolds` is true only when the latest price is still on the right side of that level (above support for a call, below resistance for a put). If TA gives no level, set `keyLevel` to null and `keyLevelHolds` to false.
-3. **News and Jev:** hand Jev Label the stop review: "Stop review <proposal-id>, ticker <TICKER>". Jev Label fills the request with the last 14 days of approved posts and the chart read, sends it to Jev, and saves `jev-response.json` in the same folder.
+2. `npm run swing -- stop-request <proposal-id>`. Code writes `state/swing-paper/stop-reviews/<proposal-id>/jev-request.json` complete: the fixed questions, the last 14 days of approved posts and signal notes for the ticker, and the chart read you just saved.
+3. **News and Jev:** hand Jev Label the stop review: "Stop review <proposal-id>, ticker <TICKER>". Jev Label sends the request unchanged and saves `jev-response.json` in the same folder.
 4. Capture a fresh snapshot (step 1 of the daily check) and run `npm run swing -- stop-review <proposal-id> --snapshot <file>`. The code decides from the saved files:
    - **HOLD** only if all of these pass: the recovery move is no bigger than a typical move by the exit date; Jev still gives the trade's label (BUY for a call, SELL for a put) at 0.6 or higher; Jev's new-bad-news answer is under 0.3; TA's swing lean matches the trade; and the key level holds.
    - **SELL** otherwise, including when any file is missing or more than a day old.

@@ -6,6 +6,7 @@ import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { createTradierSandbox } from './swing/tradier.mjs';
 import { planOption, repriceFromRobinhood, screenOptions } from './swing/plans.mjs';
 import { jevDirection } from './swing/jev.mjs';
+import { buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
@@ -87,16 +88,25 @@ async function main() {
           return { label: null, direction: null, reason: error.message };
         }
       };
+      const top = labels ? topPicks(labels) : [];
       return {
         analysisRunId: id,
+        topPick: top.length ? top : null,
+        note: top.length ? `Screen only the top pick: ${top.map(item => `${item.ticker} ${item.label} ${item.probability}`).join(', ')}`
+          : labels ? 'No BUY or SELL past the close-call line; nothing to screen' : 'No Jev labels yet; do not screen',
         tickers: (report.summaries ?? []).map(item => ({
           ticker: item.ticker,
           jev: jev(item.ticker),
+          top: top.some(pick => pick.ticker === item.ticker),
           bullish: brief(item.signals?.bullish),
           bearish: brief(item.signals?.bearish)
         }))
       };
     }
+    case 'jev-request':
+      return buildJevRequests({ root, runId: safeId(id), model: process.env.TYPESAFE_MODEL });
+    case 'jev-labels':
+      return buildJevLabels({ root, runId: safeId(id) });
     case 'screen': {
       // The direction comes only from Jev's saved label; a NO_ACTION or failed gate is refused.
       const ticker = tickerName(args[0]);
@@ -107,6 +117,10 @@ async function main() {
       const labels = await requireJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'), 'Jev labels not found; run Jev Label first');
       const { direction } = jevDirection(labels, id, ticker);
       if (!direction) throw new Error(`No screen for ${ticker}: Jev label is NO_ACTION`);
+      const top = topPicks(labels);
+      if (!top.some(pick => pick.ticker === ticker)) {
+        throw new Error(`No screen for ${ticker}: only Jev's top pick is screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
+      }
       const result = await screenOptions({ broker: await broker(), report, summary, type: direction });
       await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
       return result;
@@ -167,10 +181,14 @@ async function main() {
       const ticket = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
       const request = stopReviewRequest({ plan, model: process.env.TYPESAFE_MODEL,
         enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
+      // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file.
+      Object.assign(request.state, await tickerNews({ root, ticker: plan.ticker, asOf: request.state.asOf }));
+      request.state.chartRead = await readJson(join(folder, 'chart-read.json')) ?? 'no chart data';
       await writeJsonAtomic(join(folder, 'jev-request.json'), request);
       return { written: `state/swing-paper/stop-reviews/${plan.id}/jev-request.json`, ticker: plan.ticker,
-        enteredAt: request.state.enteredAt,
-        next: 'Jev Label fills approvedPosts, signalNotes, and chartRead, sends it, and saves jev-response.json beside it. Save the TA read as chart-read.json there too.' };
+        enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
+        chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
+        next: 'Jev Label sends it unchanged and saves jev-response.json beside it; then run stop-review.' };
     }
     case 'stop-review': {
       // Decides HOLD or SELL once per trade from the recovery math, Jev's answers, and TA's chart read.
@@ -257,7 +275,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use evidence, directions, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
+      throw new Error('Use evidence, directions, jev-request, jev-labels, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
   }
 }
 

@@ -70,6 +70,10 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
   assert.equal(call.venue, 'robinhood');
   assert.equal(call.feed, `Robinhood, quote as of ${asOf}`);
   assert.match(call.candidates[0].contract, /C00100000$/);
+  await assert.rejects(run('screen', RUN, 'SELLX', '--snapshot', snapshotPath), /only Jev's top pick is screened \(BUYX BUY 0.75\)/);
+  const sellOnTop = { ...labels, labels: labels.labels.map(item => item.ticker === 'SELLX'
+    ? entry('SELLX', 'SELL', { BUY: 0, SELL: 0.8, NO_ACTION: 0.2 }) : item) };
+  await writeFile(join(runDir, 'jev/labels.json'), JSON.stringify(sellOnTop));
   const put = JSON.parse((await run('screen', RUN, 'SELLX', '--snapshot', snapshotPath)).stdout);
   assert.equal(put.type, 'put');
   assert.match(put.candidates[0].contract, /P00100000$/);
