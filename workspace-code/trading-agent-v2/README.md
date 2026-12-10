@@ -210,6 +210,40 @@ place orders.
      implied volatility
    - `CLOSE_PENDING` or `RECONCILE`
 
+   Every trade the exit check holds also gets a **daily health check**:
+
+   ```sh
+   npm run swing -- health-request <proposal-id>              # gathers news since entry, writes the Jev request
+   # Jev Label sends it and saves <date>-jev-response.json (skipped when there is no news)
+   npm run swing -- health <proposal-id> --snapshot <snapshot.json>
+   ```
+
+   News is every post that passed Research filtering about the stock since the entry
+   (any rank score). Jev answers two yes/no questions: does confirmed news undercut the
+   trade's saved reason (`thesisBroken`), and is there confirmed news that hurts a call
+   (helps a put) (`badNews`). For the chart it uses TA Agent's newest saved read of the
+   ticker (`outputs/analysis-runs/*/chart-reads/<TICKER>.json` or
+   `state/swing-paper/health/<id>/<date>-chart-read.json`) when its `asOf` is today or
+   the last trading day, and fills anything the read leaves out from code. Otherwise
+   code works out the same from the snapshot's `history` (include 200 days): daily and
+   weekly 9/20 EMA, daily and weekly 14-day RSI, support (pivot lows) and resistance
+   (pivot highs) from the last 60 sessions plus the 20-session low and high, and the key
+   level (nearest support below the price for a call, nearest resistance above for a
+   put). It also reads the newest Jev label from a later analysis run, the loss, and the
+   recovery math, and returns:
+   - `RED` (sell, even a winner): `THESIS_BROKEN` (0.7 or higher), `JEV_FLIPPED`,
+     `SUPPORT_BROKEN` or `RESISTANCE_BROKEN` (more than 0.5% through the key level), or `WEAK_NO_RECOVERY` (yellow at the last check and now, losing,
+     and the recovery math fails)
+   - `YELLOW` (watch only): `NEWS_UNCLEAR` (0.3 to 0.7), `BAD_NEWS`, `JEV_NO_ACTION`,
+     `DAILY_TREND_AGAINST`, `WEEKLY_TREND_AGAINST`, `NEAR_KEY_LEVEL` (within 1.5%),
+     `RSI_AGAINST` (daily RSI under 40 and falling for a call, over 60 and rising for a
+     put), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
+     or `NEWS_NOT_CHECKED`
+   - `GREEN`
+
+   Results are saved to `state/swing-paper/health/<proposal-id>/<date>.json`. A red result
+   makes `exit-check` return `CLOSE` with `HEALTH_RED`.
+
    A stop review happens once per trade:
 
    ```sh
@@ -232,7 +266,8 @@ place orders.
    order. Proposals are scored at their planned exit date (stock move, whether
    the thesis held, option P&L from fills, an open-position mark, or a
    hypothetical fill at the planned limit), with any stop-review decision and whether
-   a hold ended better than the loss at the review. Screens, including PASS results, are
+   a hold ended better than the loss at the review, and for trades the health check sold,
+   the option's value at the planned exit date and whether selling early beat holding. Screens, including PASS results, are
    scored by the stock's move over the next 14 days against the screen's call or
    put direction.
    Include `history` for every ticker and contract in the journal snapshot.

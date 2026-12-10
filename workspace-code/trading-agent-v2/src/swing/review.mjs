@@ -49,6 +49,15 @@ const fillPrice = order => order?.status === 'filled' && Number.isFinite(Number(
 
 export const stopReviewDir = (dir, proposalId) => join(dir, 'stop-reviews', proposalId);
 
+/** The first RED daily health record for a trade, if any. A red check stays a sell. */
+async function redHealth(dir, proposalId) {
+  for (const name of await listFiles(join(dir, 'health', proposalId), /^\d{4}-\d{2}-\d{2}\.json$/)) {
+    const record = await readJson(join(dir, 'health', proposalId, name));
+    if (record?.color === 'RED') return record;
+  }
+  return null;
+}
+
 /**
  * Read-only check of every filled entry against its exit rules: the proposal's exit date,
  * invalidation price, and expiration, plus the Tracker's option-price rules (50% take profit,
@@ -66,7 +75,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     const plan = await readJson(join(dir, `proposal-${proposalId}.json`));
     if (!plan) continue;
     const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
-    open.push({ plan, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review });
+    const health = await redHealth(dir, proposalId);
+    open.push({ plan, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health });
   }
   if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
 
@@ -75,7 +85,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
   return {
     checkedAt: new Date(now).toISOString(),
     rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT },
-    positions: open.map(({ plan, entryFill, exit, exitAttempt, review }) => {
+    positions: open.map(({ plan, entryFill, exit, exitAttempt, review, health }) => {
       const held = positions.some(position => position.symbol === plan.contract && Number(position.quantity) >= 1);
       const spot = underlyingPrice(quotes.find(quote => quote.symbol === plan.ticker), now);
       const option = freshOptionQuote(quotes.find(quote => quote.symbol === plan.contract), now);
@@ -88,6 +98,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       if (daysBetween(today, plan.expiration) <= NEAR_EXPIRATION_DAYS) reasons.push('NEAR_EXPIRATION');
       reasons.push(...priceReasons(pct, { held: review?.decision === 'HOLD' }));
       if (review?.decision === 'SELL' && !reasons.includes('STOP_LOSS')) reasons.push('STOP_REVIEW_SELL');
+      if (health) reasons.push('HEALTH_RED');
 
       const pendingClose = exitAttempt && exit?.status !== 'filled';
       // A stop with nothing else wrong gets one review; every other reason closes the trade.
@@ -109,6 +120,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,
         spot, entry: entryFill, bid: option?.bid ?? null, optionAsOf: option?.asOf ?? null, pnlPct: pct,
         stopReview: review ? { decision: review.decision, decidedAt: review.decidedAt } : null,
+        healthRed: health ? { date: health.date, reasons: health.red } : null,
         quoteNote: notes.length ? notes.join('. ') : undefined,
         action, reasons,
         recovery: action === 'STOP_REVIEW' && option && spot !== null
@@ -191,7 +203,8 @@ async function proposalEntry({ dir, broker, plan, sides, today }) {
     exitStatus: exitOrder?.status ?? (sides?.sell_to_close ? 'UNKNOWN' : 'NOT_SUBMITTED'),
     status: plan.exitDate <= today ? 'SCORED' : 'OPEN',
     stock, thesisHeld: agrees(plan.type, stock?.changePct), option,
-    stopReview: await stopReviewOutcome(dir, plan.id, option, entryFill !== null && exitFill !== null)
+    stopReview: await stopReviewOutcome(dir, plan.id, option, entryFill !== null && exitFill !== null),
+    earlyExit: await earlyExitOutcome({ dir, broker, plan, option, closed: entryFill !== null && exitFill !== null, today })
   };
 }
 
@@ -207,6 +220,21 @@ async function stopReviewOutcome(dir, proposalId, option, closed) {
     decision: review.decision, decidedAt: review.decidedAt, pnlPctAtReview: review.pnlPct, finalPct,
     holdHelped: review.decision === 'HOLD' && finalPct !== null ? finalPct > review.pnlPct : null
   };
+}
+
+/**
+ * For a trade the daily health check sold early: what the option was worth at its planned
+ * exit date, and whether selling early beat holding. Scored once the exit date has passed.
+ */
+async function earlyExitOutcome({ dir, broker, plan, option, closed, today }) {
+  const red = await redHealth(dir, plan.id);
+  if (!red) return null;
+  const base = { date: red.date, reasons: red.red, soldReturnPct: closed && option ? option.returnPct : null };
+  if (!closed || !option || plan.exitDate > today) return { ...base, heldReturnPct: null, earlyExitHelped: null };
+  const mark = closeOnOrBefore(await safeHistory(broker, plan.contract, red.date), plan.exitDate);
+  const heldReturnPct = mark ? round((mark.close / option.entry - 1) * 100) : null;
+  return { ...base, heldReturnPct, heldMarkDate: mark?.date ?? null,
+    earlyExitHelped: heldReturnPct === null ? null : option.returnPct > heldReturnPct };
 }
 
 async function screenEntry({ broker, screen, createdAt, proposed, today }) {
@@ -244,6 +272,10 @@ function summarize(entries) {
       holds: proposals.filter(entry => entry.stopReview?.decision === 'HOLD').length,
       sells: proposals.filter(entry => entry.stopReview?.decision === 'SELL').length,
       holdHelped: rate(proposals.filter(entry => entry.stopReview?.decision === 'HOLD').map(entry => entry.stopReview.holdHelped))
+    },
+    earlyExits: {
+      count: proposals.filter(entry => entry.earlyExit).length,
+      helped: rate(proposals.filter(entry => entry.earlyExit).map(entry => entry.earlyExit.earlyExitHelped))
     },
     screens: entries.filter(entry => entry.kind === 'screen').length,
     passedScreensDirectionHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.directionHeld)),

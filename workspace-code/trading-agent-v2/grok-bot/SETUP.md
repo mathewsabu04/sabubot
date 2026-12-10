@@ -83,6 +83,18 @@ Change history:
   sends a close, and still needs Mathew's `place <ticket-id>`. `technicals.md` and
   `jev.md` accept stop-review requests from the Tracker.
 
+- **2026-12-10:** the Tracker runs a daily health check (green, yellow, red) on every
+  trade the exit check holds, from news since entry (every filtered post, not only
+  approved ones), Jev label flips, the daily and weekly 9/20 EMA and 20-session support,
+  the loss, and the recovery math. Red sells even a winning trade; yellow is reported
+  only (Mathew's picks). Jev Label sends the Tracker's ready-made health requests; TA
+  Agent reads yellow and red tickers. The weekly journal scores each early exit against
+  holding to the planned exit date.
+- **2026-12-10:** the health check's chart part reuses TA Agent's newest saved read when
+  it's from today or the last trading day, and only computes the chart itself when there
+  isn't one. It now also checks support and resistance lines (the key level) and RSI.
+  The Tracker saves TA's yellow and red reads so the next day's check can reuse them.
+
   **Schedule it in Grok Bot:** set the Tracker Agent's scheduled task to each market day
   at about 3:00 PM Eastern, and remove the old scheduled exit check from Action Agent.
 

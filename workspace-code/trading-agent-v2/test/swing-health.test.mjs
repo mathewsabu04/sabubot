@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { planOption, screenOptions } from '../src/swing/plans.mjs';
+import { approvePaper, previewPaper, submitPaper } from '../src/swing/paper.mjs';
+import { buildJournal, exitCheck } from '../src/swing/review.mjs';
+import {
+  chartCheck, chartFromRead, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, latestLabel, newsCheck, postsSinceEntry, runTime
+} from '../src/swing/health.mjs';
+import { writeJsonAtomic } from '../src/storage/json-files.mjs';
+
+const DAY = 86_400_000;
+const start = Date.parse('2026-11-30T17:30:00Z');
+const contract = 'XYZ270219C00100000';
+const plan = { id: 'p1', ticker: 'XYZ', type: 'call', contract, strike: 100, expiration: '2027-02-19', exitDate: '2027-01-15',
+  analysisRunId: '2026-11-30T16-00-00-000Z-aaaa', rationale: 'Confirmed new cloud order.',
+  evidence: [{ detail: 'XYZ signs a multi-year GPU supply deal with a cloud provider.' }] };
+
+// Daily closes ending the day before `today`, one per weekday.
+function bars(today, closes) {
+  const out = [];
+  let time = Date.parse(`${today}T00:00:00Z`) - DAY;
+  for (let i = closes.length - 1; i >= 0; time -= DAY) {
+    const day = new Date(time).getUTCDay();
+    if (day === 0 || day === 6) continue;
+    out.unshift({ date: new Date(time).toISOString().slice(0, 10), close: closes[i] });
+    i -= 1;
+  }
+  return out;
+}
+
+const rising = Array.from({ length: 160 }, (_, i) => 60 + i * 0.25);
+const key = { kind: 'support', level: 95, broken: false, near: false };
+const green = { daily: { trend: 'with' }, weekly: { trend: 'with' }, rsi: { daily: { value: 55, direction: 'up' } }, key };
+const position = (pnlPct, extra = {}) => ({ pnlPct, entry: 3, bid: 3 * (1 + pnlPct / 100), spot: 100, ...extra });
+
+test('chart check reads EMA trend, RSI, and support and resistance lines from daily closes', () => {
+  assert.ok(Math.abs(rsi(Array.from({ length: 30 }, (_, i) => 100 + i)) - 100) < 1e-9, 'only gains is RSI 100');
+  assert.ok(rsi([1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]) > 40);
+  assert.equal(rsi([1, 2, 3]), null);
+  assert.deepEqual(pivotLevels([10, 9, 8, 9, 10, 11, 12, 11, 10, 11, 12]), { lows: [8, 10], highs: [12] });
+
+  const up = chartCheck({ type: 'call', bars: bars('2026-12-10', rising), spot: 100, today: '2026-12-10' });
+  assert.deepEqual([up.source, up.daily.trend, up.weekly.trend, up.key.broken], ['code', 'with', 'with', false]);
+  assert.ok(up.rsi.daily.value > 70 && up.rsi.weekly.value > 70);
+  assert.equal(up.key.kind, 'support');
+  assert.ok(up.levels.support.length > 0 && up.levels.support.every(level => level < 99.75));
+
+  const breakdown = chartCheck({ type: 'call', bars: bars('2026-12-10', rising), spot: 90, today: '2026-12-10' });
+  assert.equal(breakdown.key.broken, true, 'a close well under the nearest support breaks it');
+
+  const put = chartCheck({ type: 'put', bars: bars('2026-12-10', rising), spot: 100, today: '2026-12-10' });
+  assert.deepEqual([put.daily.trend, put.weekly.trend, put.key.kind], ['against', 'against', 'resistance']);
+
+  const short = chartCheck({ type: 'call', bars: bars('2026-12-10', rising.slice(-10)), spot: 100, today: '2026-12-10' });
+  assert.deepEqual([short.daily.trend, short.weekly.trend, short.key.broken, short.rsi.daily], [null, null, null, null]);
+
+  assert.deepEqual(keyLevel({ type: 'call', support: [90, 95, 101], resistance: [], reference: 100, spot: 94 }),
+    { kind: 'support', level: 95, broken: true, near: false });
+  assert.deepEqual(keyLevel({ type: 'call', support: [90, 95], resistance: [], reference: 100, spot: 96 }),
+    { kind: 'support', level: 95, broken: false, near: true });
+  assert.deepEqual(keyLevel({ type: 'put', support: [], resistance: [105, 110], reference: 100, spot: 106 }),
+    { kind: 'resistance', level: 105, broken: true, near: false });
+});
+
+test('a recent TA read is used for the chart, with code filling what TA leaves out', async () => {
+  const read = { ticker: 'XYZ', asOf: '2026-12-09T20:46:00Z', lean: 'bullish',
+    ema9vs20: { daily: { state: 'below' } }, rsi: { daily: { value: 38, direction: 'down' } },
+    support: [96, 92], resistance: [104, 110] };
+  assert.equal(recentRead(read, '2026-12-10'), true);
+  assert.equal(recentRead(read, '2026-12-11'), false);
+  assert.equal(recentRead({ asOf: '2026-12-11T20:00:00Z' }, '2026-12-14'), true, 'Friday counts on Monday');
+
+  const daily = bars('2026-12-10', rising);
+  const code = chartCheck({ type: 'call', bars: daily, spot: 97, today: '2026-12-10' });
+  const chart = chartFromRead({ type: 'call', read, code, bars: daily, spot: 97, today: '2026-12-10' });
+  assert.deepEqual([chart.source, chart.daily.trend, chart.daily.from, chart.weekly.from], ['ta', 'against', 'ta', 'code']);
+  assert.deepEqual(chart.rsi.daily, { value: 38, direction: 'down' });
+  assert.deepEqual(chart.key, { kind: 'support', level: 96, broken: false, near: true });
+
+  const now = Date.parse('2026-12-10T20:00:00Z');
+  const health = decideHealth({ plan, position: position(-5), chart, now, news: { status: 'NO_NEWS', posts: 0 },
+    label: null, recovery: null, previous: null });
+  assert.deepEqual(health.yellow, ['NEAR_KEY_LEVEL', 'DAILY_TREND_AGAINST', 'RSI_AGAINST']);
+  assert.equal(health.color, 'YELLOW');
+
+  const root = await mkdtemp(join(tmpdir(), 'swing-chart-'));
+  try {
+    const dir = join(root, 'state/swing-paper');
+    await writeJsonAtomic(join(root, 'outputs/analysis-runs/run-a/chart-reads/XYZ.json'), read);
+    await writeJsonAtomic(join(healthDir(dir, plan.id), '2026-12-10-chart-read.json'), { ...read, asOf: '2026-12-10T19:00:00Z' });
+    await writeJsonAtomic(join(root, 'outputs/analysis-runs/run-b/chart-reads/OTH.json'), { ...read, ticker: 'OTH', asOf: '2026-12-10T19:30:00Z' });
+    assert.equal((await latestChartRead({ root, dir, plan })).asOf, '2026-12-10T19:00:00Z');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('health truth table: green holds, yellow watches, red sells even when the trade is up', () => {
+  const now = Date.parse('2026-12-10T20:00:00Z');
+  const decide = (overrides = {}) => decideHealth({ plan, position: position(5), chart: green, now,
+    news: { status: 'NO_NEWS', posts: 0 }, label: null, recovery: null, previous: null, ...overrides });
+
+  assert.deepEqual([decide().color, decide().action], ['GREEN', 'HOLD']);
+
+  const weak = decide({ chart: { ...green, daily: { trend: 'against' } } });
+  assert.deepEqual([weak.color, weak.yellow, weak.action], ['YELLOW', ['DAILY_TREND_AGAINST'], 'WATCH']);
+  assert.deepEqual(decide({ news: { status: 'CHECKED', posts: 2, thesisBroken: 0.5, badNews: 0.1 } }).yellow, ['NEWS_UNCLEAR']);
+  assert.deepEqual(decide({ news: { status: 'CHECKED', posts: 2, thesisBroken: 0.1, badNews: 0.8 } }).yellow, ['BAD_NEWS']);
+  assert.deepEqual(decide({ news: { status: 'NOT_CHECKED', posts: 2 } }).yellow, ['NEWS_NOT_CHECKED']);
+  assert.deepEqual(decide({ label: { finalLabel: 'NO_ACTION' } }).yellow, ['JEV_NO_ACTION']);
+  assert.deepEqual(decide({ position: position(-25) }).yellow, ['LOSS_OVER_20']);
+
+  const broken = decide({ position: position(30), news: { status: 'CHECKED', posts: 1, thesisBroken: 0.85, badNews: 0.9 } });
+  assert.deepEqual([broken.color, broken.red, broken.action], ['RED', ['THESIS_BROKEN'], 'SELL'], 'red sells a winner too');
+  assert.deepEqual(decide({ label: { finalLabel: 'SELL' } }).red, ['JEV_FLIPPED']);
+  assert.deepEqual(decide({ chart: { ...green, key: { ...key, broken: true } } }).red, ['SUPPORT_BROKEN']);
+  assert.deepEqual(decide({ chart: { ...green, key: { ...key, near: true } } }).yellow, ['NEAR_KEY_LEVEL']);
+  assert.deepEqual(decide({ chart: { ...green, rsi: { daily: { value: 35, direction: 'down' } } } }).yellow, ['RSI_AGAINST']);
+  assert.equal(decide({ chart: { ...green, rsi: { daily: { value: 35, direction: 'up' } } } }).color, 'GREEN',
+    'a low RSI that is turning up is not a warning');
+
+  const doubtful = { passes: false, reason: 'too far' };
+  const firstWeak = decide({ position: position(-10), recovery: doubtful });
+  assert.deepEqual([firstWeak.color, firstWeak.yellow], ['YELLOW', ['RECOVERY_DOUBTFUL']], 'one weak day only watches');
+  const secondWeak = decide({ position: position(-10), recovery: doubtful, previous: { color: 'YELLOW' } });
+  assert.deepEqual([secondWeak.color, secondWeak.red], ['RED', ['WEAK_NO_RECOVERY']]);
+  const weakButRecoverable = decide({ position: position(-10), recovery: { passes: true }, previous: { color: 'YELLOW' },
+    chart: { ...green, daily: { trend: 'against' } } });
+  assert.equal(weakButRecoverable.color, 'YELLOW', 'yellow days in a row alone never sell');
+});
+
+test('news check uses fixed questions and fresh answers; no news since entry needs no Jev call', () => {
+  const now = Date.parse('2026-12-10T20:00:00Z');
+  const posts = [{ source: 'XYZ IR', publishedAt: '2026-12-09T12:00:00Z', url: 'https://example.com/1', text: 'XYZ cancels the cloud deal.' }];
+  assert.equal(healthRequest({ plan, model: 'jev-1.14.0', enteredAt: '2026-12-01T00:00:00Z', posts: [], now }), null);
+  assert.throws(() => healthRequest({ plan, model: 'jev-latest', enteredAt: 'x', posts, now }), /pinned/);
+  const request = healthRequest({ plan, company: 'XYZ Corp', model: 'jev-1.14.0', enteredAt: '2026-12-01T00:00:00Z', posts, now });
+  assert.deepEqual(request.questions, healthQuestions('call'));
+  assert.match(request.questions.badNews.instructions, /`posts`/);
+  assert.deepEqual(request.state.tradeReason.keyEvidence, [plan.evidence[0].detail]);
+
+  const response = { answers: { thesisBroken: { type: 'noul', noul: 0.9 }, badNews: { type: 'noul', noul: 0.8 } } };
+  assert.deepEqual(newsCheck({ plan, posts, request, response, now }), { posts: 1, status: 'CHECKED', thesisBroken: 0.9, badNews: 0.8 });
+  assert.equal(newsCheck({ plan, posts, request, response: null, now }).status, 'NOT_CHECKED');
+  assert.equal(newsCheck({ plan, posts, request, response, now: now + 2 * DAY }).status, 'NOT_CHECKED');
+  const reworded = { ...request, questions: { ...request.questions, thesisBroken: { ...request.questions.thesisBroken, instructions: 'Fine?' } } };
+  assert.equal(newsCheck({ plan, posts, request: reworded, response, now }).status, 'NOT_CHECKED');
+  assert.equal(newsCheck({ plan, posts: [], request: null, response: null, now }).status, 'NO_NEWS');
+});
+
+test('news gathering reads every filtered post about the stock since entry; label flips come from later runs', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'swing-health-root-'));
+  try {
+    const item = (url, postedAt, companies, text = 'news') => ({ post: { url, posted_at: postedAt, text, source_name: 'Src' },
+      filter: { companies }, rank: { finalScore: 40 } });
+    await writeJsonAtomic(join(root, 'outputs/runs/r1/final-result.json'), { ranked: [
+      item('https://a', '2026-12-05T00:00:00Z', [{ name: 'XYZ Corp', ticker: 'XYZ' }], 'low-score but about XYZ'),
+      item('https://b', '2026-12-06T00:00:00Z', [{ name: 'xyz corp' }], 'matched by company name'),
+      item('https://c', '2026-11-20T00:00:00Z', [{ name: 'XYZ Corp', ticker: 'XYZ' }], 'before entry'),
+      item('https://d', '2026-12-06T00:00:00Z', [{ name: 'Other', ticker: 'OTH' }], 'other stock')
+    ] });
+    await writeJsonAtomic(join(root, 'outputs/runs/r2/final-result.json'), { ranked: [
+      item('https://a', '2026-12-05T00:00:00Z', [{ name: 'XYZ Corp', ticker: 'XYZ' }], 'duplicate')
+    ] });
+    const posts = await postsSinceEntry({ root, ticker: 'XYZ', company: 'XYZ Corp', enteredAt: '2026-12-01T00:00:00Z' });
+    assert.deepEqual(posts.map(post => post.url), ['https://b', 'https://a']);
+
+    assert.equal(runTime('2026-12-09T20-42-51-884Z-51b6a13f'), Date.parse('2026-12-09T20:42:51.884Z'));
+    const labels = (runId, finalLabel) => writeJsonAtomic(join(root, 'outputs/analysis-runs', runId, 'jev/labels.json'),
+      { labels: [{ ticker: 'XYZ', finalLabel, probabilities: {} }] });
+    await labels(plan.analysisRunId, 'BUY');
+    await labels('2026-12-03T16-00-00-000Z-bbbb', 'NO_ACTION');
+    await labels('2026-12-08T16-00-00-000Z-cccc', 'SELL');
+    const label = await latestLabel({ root, plan, enteredAt: '2026-12-01T00:00:00Z' });
+    assert.deepEqual([label.analysisRunId, label.finalLabel], ['2026-12-08T16-00-00-000Z-cccc', 'SELL']);
+    assert.equal(await latestLabel({ root, plan, enteredAt: '2026-12-09T00:00:00Z' }), null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a red health check closes the trade, and the journal scores the early exit against holding', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'swing-health-'));
+  try {
+    const market = { now: start, spot: 100, bid: 2.94, ask: 3.0 };
+    const option = () => ({ symbol: contract, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: '2027-02-19',
+      contract_size: 100, option_type: 'call', strike: 100, open_interest: 385, volume: 3,
+      bid: market.bid, ask: market.ask, bid_date: market.now - 60_000, ask_date: market.now - 60_000 });
+    const orders = [];
+    const positions = [];
+    const histories = { [contract]: [{ date: '2026-12-08', close: 2.5 }, { date: '2027-01-15', close: 1.2 }] };
+    const broker = {
+      quotes: async input => [option(), { symbol: 'XYZ', last: market.spot, trade_date: market.now - 60_000 }]
+        .filter(item => input.split(',').includes(item.symbol)),
+      history: async symbol => histories[symbol] ?? [], expirations: async () => ['2027-02-19'], chain: async () => [option()],
+      clock: async () => ({ state: 'open' }), positions: async () => positions, orders: async () => orders,
+      optionBuyingPower: async () => 1000, order: async id => orders.find(item => item.id === id),
+      place: async (ticket, preview) => {
+        if (preview) return { result: true };
+        if (ticket.side === 'buy_to_open') positions.push({ symbol: contract, quantity: 1 });
+        else positions.length = 0;
+        const order = { id: orders.length + 1, tag: ticket.id, status: 'filled', exec_quantity: 1, avg_fill_price: ticket.limit };
+        orders.push(order);
+        return order;
+      }
+    };
+    const screen = await screenOptions({ broker, report: { run_id: 'analysis-1', source: { run_id: 'research-1' } },
+      summary: { ticker: 'XYZ', keyEvidence: [], signals: {} }, type: 'call', now: market.now });
+    const trade = planOption(screen, { contract, exitDate: '2027-01-15', invalidation: 90,
+      earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, market.now);
+    await writeJsonAtomic(join(dir, `proposal-${trade.id}.json`), trade);
+    const submit = async side => {
+      const ticket = await previewPaper({ dir, broker, plan: trade, side, maxDebit: 600, now: market.now });
+      await approvePaper({ dir, ticket, now: market.now });
+      return submitPaper({ dir, broker, ticket, plan: trade, maxDebit: 600, clock: () => market.now });
+    };
+    await submit('buy_to_open');
+
+    assert.equal((await exitCheck({ dir, broker, now: market.now })).positions[0].action, 'HOLD');
+    await writeJsonAtomic(join(healthDir(dir, trade.id), '2026-12-07.json'), { date: '2026-12-07', color: 'YELLOW', red: [] });
+    assert.equal((await exitCheck({ dir, broker, now: market.now })).positions[0].action, 'HOLD', 'yellow never closes');
+    await writeJsonAtomic(join(healthDir(dir, trade.id), '2026-12-08.json'), { date: '2026-12-08', color: 'RED', red: ['THESIS_BROKEN'] });
+    const position = (await exitCheck({ dir, broker, now: market.now })).positions[0];
+    assert.deepEqual([position.action, position.reasons, position.healthRed], ['CLOSE', ['HEALTH_RED'], { date: '2026-12-08', reasons: ['THESIS_BROKEN'] }]);
+
+    market.bid = 2.4; market.ask = 2.5;
+    await submit('sell_to_close');
+    const journal = await buildJournal({ dir, broker, now: Date.parse('2027-01-20T15:00:00Z') });
+    const entry = journal.entries.find(item => item.kind === 'proposal');
+    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-20, -60, true]);
+    assert.deepEqual(journal.summary.earlyExits, { count: 1, helped: { agreed: 1, of: 1, pct: 100 } });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
