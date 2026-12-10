@@ -4,15 +4,12 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  createGoogleSheetsAnalysisReader,
   normalizeAnalysisItems,
   researchResultToAnalysisItems,
   sheetValuesToAnalysisItems
 } from './analysis/input.mjs';
 import { createSignalSubagent } from './analysis/signal.mjs';
 import { createSummarySubagent, renderTickerSummaryMarkdown } from './analysis/summary.mjs';
-import { loadConfig } from './core/config.mjs';
-import { createServiceAccountTokenProvider, loadServiceAccount } from './export/google-auth.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
 import { createTickerDecisionLookup } from './analysis/lookups.mjs';
 import { readJson, writeJsonAtomic, writeTextAtomic } from './storage/json-files.mjs';
@@ -25,8 +22,6 @@ const parsed = parseArgs({
     run: { type: 'string' },
     'signal-judgments': { type: 'string' },
     'summary-judgments': { type: 'string' },
-    'spreadsheet-id': { type: 'string' },
-    'service-account': { type: 'string' }
   }
 });
 
@@ -60,22 +55,6 @@ async function readFixture(path) {
   throw new Error('Analysis input JSON must be an array, { items }, or a Research Agent final result');
 }
 
-async function createSheetReader() {
-  const config = await loadConfig({ root });
-  const spreadsheetId = parsed.values['spreadsheet-id'] || process.env.GOOGLE_SHEETS_ID;
-  if (!spreadsheetId) throw new Error('Set GOOGLE_SHEETS_ID or pass --spreadsheet-id');
-  let getAccessToken;
-  if (process.env.GOOGLE_ACCESS_TOKEN) {
-    getAccessToken = async () => process.env.GOOGLE_ACCESS_TOKEN;
-  } else {
-    const serviceAccountPath = parsed.values['service-account'] || process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-    if (!serviceAccountPath) throw new Error('Set GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_ACCESS_TOKEN, or pass --service-account');
-    const serviceAccount = await loadServiceAccount(resolve(serviceAccountPath));
-    getAccessToken = createServiceAccountTokenProvider({ serviceAccount });
-  }
-  return createGoogleSheetsAnalysisReader({ spreadsheetId, tab: config.google_sheets.tab, getAccessToken });
-}
-
 async function collect() {
   const runId = newRunId();
   const directory = join(analysisOutputRoot, runId);
@@ -90,9 +69,7 @@ async function collect() {
     items = researchResultToAnalysisItems(result);
     source = { type: 'research-run', run_id: researchRunId };
   } else {
-    const reader = await createSheetReader();
-    items = await reader.readApproved();
-    source = { type: 'google-sheet', tab: 'Approved Posts' };
+    throw new Error('Pass --research-run <research-run-id> (a finalized local Research run) or --input <file>');
   }
   const artifact = {
     schema_version: 1,

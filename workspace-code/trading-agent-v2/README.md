@@ -2,9 +2,9 @@
 
 The implementation has two separate pipelines:
 
-`official websites first → configured X accounts → Filtering Sub-agent → Ranker Sub-agent → approved Google Sheet rows`
+`official websites first → configured X accounts → Filtering Sub-agent → Ranker Sub-agent → approved posts saved locally`
 
-`approved Google Sheet rows → Signal Sub-agent → Summary Sub-agent → JSON and Markdown analysis report`
+`approved posts from a local research run → Signal Sub-agent → Summary Sub-agent → JSON and Markdown analysis report`
 
 The analysis report sets **no BUY / SELL / NO ACTION label**. That call belongs to
 Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agent
@@ -23,19 +23,9 @@ the Grok Bot agents in `grok-bot/`.
 1. Copy `config/accounts.example.json` to the ignored `config/accounts.json` and add X handles.
 2. Log into X once in the dedicated research Chrome profile used by the shared X scraper
    (`hermes/bot/x-scrape.mjs`; the folder name is historical, it doesn't use Hermes).
-3. Create an `Approved Posts` tab in the destination Google Sheet.
-4. Share the Sheet with a Google service-account email, then set:
-
-```text
-GOOGLE_SHEETS_ID=<spreadsheet id>
-GOOGLE_SERVICE_ACCOUNT_JSON=<absolute path to service-account JSON>
-```
-
-`GOOGLE_ACCESS_TOKEN` can be used instead of a service-account file for a short-lived session.
-
-The research and analysis npm commands load these settings from the ignored `.env`
-file when present. A Sheet ID alone does not provide API authentication; browser
-handoffs still require verification in the signed-in Sheet.
+There is no Google Sheet. Approved posts are saved on the Mac in each run folder
+(`outputs/runs/<run-id>/approved-posts.json` and `.tsv`), and the Analysis Agent
+reads them from there. Removed on 2026-12-10 (Mathew's call).
 
 ## Research workflow
 
@@ -51,30 +41,18 @@ pass it through the same deterministic collector with
 official websites first and does not advance watermarks until live finalization
 succeeds.
 
-For a Sheet append completed and verified through Chrome, commit the successful
-handoff with `npm run research -- finalize --run <run-id> --browser-confirmed
---spreadsheet-id <id>`. Run the ordinary `--dry-run` finalization first to
-produce the exact rows; never use `--browser-confirmed` before verifying them in
-the destination Sheet.
-
-The two judgment files are produced by the separate sub-agents described in `research-agent/SKILL.md`. Use `--dry-run` on `finalize` to write local JSON/TSV instead of calling Google Sheets. Dry runs do not update reviewed-post history or advance X watermarks.
+The two judgment files are produced by the separate sub-agents described in `research-agent/SKILL.md`. `finalize` writes `approved-posts.json` and `approved-posts.tsv` in the run folder, records reviewed-post history, and advances the website and X watermarks. `--dry-run` writes the same files but changes no history or watermarks; use it only for testing.
 
 On an account or website's first collection, the system establishes its watermark and exports no historical posts. Later runs collect only newer items. Website and X watermarks advance only after a successful finalization. If the same announcement appears on a website and X, the earliest publication is kept and the other source is recorded as supporting distribution.
 
 ## Analysis workflow
 
-The Analysis Agent reads the configured `Approved Posts` Google Sheet by default:
-
-```text
-npm run analysis -- collect
-npm run analysis -- signals --run <analysis-run-id>
-npm run analysis -- finalize --run <analysis-run-id>
-```
-
-To replay one local Research Agent run instead of reading the Sheet:
+The Analysis Agent reads one finalized local Research run:
 
 ```text
 npm run analysis -- collect --research-run <research-run-id>
+npm run analysis -- signals --run <analysis-run-id>
+npm run analysis -- finalize --run <analysis-run-id>
 ```
 
 Every non-empty run uses the two separate sub-agents defined in

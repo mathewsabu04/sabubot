@@ -43,9 +43,9 @@ broker or place an order.
 
 ## Run procedure
 
-1. Run `npm run analysis -- collect`. By default it reads every row from the
-   configured `Approved Posts` Google Sheet. `--research-run <id>` replays one
-   Research Agent run, and `--input <path>` is for fixtures or tests.
+1. Run `npm run analysis -- collect --research-run <id>` to read one finalized
+   local Research run. There is no Google Sheet. `--input <path>` is for
+   fixtures or tests.
 2. Spawn the Signal Sub-agent for every item in `input.json`.
 3. Run `npm run analysis -- signals --run <run-id>` to validate Signal judgments.
 4. Spawn the Summary Sub-agent with `signal-results.json`.

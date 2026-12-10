@@ -13,8 +13,8 @@ software product. Its center is **Trading Agent v2**
 skills:
 
 1. **Research Agent** — checks official websites first, then the configured X
-   accounts, filters and ranks the posts, and exports only approved posts to the
-   `Approved Posts` tab of a Google Sheet.
+   accounts, filters and ranks the posts, and saves only approved posts locally in the run folder (there is no
+   Google Sheet).
 2. **Analysis Agent** — reads those approved posts and turns them into per-stock
    signal and summary reports (JSON + Markdown) that stay on the Mac. Nothing
    is posted to Discord, and the Hermes agent isn't used.
@@ -78,18 +78,16 @@ before running a job. Run npm commands from `workspace-code/trading-agent-v2/`.
 - **`/ai-infrastructure-research-agent`** —
   `npm run research -- collect` → Filtering Sub-agent → `filter` → Ranker
   Sub-agent → `finalize`. Only posts that pass filtering and score ≥ 70 are
-  exported. Deterministic code owns collection, dedup, scoring arithmetic,
-  state, and Sheet export; sub-agents only write the judgment files.
+  saved locally. Deterministic code owns collection, dedup, scoring arithmetic,
+  state, and saving approved posts; sub-agents only write the judgment files.
 - **`/ai-infrastructure-analysis-agent`** —
-  `npm run analysis -- collect` → Signal sub-agent → `signals` → Summary
+  `npm run analysis -- collect --research-run <id>` → Signal sub-agent → `signals` → Summary
   sub-agent → `finalize` (writes the report files only). The report
   sets no BUY / SELL / NO ACTION label. The Jev Label Grok Bot agent
   (`grok-bot/jev.md`, `docs/jev-plan.md`) asks TypeSafe's Jev for it and saves
   `jev/labels.json` beside the report; it needs a TypeSafe key, and no CLI code
   calls Jev. The options swing screen runs only on tickers Jev labeled BUY
-  (call) or SELL (put); it refuses NO_ACTION or a missing label. Use
-  `collect --research-run <id>` to replay one local research run instead of
-  reading the Sheet. Reports land in `outputs/analysis-runs/<run-id>/`.
+  (call) or SELL (put); it refuses NO_ACTION or a missing label. Reports land in `outputs/analysis-runs/<run-id>/`.
 
 `npm test` verifies.
 
@@ -107,10 +105,9 @@ without Mathew asking.
 
 ## Where state lives
 
-- **Google Sheet** — `GOOGLE_SHEETS_ID` in the ignored `.env`; the Research
-  Agent appends to its `Approved Posts` tab and the Analysis Agent reads it.
-  Auth via `GOOGLE_SERVICE_ACCOUNT_JSON` (or a short-lived
-  `GOOGLE_ACCESS_TOKEN`).
+- **Approved posts** — saved locally in each research run folder
+  (`outputs/runs/<run-id>/approved-posts.json` and `.tsv`); the Analysis Agent
+  reads them with `--research-run`. The Google Sheet was removed on 2026-12-10.
 - **Watermarks & history** — `workspace-code/trading-agent-v2/state/`. They
   advance only after a successful live finalization; `--dry-run` never advances
   them. The first collection from a new account or site sets a baseline and

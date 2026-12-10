@@ -15,8 +15,6 @@ import { commitWebsiteState, createWebsiteCollector } from './collection/website
 import { createFilteringSubagent } from './filtering/index.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
 import { createLocalExporter } from './export/local-exporter.mjs';
-import { createGoogleSheetsExporter } from './export/google-sheets.mjs';
-import { createServiceAccountTokenProvider, loadServiceAccount } from './export/google-auth.mjs';
 import { runResearchAgent } from './research-agent.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 
@@ -29,10 +27,7 @@ const parsed = parseArgs({
     'accounts-file': { type: 'string' },
     'filter-judgments': { type: 'string' },
     'ranking-judgments': { type: 'string' },
-    'dry-run': { type: 'boolean', default: false },
-    'browser-confirmed': { type: 'boolean', default: false },
-    'spreadsheet-id': { type: 'string' },
-    'service-account': { type: 'string' }
+    'dry-run': { type: 'boolean', default: false }
   }
 });
 
@@ -150,46 +145,7 @@ async function filterPreview() {
   }, null, 2)}\n`);
 }
 
-async function buildExporter(config, directory) {
-  if (parsed.values['browser-confirmed']) {
-    const spreadsheetId = parsed.values['spreadsheet-id'];
-    if (!spreadsheetId) throw new Error('--browser-confirmed requires --spreadsheet-id');
-    return {
-      async exportApproved(items, { runId }) {
-        return {
-          mode: 'google-sheets-browser-confirmed',
-          spreadsheet_id: spreadsheetId,
-          tab: config.google_sheets.tab,
-          run_id: runId,
-          appended: items.length
-        };
-      }
-    };
-  }
-  if (parsed.values['dry-run']) return createLocalExporter({ outputDirectory: directory });
-  const spreadsheetId = parsed.values['spreadsheet-id'] || process.env.GOOGLE_SHEETS_ID;
-  if (!spreadsheetId) throw new Error('Set GOOGLE_SHEETS_ID or pass --spreadsheet-id');
-
-  let getAccessToken;
-  if (process.env.GOOGLE_ACCESS_TOKEN) {
-    getAccessToken = async () => process.env.GOOGLE_ACCESS_TOKEN;
-  } else {
-    const serviceAccountPath = parsed.values['service-account'] || process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-    if (!serviceAccountPath) throw new Error('Set GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_ACCESS_TOKEN, or pass --service-account');
-    const serviceAccount = await loadServiceAccount(resolve(serviceAccountPath));
-    getAccessToken = createServiceAccountTokenProvider({ serviceAccount });
-  }
-  return createGoogleSheetsExporter({
-    spreadsheetId,
-    tab: config.google_sheets.tab,
-    getAccessToken
-  });
-}
-
 async function finalize() {
-  if (parsed.values['dry-run'] && parsed.values['browser-confirmed']) {
-    throw new Error('--dry-run and --browser-confirmed cannot be used together');
-  }
   const config = await loadConfig({ root, accountsPath: parsed.values['accounts-file'] });
   const { directory, collection } = await loadRun(parsed.values.run);
   const filteringJudgments = await readJson(resolve(
@@ -199,7 +155,8 @@ async function finalize() {
     parsed.values['ranking-judgments'] || join(directory, 'ranking-judgments.json')
   ));
   const priorPosts = await readJson(historyPath, []);
-  const exporter = await buildExporter(config, directory);
+  // Approved posts are saved in the run folder only (approved-posts.json and .tsv). There is no Google Sheet.
+  const exporter = createLocalExporter({ outputDirectory: directory });
 
   const result = await runResearchAgent({
     runId: collection.run_id,
@@ -225,8 +182,7 @@ async function finalize() {
   process.stdout.write(`${JSON.stringify({
     run_id: collection.run_id,
     ...result.stats,
-    dry_run: parsed.values['dry-run'],
-    browser_confirmed: parsed.values['browser-confirmed']
+    dry_run: parsed.values['dry-run']
   }, null, 2)}\n`);
 }
 
