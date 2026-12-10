@@ -1,4 +1,0 @@
-interface:
-  display_name: "Analysis Agent"
-  short_description: "Turn dossier evidence into judgment reports."
-  default_prompt: "Use $analysis-agent to analyze a ticker dossier and produce a research-only judgment report with action-agent inputs."
