@@ -217,19 +217,44 @@ place orders.
    npm run swing -- order-status <ticket-id> --snapshot <snapshot.json>
    ```
 
-4. **Exit monitor.** Each market day Action captures a snapshot with positions,
-   orders, and quotes and runs `npm run swing -- exit-check --snapshot <file>`.
-   Each filled entry comes back as `HOLD`, `CLOSE` (exit date reached, thesis
-   invalidated, or within seven days of expiration, with the command to run),
-   `CLOSE_PENDING`, or `RECONCILE`. The check is read-only. A close uses
-   `ticket <proposal-id> close --snapshot <file>` and the same review, place,
-   confirm-in-app, and `record-order` path.
+4. **Tracker (exit monitor).** Each market day at about 3:00 PM Eastern the Tracker
+   Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
+   fill prices), stock quotes, and option quotes for each held contract, and runs
+   `npm run swing -- exit-check --snapshot <file>`. Gains and losses are the option's
+   entry fill against its current bid. Each filled entry comes back as:
+   - `HOLD`
+   - `CLOSE`, with reasons: `TAKE_PROFIT` (up 50% or more), `HARD_FLOOR` (down 60% or
+     more), `THESIS_INVALIDATED`, `EXIT_DATE_REACHED`, `NEAR_EXPIRATION` (seven days or
+     fewer), or `STOP_REVIEW_SELL`
+   - `STOP_REVIEW` (down 40% or more with nothing else wrong, and no review yet), with
+     `recovery`: the stock move needed by the exit date to get the option back to its
+     entry price, against one standard deviation of the expected move from the option's
+     implied volatility
+   - `CLOSE_PENDING` or `RECONCILE`
+
+   A stop review happens once per trade:
+
+   ```sh
+   npm run swing -- stop-request <proposal-id>     # writes the Jev request with fixed questions
+   # Jev Label fills posts and chart read and saves jev-response.json; Tracker saves chart-read.json
+   npm run swing -- stop-review <proposal-id> --snapshot <snapshot.json>
+   ```
+
+   The files live in `state/swing-paper/stop-reviews/<proposal-id>/`. `stop-review` holds
+   only if the recovery move is within a typical move, Jev's label still matches the
+   trade at 0.6 or higher, Jev's new-bad-news answer is under 0.3, and the chart read's
+   swing lean matches with the key level holding. Anything missing, failing, or more
+   than a day old is SELL. After a hold, the 40% stop no longer applies to that trade;
+   the hard floor and the other rules do. The checks are read-only. The Tracker sends
+   each close to Action, which uses `ticket <proposal-id> close --snapshot <file>` and
+   the same review, place, confirm-in-app, and `record-order` path.
 
 5. **Trade journal.** `npm run swing -- journal --snapshot <file>` rebuilds
    `state/swing-paper/journal.json` from every screen, proposal, and recorded
    order. Proposals are scored at their planned exit date (stock move, whether
    the thesis held, option P&L from fills, an open-position mark, or a
-   hypothetical fill at the planned limit). Screens, including PASS results, are
+   hypothetical fill at the planned limit), with any stop-review decision and whether
+   a hold ended better than the loss at the review. Screens, including PASS results, are
    scored by the stock's move over the next 14 days against the screen's call or
    put direction.
    Include `history` for every ticker and contract in the journal snapshot.

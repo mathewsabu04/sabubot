@@ -2,6 +2,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly, underlyingPrice } from './plans.mjs';
+import {
+  HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshOptionQuote, pnlPct, priceReasons, recoveryCheck
+} from './tracker.mjs';
 
 const DAY = 86_400_000;
 const NEAR_EXPIRATION_DAYS = 7;
@@ -44,9 +47,12 @@ async function orderFor(broker, attempt) {
 const fillPrice = order => order?.status === 'filled' && Number.isFinite(Number(order.avg_fill_price))
   ? Number(order.avg_fill_price) : null;
 
+export const stopReviewDir = (dir, proposalId) => join(dir, 'stop-reviews', proposalId);
+
 /**
- * Read-only check of every filled paper entry against the exit rules saved in its proposal.
- * It never creates tickets or orders; it reports which positions are due for a close preview.
+ * Read-only check of every filled entry against its exit rules: the proposal's exit date,
+ * invalidation price, and expiration, plus the Tracker's option-price rules (50% take profit,
+ * 40% stop with one stop review, -60% hard floor). It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
   const today = dateOnly(now);
@@ -58,42 +64,66 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     const exit = await orderFor(broker, sides.sell_to_close);
     if (exit?.status === 'filled') continue;
     const plan = await readJson(join(dir, `proposal-${proposalId}.json`));
-    if (plan) open.push({ plan, exit, exitAttempt: sides.sell_to_close });
+    if (!plan) continue;
+    const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
+    open.push({ plan, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review });
   }
   if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
 
-  const [positions, quotes] = await Promise.all([
-    broker.positions(),
-    broker.quotes([...new Set(open.map(item => item.plan.ticker))].join(','))
-  ]);
+  const symbols = new Set(open.flatMap(item => [item.plan.ticker, item.plan.contract]));
+  const [positions, quotes] = await Promise.all([broker.positions(), broker.quotes([...symbols].join(','))]);
   return {
     checkedAt: new Date(now).toISOString(),
-    positions: open.map(({ plan, exit, exitAttempt }) => {
+    rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT },
+    positions: open.map(({ plan, entryFill, exit, exitAttempt, review }) => {
       const held = positions.some(position => position.symbol === plan.contract && Number(position.quantity) >= 1);
       const spot = underlyingPrice(quotes.find(quote => quote.symbol === plan.ticker), now);
+      const option = freshOptionQuote(quotes.find(quote => quote.symbol === plan.contract), now);
+      const pct = pnlPct(entryFill, option?.bid);
       const reasons = [];
       if (plan.exitDate <= today) reasons.push('EXIT_DATE_REACHED');
       if (spot !== null && (plan.type === 'call' ? spot <= plan.invalidation : spot >= plan.invalidation)) {
         reasons.push('THESIS_INVALIDATED');
       }
       if (daysBetween(today, plan.expiration) <= NEAR_EXPIRATION_DAYS) reasons.push('NEAR_EXPIRATION');
+      reasons.push(...priceReasons(pct, { held: review?.decision === 'HOLD' }));
+      if (review?.decision === 'SELL' && !reasons.includes('STOP_LOSS')) reasons.push('STOP_REVIEW_SELL');
+
       const pendingClose = exitAttempt && exit?.status !== 'filled';
-      const action = !held ? 'RECONCILE' : pendingClose ? 'CLOSE_PENDING' : reasons.length ? 'CLOSE' : 'HOLD';
+      // A stop with nothing else wrong gets one review; every other reason closes the trade.
+      const stopOnly = reasons.length === 1 && reasons[0] === 'STOP_LOSS';
+      const action = !held ? 'RECONCILE'
+        : pendingClose ? 'CLOSE_PENDING'
+          : stopOnly && !review ? 'STOP_REVIEW'
+            : reasons.length ? 'CLOSE' : 'HOLD';
       const robinhood = broker.venue === 'robinhood';
+      const notes = [];
+      if (spot === null) notes.push('Fresh stock quote unavailable; invalidation not checked');
+      if (pct === null) {
+        notes.push(entryFill === null ? 'Entry fill price unknown; stop and take profit not checked'
+          : 'Fresh option quote unavailable; stop and take profit not checked');
+      }
+      if (review?.decision === 'HOLD') notes.push(`Stop held once on ${review.decidedAt.slice(0, 10)}; the ${HARD_FLOOR_PCT}% floor still applies`);
       return {
         proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,
-        spot, quoteNote: spot === null ? 'Fresh stock quote unavailable; invalidation not checked' : undefined,
+        spot, entry: entryFill, bid: option?.bid ?? null, optionAsOf: option?.asOf ?? null, pnlPct: pct,
+        stopReview: review ? { decision: review.decision, decidedAt: review.decidedAt } : null,
+        quoteNote: notes.length ? notes.join('. ') : undefined,
         action, reasons,
+        recovery: action === 'STOP_REVIEW' && option && spot !== null
+          ? recoveryCheck({ plan, entry: entryFill, spot, mid: option.mid, today }) : undefined,
         next: action === 'CLOSE'
           ? `npm run swing -- ${robinhood ? `ticket ${plan.id} close --snapshot <file>` : `paper-preview ${plan.id} close`}`
-          : action === 'CLOSE_PENDING'
-            ? `Check the close ticket with ${robinhood ? 'order-status' : 'paper-status'} before any new close ${robinhood ? 'ticket' : 'preview'}`
-            : action === 'RECONCILE'
-              ? (robinhood
-                ? 'Filled entry but no matching Robinhood position in the snapshot; check the Agentic account'
-                : 'Filled entry but no matching paper position; check the Tradier sandbox account')
-              : null
+          : action === 'STOP_REVIEW'
+            ? `npm run swing -- stop-request ${plan.id}, then the Jev and chart checks, then stop-review ${plan.id} --snapshot <file>`
+            : action === 'CLOSE_PENDING'
+              ? `Check the close ticket with ${robinhood ? 'order-status' : 'paper-status'} before any new close ${robinhood ? 'ticket' : 'preview'}`
+              : action === 'RECONCILE'
+                ? (robinhood
+                  ? 'Filled entry but no matching Robinhood position in the snapshot; check the Agentic account'
+                  : 'Filled entry but no matching paper position; check the Tradier sandbox account')
+                : null
       };
     })
   };
@@ -128,7 +158,7 @@ async function stockMove(broker, ticker, from, to, today) {
 const agrees = (direction, changePct) => changePct === null || changePct === undefined || direction === null ? null
   : direction === 'call' ? changePct > 0 : changePct < 0;
 
-async function proposalEntry({ broker, plan, sides, today }) {
+async function proposalEntry({ dir, broker, plan, sides, today }) {
   const [entryOrder, exitOrder] = await Promise.all([
     orderFor(broker, sides?.buy_to_open), orderFor(broker, sides?.sell_to_close)
   ]);
@@ -160,7 +190,22 @@ async function proposalEntry({ broker, plan, sides, today }) {
     traded: entryFill !== null, entryStatus: entryOrder?.status ?? (sides?.buy_to_open ? 'UNKNOWN' : 'NOT_SUBMITTED'),
     exitStatus: exitOrder?.status ?? (sides?.sell_to_close ? 'UNKNOWN' : 'NOT_SUBMITTED'),
     status: plan.exitDate <= today ? 'SCORED' : 'OPEN',
-    stock, thesisHeld: agrees(plan.type, stock?.changePct), option
+    stock, thesisHeld: agrees(plan.type, stock?.changePct), option,
+    stopReview: await stopReviewOutcome(dir, plan.id, option, entryFill !== null && exitFill !== null)
+  };
+}
+
+/**
+ * The Tracker's stop-review decision for this trade, and whether holding helped: a HOLD helped
+ * when the trade, once closed, ended better than the loss it had at the review.
+ */
+async function stopReviewOutcome(dir, proposalId, option, closed) {
+  const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
+  if (!review) return null;
+  const finalPct = closed && option ? option.returnPct : null;
+  return {
+    decision: review.decision, decidedAt: review.decidedAt, pnlPctAtReview: review.pnlPct, finalPct,
+    holdHelped: review.decision === 'HOLD' && finalPct !== null ? finalPct > review.pnlPct : null
   };
 }
 
@@ -195,6 +240,11 @@ function summarize(entries) {
     optionWins: rate(withOption.map(entry => entry.option.pnlPerContract > 0)),
     averageOptionReturnPct: withOption.length
       ? round(withOption.reduce((sum, entry) => sum + entry.option.returnPct, 0) / withOption.length, 1) : null,
+    stopReviews: {
+      holds: proposals.filter(entry => entry.stopReview?.decision === 'HOLD').length,
+      sells: proposals.filter(entry => entry.stopReview?.decision === 'SELL').length,
+      holdHelped: rate(proposals.filter(entry => entry.stopReview?.decision === 'HOLD').map(entry => entry.stopReview.holdHelped))
+    },
     screens: entries.filter(entry => entry.kind === 'screen').length,
     passedScreensDirectionHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.directionHeld)),
     note: 'Results come from recorded fills, snapshot marks, or hypothetical fills at the planned limit, before fees. Small samples are not evidence of an edge.'
@@ -211,7 +261,7 @@ export async function buildJournal({ dir, broker, now = Date.now() }) {
     const plan = await readJson(join(dir, name));
     if (!plan?.id) continue;
     proposedKeys.add(`${plan.analysisRunId}:${plan.ticker}`);
-    entries.push(await proposalEntry({ broker, plan, sides: byProposal.get(plan.id), today }));
+    entries.push(await proposalEntry({ dir, broker, plan, sides: byProposal.get(plan.id), today }));
   }
   for (const name of await listFiles(dir, SCREEN)) {
     const screen = await readJson(join(dir, name));

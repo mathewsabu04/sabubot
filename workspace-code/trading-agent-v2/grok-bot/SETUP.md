@@ -8,7 +8,7 @@ technical analysis agent), **JEV Label**, **Action Agent**, and **Tracker Agent*
 
 ## 1. Turn voice off on the trading agents
 
-Do this for Research Agent, Analysis Agent, Action Agent, and TA Agent:
+Do this for Research Agent, Analysis Agent, Action Agent, TA Agent, and Tracker Agent:
 open the agent → agent settings / info pane → Voice → off (end any open voice call
 first). With voice on, Research was transcribing TV audio and acting on it.
 
@@ -30,6 +30,7 @@ folder:
 | TA Agent | `technicals.md` | no | read tools only (quotes, price history, technical indicators) |
 | JEV Label | `jev.md` | no | none |
 | Action Agent | `action.md` | no | read tools, `review_option_order`, `place_option_order`, `cancel_option_order` |
+| Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
 
 Add Robinhood as a connector with the URL
 `https://agent.robinhood.com/mcp/trading`, then complete Robinhood's sign-in and
@@ -73,6 +74,17 @@ Change history:
   `get_equity_quotes`, and `get_equity_historicals`. The proposal `feed` is
   `Robinhood, quote as of <quote timestamp>`. A missing or stale snapshot is
   `BLOCKED`; the CLI does not fall back to Tradier.
+
+- **2026-12-09:** the Tracker Agent (`tracker.md`) took over the daily exit check and the
+  weekly journal from Action. Mathew's rules: sell at +50% on the option, sell at -60%,
+  and at -40% run one stop review where the agent makes the call. The review holds
+  only if the recovery math, a fresh Jev run (same label at 0.6 or higher, no new bad
+  news), and TA's chart read all pass. Action now closes trades only when the Tracker
+  sends a close, and still needs Mathew's `place <ticket-id>`. `technicals.md` and
+  `jev.md` accept stop-review requests from the Tracker.
+
+  **Schedule it in Grok Bot:** set the Tracker Agent's scheduled task to each market day
+  at about 3:00 PM Eastern, and remove the old scheduled exit check from Action Agent.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
