@@ -17,8 +17,5 @@
     "supply-chain-constraints",
     "export-controls-tariffs-and-industrial-policy",
     "other-ai-infrastructure"
-  ],
-  "google_sheets": {
-    "tab": "Approved Posts"
-  }
+  ]
 }

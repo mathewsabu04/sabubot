@@ -1,4 +1,4 @@
-import { approvedPostColumns } from '../export/google-sheets.mjs';
+import { approvedPostColumns } from '../export/approved-posts.mjs';
 
 function requiredText(value, label) {
   const text = String(value ?? '').trim();
@@ -81,7 +81,7 @@ export function sheetValuesToAnalysisItems(values) {
   if (!Array.isArray(values) || values.length === 0) return [];
   const header = values[0].map(value => String(value || '').trim());
   for (const required of approvedPostColumns) {
-    if (!header.includes(required)) throw new Error(`Google Sheet is missing required column: ${required}`);
+    if (!header.includes(required)) throw new Error(`Approved posts TSV is missing required column: ${required}`);
   }
   const index = Object.fromEntries(header.map((name, position) => [name, position]));
   const cell = (row, name) => row[index[name]] ?? '';
@@ -123,25 +123,4 @@ export function normalizeAnalysisItems(items) {
     seen.add(normalized.post_id);
     return normalized;
   });
-}
-
-export function createGoogleSheetsAnalysisReader({ spreadsheetId, tab = 'Approved Posts', getAccessToken, fetchImpl = fetch }) {
-  if (!spreadsheetId) throw new Error('Google spreadsheet ID is required');
-  if (typeof getAccessToken !== 'function') throw new Error('Google access-token provider is required');
-  return {
-    async readApproved() {
-      const token = await getAccessToken();
-      const range = encodeURIComponent(`${tab}!A:X`);
-      const response = await fetchImpl(
-        `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`,
-        { headers: { authorization: `Bearer ${token}` } }
-      );
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(`Google Sheets read failed (${response.status}): ${detail.slice(0, 300)}`);
-      }
-      const payload = await response.json();
-      return sheetValuesToAnalysisItems(payload.values || []);
-    }
-  };
 }

@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGoogleSheetsAnalysisReader,
   parseSheetCompanies,
   researchResultToAnalysisItems,
   sheetValuesToAnalysisItems
 } from '../src/analysis/input.mjs';
-import { approvedPostColumns } from '../src/export/google-sheets.mjs';
+import { approvedPostColumns } from '../src/export/approved-posts.mjs';
 
 test('normalizes approved research results for analysis', () => {
   const items = researchResultToAnalysisItems({
@@ -39,19 +38,4 @@ test('normalizes the Approved Posts Sheet schema', () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].post_id, '123');
   assert.equal(items[0].rank_score, 79);
-});
-
-test('Google Sheets reader fetches and validates Approved Posts', async () => {
-  const calls = [];
-  const reader = createGoogleSheetsAnalysisReader({
-    spreadsheetId: 'sheet-1',
-    getAccessToken: async () => 'token',
-    fetchImpl: async (url, options) => {
-      calls.push({ url, options });
-      return { ok: true, async json() { return { values: [approvedPostColumns] }; } };
-    }
-  });
-  assert.deepEqual(await reader.readApproved(), []);
-  assert.match(calls[0].url, /Approved%20Posts!A%3AX/);
-  assert.equal(calls[0].options.headers.authorization, 'Bearer token');
 });

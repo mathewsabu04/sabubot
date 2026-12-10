@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { approvedPostColumns, approvedPostRow } from './google-sheets.mjs';
+import { approvedPostColumns, approvedPostRow } from './approved-posts.mjs';
 
 function tsvCell(value) {
   return String(value ?? '').replace(/[\t\r\n]+/g, ' ');
