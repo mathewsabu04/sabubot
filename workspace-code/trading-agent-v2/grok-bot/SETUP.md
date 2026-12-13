@@ -100,8 +100,8 @@ Change history:
   them. Analysis screens **only Jev's top pick** (highest BUY or SELL probability;
   ties allowed), and quotes only strikes within 10% of the stock price (Mathew's call).
 
-  **Schedule it in Grok Bot:** set the Tracker Agent's scheduled task to each market day
-  at about 3:00 PM Eastern, and remove the old scheduled exit check from Action Agent.
+  The Tracker's daily check is meant for about 3:00 PM Eastern, but nothing is
+  scheduled yet (see section 4).
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
@@ -109,21 +109,22 @@ this file and that it agrees with what it saved in its memory.
 
 ## 4. Schedule
 
-Create recurring tasks in Grok Bot (the Mac must be awake, because the CLI runs locally):
+**No scheduled tasks for now (Mathew's call, 2026-12-12).** Every agent runs only
+when Mathew messages it. Remove any recurring tasks the agents have in Grok Bot.
 
-| When (ET, market days) | Agent | Message |
+To run the chain by hand (the Mac must be awake, because the CLI runs locally):
+
+| Agent | Message to send | When it makes sense |
 | --- | --- | --- |
-| 8:30 AM | Research Agent | `Scheduled run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` |
-| 3:00 PM | Tracker Agent | `Scheduled daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` |
-| 3:00 PM Friday | Tracker Agent | `After the daily check, run the weekly journal with a snapshot that has history; send Mathew the summary.` |
+| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Morning, before the open |
+| Tracker Agent | `Daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` | About 3:00 PM ET, when trades are open |
+| Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the daily check |
 
 Research finalizes live, so watermarks move forward and the next run starts where
 this one ended (`research.md`). Use a dry run only when you ask for a test run.
 
-Trading Action has no scheduled task. It acts only on proposals from Trading
+Trading Action never runs on a schedule. It acts only on proposals from Trading
 Analysis, closes from the Tracker Agent, and your `place <ticket-id>` messages.
-If Action still has the old 10:00 AM exit check or the Friday journal scheduled in
-Grok Bot, remove them: the Tracker Agent does both now (`tracker.md`).
 
 ## 5. Jev key
 
