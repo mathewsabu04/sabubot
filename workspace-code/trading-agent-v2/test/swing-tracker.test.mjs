@@ -41,7 +41,7 @@ function fixture() {
   return { market, broker };
 }
 
-// Opens one call at $3.00 (entry fill), exit date 2027-01-15, invalidation $90.
+// Opens one call at $2.97 (the midpoint of 2.94 and 3.00 is the entry fill), exit date 2027-01-15, invalidation $90.
 async function enter(dir, { market, broker }) {
   const summary = { ticker: 'XYZ', keyEvidence: [], signals: { bullish: [{ strength: 4, confirmed: true }] } };
   const screen = await screenOptions({ broker, report: { run_id: 'analysis-1', source: { run_id: 'research-1' } },
@@ -98,19 +98,19 @@ test('tracker: +50% closes as take profit, -60% closes at the hard floor, -40% a
     broker.place = async () => assert.fail('the tracker must never place orders');
 
     let position = await check(dir, broker, market);
-    assert.deepEqual([position.action, position.entry, position.bid, position.pnlPct], ['HOLD', 3, 2.94, -2]);
+    assert.deepEqual([position.action, position.entry, position.bid, position.pnlPct], ['HOLD', 2.97, 2.94, -1]);
 
     market.bid = 4.5; market.ask = 4.6;
     position = await check(dir, broker, market);
-    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['CLOSE', ['TAKE_PROFIT'], 50]);
+    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['CLOSE', ['TAKE_PROFIT'], 51.5]);
 
-    market.bid = 1.2; market.ask = 1.3;
+    market.bid = 1.18; market.ask = 1.28;
     position = await check(dir, broker, market);
     assert.deepEqual([position.action, position.reasons], ['CLOSE', ['HARD_FLOOR']]);
 
     market.spot = 97; market.bid = 1.77; market.ask = 1.83;
     position = await check(dir, broker, market);
-    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['STOP_REVIEW', ['STOP_LOSS'], -41]);
+    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['STOP_REVIEW', ['STOP_LOSS'], -40.4]);
     assert.equal(typeof position.recovery.passes, 'boolean');
 
     market.spot = 89;
@@ -173,7 +173,7 @@ test('stop review holds only when recovery, Jev, news, and chart all pass, then 
     const journal = await buildJournal({ dir, broker, now: market.now });
     const entry = journal.entries.find(item => item.kind === 'proposal');
     assert.deepEqual([entry.stopReview.decision, entry.stopReview.pnlPctAtReview, entry.stopReview.finalPct, entry.stopReview.holdHelped],
-      ['HOLD', -41, 20, true]);
+      ['HOLD', -40.4, 21.21, true]);
     assert.deepEqual(journal.summary.stopReviews, { holds: 1, sells: 0, holdHelped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });

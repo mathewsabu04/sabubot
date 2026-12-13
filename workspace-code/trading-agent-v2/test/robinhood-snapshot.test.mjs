@@ -57,7 +57,9 @@ test('a Robinhood snapshot passes through the same screen and produces an exact 
     assert.equal(ticket.environment, 'robinhood-live');
     assert.deepEqual(ticket.robinhoodOrder, { symbol: 'XYZ', expiration: '2027-02-19', strike: 100,
       optionType: 'call', side: 'buy', positionEffect: 'open', quantity: 1, orderType: 'limit',
-      limitPrice: '2.05', timeInForce: 'gfd' });
+      limitPrice: '2.00', timeInForce: 'gfd' });
+    assert.equal(ticket.limit, 2, 'entries go in at the midpoint of 1.95 and 2.05');
+    assert.equal(ticket.maxLimit, 2.05);
     await assert.rejects(broker.place(ticket, false), /never by this CLI/);
     await assert.rejects(submitPaper({ dir, broker, ticket, plan, maxDebit: 250, clock: () => now }), /current approval/);
 

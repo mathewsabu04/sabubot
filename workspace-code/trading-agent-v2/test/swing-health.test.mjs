@@ -230,7 +230,7 @@ test('a red health check closes the trade, and the journal scores the early exit
     await submit('sell_to_close');
     const journal = await buildJournal({ dir, broker, now: Date.parse('2027-01-20T15:00:00Z') });
     const entry = journal.entries.find(item => item.kind === 'proposal');
-    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-20, -60, true]);
+    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-19.19, -59.6, true]);
     assert.deepEqual(journal.summary.earlyExits, { count: 1, helped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });

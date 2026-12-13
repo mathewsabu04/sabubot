@@ -129,7 +129,7 @@ test('journal scores filled trades, open positions, and PASS screens against lat
     assert.equal(proposal.thesisHeld, true);
     assert.equal(proposal.stock.changePct, 6);
     assert.deepEqual([proposal.option.basis, proposal.option.entry, proposal.option.exit, proposal.option.pnlPerContract],
-      ['paper fills', 2.05, 3, 95]);
+      ['paper fills', 2, 3, 100]);
 
     const screens = journal.entries.filter(entry => entry.kind === 'screen');
     assert.equal(screens.find(entry => entry.analysisRunId === 'analysis-1').proposed, true);

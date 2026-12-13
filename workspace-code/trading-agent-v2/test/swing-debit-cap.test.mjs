@@ -55,5 +55,8 @@ test('propose refuses a limit whose one-contract cost is over $300', async () =>
   assert.throws(() => planOption(staleScreen, planArgs(symbol(100)), now),
     /PASS: XYZ270219C00100000 costs \$500 for one contract, over the \$300 per-trade cap/);
   const plan = planOption(screen, planArgs(symbol(130)), now);
-  assert.equal(plan.maxLossBeforeFees, 250);
+  // The order goes in at the midpoint ($2.45); the ask ($2.50) is the most a step-up may pay.
+  assert.equal(plan.plannedLimit, 2.45);
+  assert.equal(plan.maxLimit, 2.5);
+  assert.equal(plan.maxLossBeforeFees, 245);
 });

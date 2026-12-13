@@ -154,9 +154,9 @@ async function main() {
     case 'ticket':
     case 'paper-preview': {
       const kind = args[0] ?? 'entry';
-      if (kind !== 'entry' && kind !== 'close') throw new Error('Use entry or close');
+      if (!['entry', 'entry-retry', 'close'].includes(kind)) throw new Error('Use entry, entry-retry, or close');
       return previewPaper({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
-        side: kind === 'entry' ? 'buy_to_open' : 'sell_to_close' });
+        side: kind === 'close' ? 'sell_to_close' : 'buy_to_open', retry: kind === 'entry-retry' });
     }
     case 'paper-approve': {
       if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Approve the ticket personally in an interactive local terminal');

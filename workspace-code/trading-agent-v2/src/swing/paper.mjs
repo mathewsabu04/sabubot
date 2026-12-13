@@ -2,12 +2,15 @@ import { createHash, randomUUID } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { dateOnly, describeOptionQuote, underlyingPrice } from './plans.mjs';
+import { CLOSE_MAX_SPREAD, ENTRY_MAX_SPREAD, ceilCent, dateOnly, describeOptionQuote, midLimit, underlyingPrice } from './plans.mjs';
 
 const ACTIVE = new Set(['pending', 'open', 'partially_filled', 'pending_cancel', 'pending_replace']);
 const APPROVAL_LIFETIME = 5 * 60_000;
 const digest = object => createHash('sha256').update(JSON.stringify(object)).digest('hex');
 const optionRoot = symbol => String(symbol || '').replace(/\d{6}[CP]\d{8}$/, '');
+const UNFILLED_DONE = new Set(['canceled', 'expired', 'rejected']);
+/** The most an entry may ever pay: the proposal's ask (older proposals: their planned limit). */
+const maxLimitOf = plan => Math.round((plan.maxLimit ?? plan.ask ?? plan.plannedLimit) * 100) / 100;
 
 async function conditions(broker, plan, side, now = Date.now()) {
   const opening = side === 'buy_to_open';
@@ -21,7 +24,8 @@ async function conditions(broker, plan, side, now = Date.now()) {
       : 'Tradier reports the market is closed');
   }
   if (plan.expiration <= dateOnly(now)) throw new Error('Contract is at expiration');
-  const described = describeOptionQuote(quotes.find(item => item.symbol === plan.contract), now);
+  const described = describeOptionQuote(quotes.find(item => item.symbol === plan.contract), now,
+    opening ? ENTRY_MAX_SPREAD : CLOSE_MAX_SPREAD);
   if (!described.ok) {
     if (broker.venue === 'robinhood' && described.issue !== 'spread') {
       throw new Error(`BLOCKED: Robinhood option quote for ${plan.contract} failed the freshness check (${described.issue}). Refusing to use Tradier.`);
@@ -53,7 +57,9 @@ async function conditions(broker, plan, side, now = Date.now()) {
 
 async function checkLimit(broker, ticket, quote, maxDebit) {
   if (ticket.side === 'buy_to_open') {
-    if (quote.ask > ticket.limit) throw new Error('The ask exceeds the approved limit. Refresh the proposal');
+    if (!(ticket.limit <= ticket.maxLimit)) {
+      throw new Error(`The limit $${ticket.limit} is above the proposal's ask of $${ticket.maxLimit}; the price moved up. Ask Trading Analysis for a new proposal`);
+    }
     if (!Number.isFinite(maxDebit) || maxDebit <= 0) throw new Error('Set SWING_MAX_DEBIT_USD for paper entries');
     const buyingPower = await broker.optionBuyingPower();
     if (ticket.estimatedAmount > maxDebit || !Number.isFinite(buyingPower) || ticket.estimatedAmount > buyingPower) {
@@ -64,8 +70,27 @@ async function checkLimit(broker, ticket, quote, maxDebit) {
   }
 }
 
-export async function previewPaper({ dir, broker, plan, side, maxDebit, now = Date.now() }) {
+/**
+ * The one allowed step-up for an entry that did not fill: the earlier entry order must be
+ * cancelled, expired, or rejected with nothing filled, and it must not itself be a step-up.
+ */
+async function priorEntry({ dir, broker, plan }) {
+  const attempt = await readJson(join(dir, `attempt-${plan.id}-buy_to_open.json`));
+  if (!attempt?.orderId) throw new Error('No recorded entry order to step up from; use a normal entry ticket');
+  const prior = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
+  if (!prior) throw new Error('The earlier entry ticket is missing');
+  if (prior.retryOf) throw new Error('This entry already had its one step-up; ask Mathew before trying again');
+  const order = await broker.order(attempt.orderId);
+  if (!order || !UNFILLED_DONE.has(order.status) || Number(order.exec_quantity) > 0) {
+    throw new Error(`The earlier entry order ${attempt.orderId} is ${order?.status ?? 'not in the snapshot'}; cancel it first (it must show cancelled, expired, or rejected with nothing filled)`);
+  }
+  return prior;
+}
+
+export async function previewPaper({ dir, broker, plan, side, maxDebit, retry = false, now = Date.now() }) {
   if (side === 'buy_to_open' && plan.exitDate <= dateOnly(now)) throw new Error('The planned exit is due');
+  if (retry && side !== 'buy_to_open') throw new Error('Only an entry can step up its limit');
+  const prior = retry ? await priorEntry({ dir, broker, plan }) : null;
   if (side === 'sell_to_close') {
     const prior = await readJson(join(dir, `attempt-${plan.id}-buy_to_open.json`));
     if (!prior?.orderId || (await broker.order(prior.orderId))?.status !== 'filled') {
@@ -73,10 +98,23 @@ export async function previewPaper({ dir, broker, plan, side, maxDebit, now = Da
     }
   }
   const quote = await conditions(broker, plan, side, now);
+  let limit = quote.bid;
+  const entry = side === 'buy_to_open' ? { maxLimit: maxLimitOf(plan) } : {};
+  if (side === 'buy_to_open') {
+    // Entries go in at the current midpoint. The one step-up goes halfway from the last limit to
+    // the ask (at least a cent higher), never above the ask or the proposal's ask.
+    limit = prior
+      ? Math.min(quote.ask, entry.maxLimit, Math.max(ceilCent((prior.limit + quote.ask) / 2), ceilCent(prior.limit + 0.01)))
+      : midLimit(quote.bid, quote.ask);
+    if (prior && !(limit > prior.limit)) {
+      throw new Error(`No room to step up: the last limit was $${prior.limit} and the ask is $${quote.ask} (proposal ask $${entry.maxLimit})`);
+    }
+    if (prior) entry.retryOf = prior.id;
+  }
   const ticket = {
     id: randomUUID().replaceAll('-', ''), proposalId: plan.id, ticker: plan.ticker, contract: plan.contract,
-    side, quantity: 1, limit: side === 'buy_to_open' ? plan.plannedLimit : quote.bid, quote,
-    estimatedAmount: Math.round((side === 'buy_to_open' ? plan.plannedLimit : quote.bid) * 100),
+    side, quantity: 1, limit, ...entry, quote,
+    estimatedAmount: Math.round(limit * 100),
     exitDate: plan.exitDate, invalidation: plan.invalidation, createdAt: new Date(now).toISOString(),
     environment: broker.venue === 'robinhood' ? 'robinhood-live' : 'paper'
   };
@@ -107,6 +145,14 @@ export async function recordRobinhoodOrder({ dir, ticket, orderId }) {
   if (ticket.environment !== 'robinhood-live') throw new Error('Only Robinhood tickets can record an external order');
   if (!/^[A-Za-z0-9-]{1,64}$/.test(orderId ?? '')) throw new Error('Supply the Robinhood order ID');
   const attemptPath = join(dir, `attempt-${ticket.proposalId}-${ticket.side}.json`);
+  if (ticket.retryOf) {
+    // A step-up replaces the earlier, unfilled entry order (checked when the ticket was made).
+    const earlier = await readJson(attemptPath);
+    if (earlier?.ticketId !== ticket.retryOf) throw new Error('This step-up ticket does not follow the recorded entry order');
+    await writeJsonAtomic(attemptPath, { ticketId: ticket.id, orderId, venue: 'robinhood',
+      previous: { ticketId: earlier.ticketId, orderId: earlier.orderId } });
+    return { ticketId: ticket.id, orderId, recorded: true, replaced: earlier.orderId };
+  }
   const file = await open(attemptPath, 'wx').catch(error => {
     if (error.code === 'EEXIST') throw new Error('This proposal and side already have a recorded order');
     throw error;

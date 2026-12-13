@@ -110,6 +110,13 @@ Change history:
   `SWING_BROKER=robinhood`, the swing commands refuse a snapshot that wasn't built
   from raw replies or doesn't match them (Mathew's call).
 
+- **2026-12-12:** entries go in at the midpoint of bid and ask (rounded up to the cent)
+  instead of the ask, and need a bid-ask gap of 10% or less (was 20%). If an entry is
+  still unfilled about 20 minutes after Mathew confirms it, Action cancels it and makes
+  one step-up ticket (`ticket <proposal-id> entry-retry`), halfway to the ask, never
+  above the proposal's ask; it still needs Mathew's `place` and app confirmation.
+  Closes are unchanged (Mathew's call).
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

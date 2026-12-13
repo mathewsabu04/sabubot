@@ -176,10 +176,13 @@ place orders.
    ```
 
    Screening keeps standard contracts 60–120 days to expiration with a bid–ask
-   spread at most 20% of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. The screen only keeps contracts that cost
-   $300 or less for one contract (the planned limit times 100), and `propose`
-   refuses a limit over that $300 cap. The saved proposal's `feed` is
+   spread at most **10%** of midpoint and open interest ≥ 100 or volume ≥ 10, and
+   requires quotes under 30 minutes old. The screen only keeps contracts whose
+   **ask** costs $300 or less for one contract (the ask times 100), because the ask
+   is the most any entry may pay, and `propose` refuses a contract over that $300
+   cap. The proposal's `plannedLimit` is the **midpoint** of bid and ask, rounded
+   up to the cent; `maxLimit` is the ask, the ceiling for every later entry ticket;
+   `maxLossBeforeFees` is the planned limit times 100. The saved proposal's `feed` is
    `Robinhood, quote as of <ISO timestamp>`, using the option quote's own
    timestamp (`updated_at` on the Robinhood quote). It also records `spot` from
    the Robinhood stock quote used for the invalidation check. `propose` refuses exits more
@@ -194,10 +197,12 @@ place orders.
    npm run swing -- ticket <proposal-id> entry --snapshot <snapshot.json>
    ```
 
-   The ticket re-checks market hours, the quote, the invalidation price, existing
-   positions or working orders for the underlying, `SWING_MAX_DEBIT_USD`, and
-   buying power. Its `robinhoodOrder` field holds the exact one-contract limit
-   order. Action calls `review_option_order` with those arguments, sends you the
+   The ticket re-checks market hours, the quote (a bid–ask gap of 10% or less for
+   an entry), the invalidation price, existing positions or working orders for the
+   underlying, `SWING_MAX_DEBIT_USD`, and buying power. An entry's limit is the
+   **current midpoint**, rounded up to the cent; if that is above the proposal's
+   `maxLimit` (the price moved up), the ticket refuses and Analysis must propose
+   again. Its `robinhoodOrder` field holds the exact one-contract limit order. Action calls `review_option_order` with those arguments, sends you the
    review, then calls `place_option_order` with the same arguments. With Trade
    approvals on, the order waits until you confirm it in the Robinhood app.
    Action then records the Robinhood order ID:
@@ -206,6 +211,24 @@ place orders.
    npm run swing -- record-order <ticket-id> <robinhood-order-id>
    npm run swing -- order-status <ticket-id> --snapshot <snapshot.json>
    ```
+
+   **One step-up for an entry that doesn't fill.** If the entry is still unfilled
+   about 20 minutes after Mathew confirms it, Action cancels it
+   (`cancel_option_order`), captures a new snapshot that shows it cancelled, and
+   runs:
+
+   ```sh
+   npm run swing -- ticket <proposal-id> entry-retry --snapshot <snapshot.json>
+   ```
+
+   The new limit is halfway from the last limit to the current ask (at least a cent
+   higher), never above the ask or the proposal's `maxLimit`. It refuses unless the
+   earlier entry order shows cancelled, expired, or rejected with nothing filled,
+   and an entry gets only one step-up. The step-up ticket goes through the same
+   review, Mathew's `place <ticket-id>`, his confirmation in the app, and
+   `record-order` (which replaces the cancelled order). Closes are unchanged: the
+   limit is the bid, and a close still accepts a bid–ask gap of up to 20% so a
+   trade can always be sold.
 
 4. **Tracker (exit monitor).** Each market day at about 3:00 PM Eastern the Tracker
    Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
