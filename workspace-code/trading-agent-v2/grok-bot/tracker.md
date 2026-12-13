@@ -24,7 +24,7 @@ One hold per trade. After a hold, the 40% stop no longer applies to that trade; 
 
 Start early enough that any sale can be placed before the 4:00 PM close.
 
-1. Capture a Robinhood snapshot to `outputs/robinhood-snapshots/tracker-<ISO time>.json` with read tools only: get_option_positions, get_option_orders (with `filledPrice` for filled orders), get_equity_quotes for each held ticker, get_option_quotes for each held contract (bid, ask, as-of time), and get_equity_historicals for each held ticker (`interval` `day`, `start_time` 200 days ago) into `history`. Use the snapshot format in README.md and set `marketOpen` from the current market session.
+1. Capture Robinhood's raw replies with read tools only, under a capture ID such as `tracker-<YYYY-MM-DDTHH-MM-SSZ>`: get_option_positions, get_option_orders, get_equity_quotes for each held ticker, get_option_quotes for each held contract, and get_equity_historicals for each held ticker (`interval` `day`, `start_time` 200 days ago). Save each tool's reply exactly as it came back (the whole reply, unedited) as `outputs/robinhood-raw/<capture-id>/<tool name>.json`, numbering repeats (`get_option_quotes-1.json`, `-2`), as README.md "Capturing Robinhood data" describes. Then run `npm run swing -- snapshot <capture-id>` and use the file it prints. Never type a Robinhood number into a file and never write or fix a snapshot yourself; if `snapshot` refuses, report the exact error and capture again. Code reads fill prices from the orders reply and sets `marketOpen` from the NYSE calendar.
 2. Run `npm run swing -- exit-check --snapshot <file>`.
 3. For each position, by its `action`:
    - **HOLD:** run the health check below.
@@ -32,7 +32,7 @@ Start early enough that any sale can be placed before the 4:00 PM close.
    - **STOP_REVIEW:** run the stop review below, the same day.
    - **CLOSE_PENDING:** a close order is already working. Tell Mathew; send nothing new.
    - **RECONCILE:** the entry filled but Robinhood shows no position. Tell Mathew; do not act.
-   - If `quoteNote` says the stop and take profit were not checked, tell Mathew which trade and why, and capture a fresh snapshot once. Never guess a price.
+   - If `quoteNote` says the stop and take profit were not checked, tell Mathew which trade and why, and capture fresh replies once (step 1). Never guess a price.
 4. Send Mathew one line per open trade: ticker, contract, color, option gain or loss, days to the exit date, distance to the stop and to the target, and what you did. Keep green trades to that one line. For yellow and red trades, add each reason in plain words and TA Agent's read.
 
 ## Health check (each HOLD trade, every market day)
@@ -68,7 +68,7 @@ The exit-check output already includes `recovery`: how far the stock must move b
    `keyLevel` is the nearest support **below** the price for a call (the nearest resistance **above** for a put), as TA reported it. `keyLevelHolds` is true only when the latest price is still on the right side of that level (above support for a call, below resistance for a put). If TA gives no level, set `keyLevel` to null and `keyLevelHolds` to false.
 2. `npm run swing -- stop-request <proposal-id>`. Code writes `state/swing-paper/stop-reviews/<proposal-id>/jev-request.json` complete: the fixed questions, the last 14 days of approved posts and signal notes for the ticker, and the chart read you just saved.
 3. **News and Jev:** hand Jev Label the stop review: "Stop review <proposal-id>, ticker <TICKER>". Jev Label sends the request unchanged and saves `jev-response.json` in the same folder.
-4. Capture a fresh snapshot (step 1 of the daily check) and run `npm run swing -- stop-review <proposal-id> --snapshot <file>`. The code decides from the saved files:
+4. Capture fresh replies and build a new snapshot (step 1 of the daily check), then run `npm run swing -- stop-review <proposal-id> --snapshot <file>`. The code decides from the saved files:
    - **HOLD** only if all of these pass: the recovery move is no bigger than a typical move by the exit date; Jev still gives the trade's label (BUY for a call, SELL for a put) at 0.6 or higher; Jev's new-bad-news answer is under 0.3; TA's swing lean matches the trade; and the key level holds.
    - **SELL** otherwise, including when any file is missing or more than a day old.
 5. If SELL, send Trading Action the close as in step 3 of the daily check, with reason "stop loss, review said sell". If HOLD, send no order.
@@ -78,7 +78,7 @@ The decision is saved in `decision.json` and can't be redone. Never edit or dele
 
 ## Weekly journal
 
-Each Friday after the daily check, capture a snapshot that also has history for every journaled ticker and contract, run `npm run swing -- journal --snapshot <file>`, and send Mathew the summary, including `stopReviews` (holds, sells, and how often a hold ended better than the loss at the review) and `earlyExits` (trades the health check sold, and how often selling beat holding to the planned exit date).
+Each Friday after the daily check, capture the step 1 replies plus get_equity_historicals for every journaled ticker (and option price history for each contract, saved as `get_option_historicals-<n>.json`, if the Robinhood MCP has that tool), build the snapshot with `npm run swing -- snapshot <capture-id>`, run `npm run swing -- journal --snapshot <file>`, and send Mathew the summary, including `stopReviews` (holds, sells, and how often a hold ended better than the loss at the review) and `earlyExits` (trades the health check sold, and how often selling beat holding to the planned exit date).
 
 ## Rules
 

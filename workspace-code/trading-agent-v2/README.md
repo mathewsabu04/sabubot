@@ -104,9 +104,11 @@ connectors (see `grok-bot/SETUP.md`).
 
 The Robinhood Trading MCP (`https://agent.robinhood.com/mcp/trading`) is
 connected to the Grok Bot agents, not to this CLI. Whenever a step needs
-Robinhood data, the agent calls the MCP read tools and saves what it saw as a
-**snapshot file** (format below), then passes the file with `--snapshot`. The
-CLI applies the same deterministic freshness, spread, liquidity, earnings,
+Robinhood data, the agent calls the MCP read tools, saves each reply **exactly as
+it came back** in `outputs/robinhood-raw/<capture-id>/`, and runs
+`npm run swing -- snapshot <capture-id>`. Code reads the replies and writes the
+**snapshot file** (see "Capturing Robinhood data" below); the agent never types a
+number. The agent then passes that file with `--snapshot`. The CLI applies the same deterministic freshness, spread, liquidity, earnings,
 budget, and one-position-per-underlying rules to that snapshot. The CLI cannot
 place orders.
 
@@ -283,10 +285,74 @@ place orders.
    put direction.
    Include `history` for every ticker and contract in the journal snapshot.
 
-### Robinhood snapshot format
+### Capturing Robinhood data (raw replies, then code builds the snapshot)
+
+Agents never type Robinhood numbers into a file. For every capture:
+
+1. Pick a capture ID made of letters, digits, and dashes, such as
+   `NVDA-2026-12-10T15-02-11Z` or `tracker-2026-12-10T20-00-05Z`.
+2. Save every Robinhood read tool's reply, **exactly as it came back** (the whole
+   reply, unedited, untrimmed, not reformatted), as
+   `outputs/robinhood-raw/<capture-id>/<tool name>.json`. When the same tool is
+   called more than once, number the files: `get_option_quotes-1.json`,
+   `get_option_quotes-2.json`. Allowed names start with `get_equity_quotes`,
+   `get_equity_historicals`, `get_option_chains`, `get_option_instruments`,
+   `get_option_quotes`, `get_option_historicals`, `get_option_positions`,
+   `get_option_orders`, or `get_portfolio`.
+3. Run `npm run swing -- snapshot <capture-id>`. It writes
+   `outputs/robinhood-snapshots/<capture-id>.json` and prints the counts, the
+   buying power, `marketOpen`, and any warnings. Pass that path with `--snapshot`.
+4. If it refuses (a missing field, an unknown file name, a reply that isn't JSON,
+   an instrument it can't match), report the exact error and capture again. Never
+   write or fix a snapshot by hand.
+
+With `SWING_BROKER=robinhood`, every swing command rebuilds the snapshot from its
+raw replies and refuses (`BLOCKED`) a snapshot that wasn't built this way or whose
+numbers differ from the replies.
+
+What each step captures:
+
+| Step | Robinhood read tools to save |
+| --- | --- |
+| Analysis screen and propose | `get_equity_quotes`, `get_option_chains`, `get_option_instruments` (every page), `get_option_quotes` (near-the-money instrument IDs, 20 per call), `get_equity_historicals` (daily, 45 days) |
+| Action entry or close ticket, order status | `get_portfolio` (Agentic account only), `get_equity_quotes`, `get_option_quotes` for the contract, `get_option_positions`, `get_option_orders` |
+| Tracker daily check, health check, stop review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for each held contract |
+| Weekly journal | the Tracker set, plus `get_equity_historicals` for every journaled ticker and, if the Robinhood MCP has an option price-history tool, its replies saved as `get_option_historicals-<n>.json` |
+
+A quote that names only an instrument ID is matched to its contract through a
+saved `get_option_instruments` reply in the same capture or the saved proposal's
+`instrumentId`; otherwise the build stops and asks for `get_option_instruments`.
+`marketOpen` comes from the NYSE calendar in code (9:30 AM to 4:00 PM Eastern,
+holidays and 1:00 PM early closes for 2026 and 2027), not from the agent.
+
+How code reads the replies (`src/swing/robinhood-raw.mjs`):
+
+- `get_option_chains`: `expiration_dates` gives `expirations` (the screen keeps
+  60–120 days).
+- `get_option_instruments`: `id`, `chain_symbol`, `expiration_date`, `type`,
+  `strike_price` give each option's contract and `instrumentId`.
+- `get_option_quotes`: `bid_price`, `ask_price`, `updated_at` (`asOf`),
+  `open_interest`, `volume`, `delta`, `gamma`, `theta`, `vega`, `rho`, and
+  `implied_volatility`, read from the record or its `quote`. A contract with no bid
+  or ask is left out with a warning.
+- `get_equity_quotes`: `last` is whichever of `last_trade_price` and
+  `last_non_reg_trade_price` has the later venue time; `asOf` is that time.
+- `get_equity_historicals`: `begins_at` and `close_price` of daily bars.
+- `get_portfolio`: `option_buying_power` or `buying_power`. A reply with more than
+  one account is refused.
+- `get_option_positions`: `quantity` and the contract (or its option ID).
+- `get_option_orders`: `id`, `state`, and the fill price from the leg
+  `executions` (or `processed_premium`). Orders with more than one leg are left
+  out with a warning.
+
+Numbers may arrive as strings; code converts them and refuses anything that isn't
+a number.
+
+### Robinhood snapshot format (written by code)
 
 ```json
 { "source": "robinhood-mcp", "capturedAt": "<ISO time>", "marketOpen": true,
+  "rawCapture": "<capture id>", "rawFiles": [ { "name": "get_option_quotes-1.json", "sha256": "<hash>" } ],
   "buyingPower": 500.00,
   "quotes":    [ { "symbol": "NVDA", "last": 181.2, "asOf": "<ISO time>" } ],
   "options":   [ { "underlying": "NVDA", "expiration": "2027-01-15", "type": "call", "strike": 180,
@@ -298,37 +364,19 @@ place orders.
   "history":   { "NVDA": [ { "date": "2026-11-30", "close": 180.4 } ] },
   "positions": [ { "contract": "NVDA270115C00180000", "quantity": 1 } ],
   "orders":    [ { "id": "<robinhood order id>", "contract": "NVDA270115C00180000",
-                   "status": "filled", "filledPrice": 9.35, "filledQuantity": 1 } ] }
+                   "status": "filled", "filledPrice": 9.35, "filledQuantity": 1 } ],
+  "warnings":  [] }
 ```
 
-Map fields from the Robinhood MCP, copying numbers exactly. Do not fill them
-from Tradier.
-
-- `get_option_chains` (`underlying_symbol`) supplies `expirations`. Keep dates
-  60–120 days out.
-- `get_option_instruments` (`chain_id` or `chain_symbol`, `expiration_dates`,
-  `type`, `state=active`) supplies each option's `underlying` (`chain_symbol`),
-  `expiration`, `type`, `strike`, and `instrumentId` (`id`).
-- `get_option_quotes` (`instrument_ids`, batches of 20) supplies `bid`
-  (`quote.bid_price`), `ask` (`quote.ask_price`), `asOf` (`quote.updated_at`),
-  `openInterest` (`quote.open_interest`), `volume` (`quote.volume`), and
-  `greeks` (`delta`, `gamma`, `theta`, `vega`, `rho`, and `impliedVolatility`
-  from `quote.implied_volatility`).
-- `get_equity_quotes` supplies `quotes[].last`: whichever of
-  `quote.last_trade_price` and `quote.last_non_reg_trade_price` has the later
-  venue timestamp. `quotes[].asOf` is that timestamp.
-- `get_equity_historicals` (daily bars, last 45 days) supplies `history`.
-- `get_portfolio` supplies `buyingPower` for the Agentic account.
-  `get_option_positions` and `get_option_orders` supply `positions` and `orders`.
-
 Contracts use OCC symbols
-(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` is the quote
-timestamp above, not the moment the file was written and not a 15-minute delay.
-`capturedAt` is when the file was written. Quotes older than 30 minutes fail
+(`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` is Robinhood's own
+quote time, not the moment the file was written and not a 15-minute delay.
+`capturedAt` is when code built the file. Quotes older than 30 minutes fail
 the checks. With `SWING_BROKER=robinhood`, a missing snapshot or a missing or
 stale quote fails with `BLOCKED` and the CLI does not call Tradier. Order
 statuses accepted: queued, unconfirmed, confirmed, open, pending,
-partially_filled, filled, cancelled, rejected, failed, expired.
+partially_filled, filled, cancelled, rejected, failed, expired. Any other status
+stops the command so it can be added on purpose.
 
 ### Tradier sandbox (optional, paper only)
 
