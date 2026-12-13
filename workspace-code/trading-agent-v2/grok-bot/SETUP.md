@@ -113,12 +113,17 @@ Create recurring tasks in Grok Bot (the Mac must be awake, because the CLI runs 
 
 | When (ET, market days) | Agent | Message |
 | --- | --- | --- |
-| 8:30 AM | Trading Research | `Scheduled run: collect, filter, rank, and finalize a dry run, then hand the run ID to Trading Analysis.` |
-| 10:00 AM | Trading Action | `Scheduled check: capture a Robinhood snapshot, run exit-check, and tell Mathew about any CLOSE.` |
-| 4:30 PM Friday | Trading Action | `Weekly journal: capture a snapshot with history and run the journal; send Mathew the summary.` |
+| 8:30 AM | Research Agent | `Scheduled run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` |
+| 3:00 PM | Tracker Agent | `Scheduled daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` |
+| 3:00 PM Friday | Tracker Agent | `After the daily check, run the weekly journal with a snapshot that has history; send Mathew the summary.` |
 
-Keep the Research schedule on dry-run finalization until you have reviewed a few
-runs, then switch it to live finalization so watermarks advance.
+Research finalizes live, so watermarks move forward and the next run starts where
+this one ended (`research.md`). Use a dry run only when you ask for a test run.
+
+Trading Action has no scheduled task. It acts only on proposals from Trading
+Analysis, closes from the Tracker Agent, and your `place <ticket-id>` messages.
+If Action still has the old 10:00 AM exit check or the Friday journal scheduled in
+Grok Bot, remove them: the Tracker Agent does both now (`tracker.md`).
 
 ## 5. Jev key
 
