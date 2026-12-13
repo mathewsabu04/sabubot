@@ -1,0 +1,429 @@
+/**
+ * Builds a Robinhood snapshot from the Robinhood MCP's raw replies, so no number is retyped.
+ *
+ * A Grok Bot agent saves each Robinhood MCP tool reply, exactly as it came back, as one file
+ * in outputs/robinhood-raw/<capture-id>/, named after the tool (get_option_quotes-1.json,
+ * get_option_quotes-2.json, ...). This code reads those files and writes the snapshot that
+ * the swing commands use. It never fills a missing number: a required field that is absent
+ * stops the build with an error that names the file. marketOpen comes from the NYSE calendar
+ * below, not from the agent.
+ */
+import { createHash } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
+import { occSymbol } from './snapshot.mjs';
+
+export const RAW_DIR = 'outputs/robinhood-raw';
+export const SNAPSHOT_DIR = 'outputs/robinhood-snapshots';
+export const RAW_TOOLS = Object.freeze([
+  'get_equity_quotes', 'get_equity_historicals', 'get_option_chains', 'get_option_instruments',
+  'get_option_quotes', 'get_option_historicals', 'get_option_positions', 'get_option_orders', 'get_portfolio'
+]);
+
+// ---- NYSE regular session (9:30 AM to 4:00 PM Eastern), holidays and 1:00 PM early closes. ----
+const HOLIDAYS = {
+  2026: ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03',
+    '2026-09-07', '2026-11-26', '2026-12-25'],
+  2027: ['2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05',
+    '2027-09-06', '2027-11-25', '2027-12-24']
+};
+const EARLY_CLOSES = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
+const eastern = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short'
+});
+
+/** True only during the NYSE regular session at this moment. */
+export function marketOpenAt(milliseconds) {
+  const parts = Object.fromEntries(eastern.formatToParts(new Date(milliseconds)).map(part => [part.type, part.value]));
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  const holidays = HOLIDAYS[Number(parts.year)];
+  if (!holidays) throw new Error(`No NYSE holiday calendar for ${parts.year}; add it to src/swing/robinhood-raw.mjs`);
+  if (parts.weekday === 'Sat' || parts.weekday === 'Sun' || holidays.includes(date)) return false;
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  return minutes >= 9 * 60 + 30 && minutes < (EARLY_CLOSES.has(date) ? 13 * 60 : 16 * 60);
+}
+
+// ---- Reading the replies. ----
+
+function toolOf(name) {
+  return [...RAW_TOOLS].sort((a, b) => b.length - a.length)
+    .find(tool => name === `${tool}.json` || (name.startsWith(`${tool}-`) && name.endsWith('.json'))) ?? null;
+}
+
+/** An MCP reply may arrive wrapped as { content: [{ type: 'text', text }] } or { structuredContent }. */
+function unwrap(value, file) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (value.structuredContent && typeof value.structuredContent === 'object') return unwrap(value.structuredContent, file);
+    if (Array.isArray(value.content) && value.content.length && value.content.every(item => item?.type === 'text')) {
+      const text = value.content.map(item => item.text).join('');
+      try {
+        return unwrap(JSON.parse(text), file);
+      } catch {
+        throw new Error(`${file}: the reply's text is not JSON; save the Robinhood reply exactly as it came back`);
+      }
+    }
+  }
+  return value;
+}
+
+/** The list of records in a reply: a bare array, or the array under results / data / items. */
+function records(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object') {
+    for (const key of ['results', 'data', 'items']) if (Array.isArray(value[key])) return value[key];
+    return [value];
+  }
+  return [];
+}
+
+/** Reads every reply file in one capture folder. An unknown file name or non-JSON file stops the build. */
+export async function readRawCapture(folder) {
+  let names;
+  try {
+    names = (await readdir(folder)).filter(name => !name.startsWith('.')).sort();
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error(`Raw Robinhood capture not found: ${folder}`);
+    throw error;
+  }
+  if (!names.length) throw new Error(`Raw Robinhood capture is empty: ${folder}`);
+  const files = [];
+  for (const name of names) {
+    const tool = toolOf(name);
+    if (!tool) throw new Error(`${name}: name each file after the Robinhood tool that returned it (${RAW_TOOLS.join(', ')}), for example get_option_quotes-1.json`);
+    const text = await readFile(join(folder, name), 'utf8');
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`${name}: not valid JSON; save the Robinhood reply exactly as it came back`);
+    }
+    files.push({ name, tool, data: unwrap(data, name), sha256: createHash('sha256').update(text).digest('hex') });
+  }
+  return files;
+}
+
+// ---- Field helpers. Numbers may arrive as strings ("9.1000"); a missing required one is an error. ----
+
+const blank = value => value === undefined || value === null || value === '';
+function num(value, label, file) {
+  if (blank(value)) return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw new Error(`${file}: ${label} is not a number (${JSON.stringify(value)})`);
+  return parsed;
+}
+function need(value, label, file) {
+  const parsed = num(value, label, file);
+  if (parsed === null) throw new Error(`${file}: ${label} is missing`);
+  return parsed;
+}
+function stamp(value, label, file) {
+  if (blank(value) || !Number.isFinite(Date.parse(value))) throw new Error(`${file}: ${label} is missing or not a time`);
+  return String(value);
+}
+const withQuote = record => record?.quote && typeof record.quote === 'object' ? { ...record, ...record.quote } : record;
+const idFromUrl = url => typeof url === 'string' ? url.match(/instruments\/([^/]+)\/?$/)?.[1] ?? null : null;
+const upper = value => blank(value) ? null : String(value).toUpperCase();
+const optionType = value => ['call', 'put'].includes(String(value ?? '').toLowerCase()) ? String(value).toLowerCase() : null;
+
+const OCC = /^([A-Z][A-Z0-9]*)\s*(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/;
+/** Contract details from an OCC symbol such as NVDA270115C00180000. */
+export function parseOcc(symbol) {
+  const match = String(symbol ?? '').toUpperCase().match(OCC);
+  if (!match) return null;
+  const [, underlying, yy, mm, dd, cp, strike] = match;
+  return { underlying, expiration: `20${yy}-${mm}-${dd}`, type: cp === 'C' ? 'call' : 'put', strike: Number(strike) / 1000 };
+}
+
+function contractFields(record) {
+  const underlying = upper(record.chain_symbol ?? record.underlying_symbol ?? record.symbol);
+  const type = optionType(record.option_type) ?? optionType(record.type);
+  const expiration = record.expiration_date ?? record.expiration;
+  const strike = num(record.strike_price ?? record.strike, 'strike', 'contract');
+  if (underlying && type && /^\d{4}-\d{2}-\d{2}$/.test(expiration ?? '') && strike !== null) {
+    return { underlying, expiration, type, strike };
+  }
+  return parseOcc(record.occ_symbol) ?? null;
+}
+
+// ---- Building the snapshot. ----
+
+function equityQuotes(files) {
+  const bySymbol = new Map();
+  for (const { name, data } of files) {
+    for (const raw of records(data)) {
+      const q = withQuote(raw);
+      const symbol = upper(q.symbol);
+      if (!symbol) throw new Error(`${name}: a stock quote has no symbol`);
+      const prices = [
+        { price: num(q.last_trade_price, `${symbol} last_trade_price`, name), at: q.venue_last_trade_time },
+        { price: num(q.last_non_reg_trade_price, `${symbol} last_non_reg_trade_price`, name), at: q.venue_last_non_reg_trade_time }
+      ].filter(item => item.price !== null && item.price > 0 && Number.isFinite(Date.parse(item.at)));
+      let chosen = prices.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+      if (!chosen) {
+        // No venue times in the reply: use the last trade price with the quote's own update time.
+        chosen = { price: need(q.last_trade_price, `${symbol} last_trade_price`, name), at: stamp(q.updated_at, `${symbol} updated_at`, name) };
+      }
+      const quote = { symbol, last: chosen.price, asOf: String(chosen.at) };
+      const prior = bySymbol.get(symbol);
+      if (!prior || Date.parse(quote.asOf) > Date.parse(prior.asOf)) bySymbol.set(symbol, quote);
+    }
+  }
+  return [...bySymbol.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+function chainsOf(files) {
+  const expirations = {};
+  const chainSymbols = new Map();
+  for (const { name, data } of files) {
+    for (const chain of records(data)) {
+      const symbol = upper(chain.symbol ?? chain.chain_symbol ?? chain.underlying_symbol);
+      if (!symbol || !Array.isArray(chain.expiration_dates)) throw new Error(`${name}: an option chain has no symbol or expiration_dates`);
+      expirations[symbol] = [...new Set([...(expirations[symbol] ?? []), ...chain.expiration_dates])].sort();
+      if (chain.id) chainSymbols.set(String(chain.id), symbol);
+    }
+  }
+  return { expirations, chainSymbols };
+}
+
+function instrumentsOf(files, chainSymbols, hints) {
+  const byId = new Map(hints);
+  for (const { name, data } of files) {
+    for (const item of records(data)) {
+      const id = item.id ?? idFromUrl(item.url);
+      if (!id) throw new Error(`${name}: an option instrument has no id`);
+      const fields = contractFields({ ...item, chain_symbol: item.chain_symbol ?? chainSymbols.get(String(item.chain_id)) });
+      if (!fields) throw new Error(`${name}: instrument ${id} is missing its symbol, expiration_date, type, or strike_price`);
+      byId.set(String(id), fields);
+    }
+  }
+  return byId;
+}
+
+function instrumentFor(id, instruments, file, what) {
+  const fields = instruments.get(String(id));
+  if (!fields) {
+    throw new Error(`${file}: ${what} refers to option instrument ${id}, but no saved get_option_instruments reply or proposal names it. Save get_option_instruments for it in the same capture.`);
+  }
+  return fields;
+}
+
+function optionsOf(files, instruments, warnings) {
+  const bySymbol = new Map();
+  for (const { name, data } of files) {
+    for (const raw of records(data)) {
+      const q = withQuote(raw);
+      const id = q.instrument_id ?? idFromUrl(q.instrument) ?? raw.instrument_id ?? raw.id;
+      if (!id) throw new Error(`${name}: an option quote has no instrument_id`);
+      const fields = instrumentFor(id, instruments, name, 'an option quote');
+      const label = occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike);
+      const bid = num(q.bid_price, `${label} bid_price`, name);
+      const ask = num(q.ask_price, `${label} ask_price`, name);
+      if (bid === null || ask === null) {
+        warnings.push(`${label}: Robinhood returned no bid or ask; left out of the snapshot`);
+        continue;
+      }
+      const greeks = {};
+      for (const [key, source] of [['delta', 'delta'], ['gamma', 'gamma'], ['theta', 'theta'], ['vega', 'vega'],
+        ['rho', 'rho'], ['impliedVolatility', 'implied_volatility']]) {
+        const value = num(q[source], `${label} ${source}`, name);
+        if (value !== null) greeks[key] = value;
+      }
+      bySymbol.set(label, {
+        underlying: fields.underlying, expiration: fields.expiration, type: fields.type, strike: fields.strike,
+        bid, ask, asOf: stamp(q.updated_at, `${label} updated_at`, name),
+        openInterest: num(q.open_interest, `${label} open_interest`, name),
+        volume: num(q.volume, `${label} volume`, name),
+        instrumentId: String(id),
+        ...(Object.keys(greeks).length ? { greeks } : {})
+      });
+    }
+  }
+  return [...bySymbol.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, option]) => option);
+}
+
+function barsOf(series, label, file) {
+  if (!Array.isArray(series)) throw new Error(`${file}: ${label} has no historicals list`);
+  return series.map(bar => {
+    const date = String(bar.begins_at ?? bar.date ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${file}: a ${label} bar has no begins_at date`);
+    return { date, close: need(bar.close_price ?? bar.close, `${label} ${date} close_price`, file) };
+  });
+}
+
+function historyOf(stockFiles, optionFiles, instruments) {
+  const history = {};
+  const add = (key, bars) => {
+    const byDate = new Map((history[key] ?? []).map(bar => [bar.date, bar]));
+    for (const bar of bars) byDate.set(bar.date, bar);
+    history[key] = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  };
+  for (const { name, data } of stockFiles) {
+    for (const item of records(data)) {
+      const symbol = upper(item.symbol);
+      if (!symbol) throw new Error(`${name}: a price history has no symbol`);
+      if (!blank(item.interval) && item.interval !== 'day') throw new Error(`${name}: ${symbol} history interval is ${item.interval}, not day`);
+      add(symbol, barsOf(item.historicals ?? item.data_points ?? item.bars, symbol, name));
+    }
+  }
+  for (const { name, data } of optionFiles) {
+    for (const item of records(data)) {
+      const id = item.instrument_id ?? idFromUrl(item.instrument) ?? item.id;
+      const fields = parseOcc(item.occ_symbol) ?? (id ? instrumentFor(id, instruments, name, 'an option price history') : null);
+      if (!fields) throw new Error(`${name}: an option price history has no instrument_id`);
+      const contract = occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike);
+      add(contract, barsOf(item.data_points ?? item.historicals ?? item.bars, contract, name));
+    }
+  }
+  return history;
+}
+
+function buyingPowerOf(files, warnings) {
+  const found = [];
+  for (const { name, data } of files) {
+    for (const item of records(data)) {
+      for (const scope of [item, ...Object.values(item ?? {}).filter(value => value && typeof value === 'object' && !Array.isArray(value))]) {
+        const raw = scope.option_buying_power ?? scope.buying_power ?? scope.buyingPower;
+        if (blank(raw)) continue;
+        const value = typeof raw === 'object' ? raw.amount : raw;
+        found.push({ name, value: need(value, 'buying_power', name) });
+        break;
+      }
+    }
+  }
+  if (found.length > 1) throw new Error(`${found[0].name}: the portfolio reply shows more than one account; save get_portfolio for the Agentic account only`);
+  if (!found.length) {
+    if (files.length) warnings.push('get_portfolio reply has no buying power; entry tickets will refuse');
+    return null;
+  }
+  return found[0].value;
+}
+
+function positionsOf(files, instruments) {
+  const positions = [];
+  for (const { name, data } of files) {
+    for (const item of records(data)) {
+      const quantity = need(item.quantity, 'position quantity', name);
+      if (quantity === 0) continue;
+      const leg = Array.isArray(item.legs) && item.legs.length === 1 ? item.legs[0] : null;
+      const id = item.option_id ?? idFromUrl(item.option) ?? (leg && (leg.option_id ?? idFromUrl(leg.option)));
+      const fields = contractFields(item) ?? (leg && contractFields({ chain_symbol: item.chain_symbol, ...leg })) ??
+        (id ? instrumentFor(id, instruments, name, 'a position') : null);
+      if (!fields) throw new Error(`${name}: a position has no contract details or option id`);
+      const short = String(item.type ?? leg?.position_type ?? '').toLowerCase() === 'short';
+      positions.push({ contract: occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike),
+        quantity: short ? -Math.abs(quantity) : quantity });
+    }
+  }
+  return positions;
+}
+
+function ordersOf(files, instruments, warnings) {
+  const orders = [];
+  for (const { name, data } of files) {
+    for (const item of records(data)) {
+      const id = item.id;
+      if (blank(id)) throw new Error(`${name}: an option order has no id`);
+      const legs = Array.isArray(item.legs) ? item.legs : [];
+      if (legs.length > 1) {
+        warnings.push(`Order ${id} has ${legs.length} legs; left out (Action places single-leg orders only)`);
+        continue;
+      }
+      const leg = legs[0] ?? item;
+      const optionId = leg.option_id ?? idFromUrl(leg.option);
+      const fields = contractFields({ chain_symbol: item.chain_symbol, ...leg }) ??
+        (optionId ? instrumentFor(optionId, instruments, name, `order ${id}`) : null);
+      if (!fields) throw new Error(`${name}: order ${id} has no contract details or option id`);
+      const executions = legs.flatMap(entry => Array.isArray(entry.executions) ? entry.executions : []);
+      let filledPrice = null;
+      let filledQuantity = num(item.processed_quantity, `order ${id} processed_quantity`, name);
+      if (executions.length) {
+        const fills = executions.map(entry => ({ price: need(entry.price, `order ${id} execution price`, name),
+          quantity: need(entry.quantity, `order ${id} execution quantity`, name) }));
+        const total = fills.reduce((sum, entry) => sum + entry.quantity, 0);
+        filledPrice = total > 0 ? Number((fills.reduce((sum, entry) => sum + entry.price * entry.quantity, 0) / total).toFixed(4)) : null;
+        filledQuantity ??= total;
+      } else {
+        const premium = num(item.processed_premium, `order ${id} processed_premium`, name);
+        if (premium !== null && filledQuantity > 0) filledPrice = Number((Math.abs(premium) / (filledQuantity * 100)).toFixed(4));
+      }
+      orders.push({ id: String(id), contract: occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike),
+        status: String(item.state ?? item.status ?? ''), filledPrice, filledQuantity });
+    }
+  }
+  return orders;
+}
+
+/**
+ * The snapshot for one capture. `hints` maps instrument IDs to contracts from saved proposals,
+ * for replies (such as a held contract's quote) that name only the instrument ID.
+ */
+export function buildSnapshotFromRaw({ files, captureId, capturedAt, hints = new Map() }) {
+  const of = tool => files.filter(file => file.tool === tool);
+  const warnings = [];
+  const { expirations, chainSymbols } = chainsOf(of('get_option_chains'));
+  const instruments = instrumentsOf(of('get_option_instruments'), chainSymbols, hints);
+  const buyingPower = buyingPowerOf(of('get_portfolio'), warnings);
+  return {
+    source: 'robinhood-mcp',
+    capturedAt,
+    marketOpen: marketOpenAt(Date.parse(capturedAt)),
+    rawCapture: captureId,
+    rawFiles: files.map(({ name, sha256 }) => ({ name, sha256 })),
+    ...(buyingPower === null ? {} : { buyingPower }),
+    quotes: equityQuotes(of('get_equity_quotes')),
+    options: optionsOf(of('get_option_quotes'), instruments, warnings),
+    expirations,
+    history: historyOf(of('get_equity_historicals'), of('get_option_historicals'), instruments),
+    positions: positionsOf(of('get_option_positions'), instruments),
+    orders: ordersOf(of('get_option_orders'), instruments, warnings),
+    warnings
+  };
+}
+
+/** Instrument IDs from saved proposals (state/swing-paper), mapped to their contracts. */
+async function proposalHints(root) {
+  const dir = join(root, 'state/swing-paper');
+  const hints = new Map();
+  let names = [];
+  try {
+    names = (await readdir(dir)).filter(name => /^proposal-.+\.json$/.test(name));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  for (const name of names) {
+    const plan = await readJson(join(dir, name));
+    const fields = parseOcc(plan?.contract);
+    if (plan?.instrumentId && fields) hints.set(String(plan.instrumentId), fields);
+  }
+  return hints;
+}
+
+export const capturePath = (root, captureId) => join(root, RAW_DIR, captureId);
+export const snapshotPathFor = (root, captureId) => join(root, SNAPSHOT_DIR, `${captureId}.json`);
+
+/** Builds (and, with write, saves) the snapshot for outputs/robinhood-raw/<captureId>/. */
+export async function buildSnapshot({ root, captureId, capturedAt = new Date().toISOString(), write = true }) {
+  const files = await readRawCapture(capturePath(root, captureId));
+  const snapshot = buildSnapshotFromRaw({ files, captureId, capturedAt, hints: await proposalHints(root) });
+  const path = snapshotPathFor(root, captureId);
+  if (write) await writeJsonAtomic(path, snapshot);
+  return { snapshot, path };
+}
+
+/**
+ * With SWING_BROKER=robinhood every snapshot must come from raw replies: rebuild it from its
+ * capture and refuse it if any number differs from the file.
+ */
+export async function verifiedSnapshot({ root, snapshot }) {
+  if (!snapshot?.rawCapture || typeof snapshot.rawCapture !== 'string') {
+    throw new Error('This snapshot was not built from raw Robinhood replies. Save each reply in outputs/robinhood-raw/<capture-id>/ and run npm run swing -- snapshot <capture-id>');
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(snapshot.rawCapture)) throw new Error('Snapshot rawCapture is not a valid capture ID');
+  const { snapshot: rebuilt } = await buildSnapshot({ root, captureId: snapshot.rawCapture, capturedAt: snapshot.capturedAt, write: false });
+  if (JSON.stringify(rebuilt) !== JSON.stringify(snapshot)) {
+    throw new Error(`Snapshot does not match its raw Robinhood replies in ${RAW_DIR}/${snapshot.rawCapture}; rebuild it with npm run swing -- snapshot ${snapshot.rawCapture}`);
+  }
+  return rebuilt;
+}

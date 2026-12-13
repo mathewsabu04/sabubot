@@ -32,11 +32,12 @@ SELL is a put) and refuses NO_ACTION (`npm run swing -- screen`).
 
 When `SWING_BROKER=robinhood`, `screen` and `propose` take their option quotes
 from a Robinhood snapshot file (`--snapshot`), not from the Tradier sandbox. The
-Grok Bot Trading Analysis agent (`grok-bot/analysis.md`) captures that file
-through the Robinhood MCP (`get_option_chains`, `get_option_instruments`,
-`get_option_quotes`, `get_equity_quotes`, `get_equity_historicals`) and writes
-`outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`. It passes the same path
-to both commands. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
+Grok Bot Trading Analysis agent (`grok-bot/analysis.md`) saves the Robinhood MCP's
+raw replies (`get_option_chains`, `get_option_instruments`, `get_option_quotes`,
+`get_equity_quotes`, `get_equity_historicals`) exactly as they came back in
+`outputs/robinhood-raw/<capture-id>/`, and `npm run swing -- snapshot <capture-id>`
+builds `outputs/robinhood-snapshots/<capture-id>.json` from them, so no number is
+retyped. It passes the same path to both commands. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
 from the option quote. If the snapshot is missing or the quote is stale, the CLI
 prints `BLOCKED` and does not call Tradier. This skill still does not call a
 broker or place an order.

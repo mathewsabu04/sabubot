@@ -103,6 +103,13 @@ Change history:
   The Tracker's daily check is meant for about 3:00 PM Eastern, but nothing is
   scheduled yet (see section 4).
 
+- **2026-12-12:** agents no longer type Robinhood numbers. Analysis, Action, and the
+  Tracker save each Robinhood read tool's reply exactly as it came back in
+  `outputs/robinhood-raw/<capture-id>/` and run `npm run swing -- snapshot <capture-id>`;
+  code builds the snapshot and sets `marketOpen` from the NYSE calendar. With
+  `SWING_BROKER=robinhood`, the swing commands refuse a snapshot that wasn't built
+  from raw replies or doesn't match them (Mathew's call).
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

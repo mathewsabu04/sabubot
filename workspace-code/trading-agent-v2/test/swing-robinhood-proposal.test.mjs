@@ -40,16 +40,23 @@ test('SWING_BROKER=robinhood prices proposals from the snapshot and refuses Trad
   const expiration = new Date(Date.now() + 90 * DAY).toISOString().slice(0, 10);
   const contract = occSymbol('BUYX', expiration, 'call', 100);
   const exitDate = new Date(Date.now() + 14 * DAY).toISOString().slice(0, 10);
-  const quote = { underlying: 'BUYX', expiration, type: 'call', strike: 100, bid: 1.95, ask: 2.05,
-    asOf, openInterest: 400, volume: 20, instrumentId: 'rh-buyx',
-    greeks: { delta: 0.52, gamma: 0.02, theta: -0.05, vega: 0.12, rho: 0.03, impliedVolatility: 0.4 } };
-  const snapshot = {
-    source: 'robinhood-mcp', capturedAt: asOf, marketOpen: true, buyingPower: 1000,
-    quotes: [{ symbol: 'BUYX', last: 100, asOf }], options: [quote], history: {}, positions: [], orders: []
+  // Raw Robinhood replies, saved exactly as the MCP returned them; code builds the snapshot.
+  const replies = at => ({
+    'get_equity_quotes.json': { results: [{ symbol: 'BUYX', last_trade_price: '100.0000', venue_last_trade_time: at }] },
+    'get_option_chains.json': { results: [{ id: 'chain-buyx', symbol: 'BUYX', expiration_dates: [expiration] }] },
+    'get_option_instruments.json': { results: [{ id: 'rh-buyx', chain_symbol: 'BUYX', expiration_date: expiration,
+      type: 'call', strike_price: '100.0000', state: 'active' }] },
+    'get_option_quotes.json': { results: [{ instrument_id: 'rh-buyx', bid_price: '1.9500', ask_price: '2.0500', updated_at: at,
+      open_interest: '400', volume: '20', delta: '0.52', gamma: '0.02', theta: '-0.05', vega: '0.12', rho: '0.03',
+      implied_volatility: '0.4' }] },
+    'get_portfolio.json': { buying_power: '1000.00' }
+  });
+  const writeCapture = async (captureId, at) => {
+    const folder = join(workspace, 'outputs/robinhood-raw', captureId);
+    await mkdir(folder, { recursive: true });
+    for (const [name, data] of Object.entries(replies(at))) await writeFile(join(folder, name), JSON.stringify(data));
   };
-  const snapshotPath = join(workspace, 'outputs/robinhood-snapshots/BUYX-quote.json');
-  await mkdir(dirname(snapshotPath), { recursive: true });
-  await writeFile(snapshotPath, JSON.stringify(snapshot));
+  await writeCapture('BUYX-quote', asOf);
   await writeFile(join(workspace, 'state/swing-paper', `screen-${RUN}-BUYX.json`), JSON.stringify({
     analysisRunId: RUN, researchRunId: 'research-1', ticker: 'BUYX', type: 'call', status: 'CANDIDATES',
     spot: 110, venue: 'tradier', feed: 'Tradier sandbox, 15-minute delay, Greeks unavailable',
@@ -58,6 +65,7 @@ test('SWING_BROKER=robinhood prices proposals from the snapshot and refuses Trad
   }));
 
   const run = (args, extra = {}) => execFileAsync(process.execPath, [cli, ...args], { cwd: workspace, env: cliEnv(extra) });
+  const snapshotPath = join(workspace, JSON.parse((await run(['snapshot', 'BUYX-quote'])).stdout).written);
   const proposeArgs = ['propose', RUN, 'BUYX', contract, exitDate, '96', 'none', 'https://example.com/ir'];
   const refused = () => assert.rejects(run(proposeArgs, { SWING_BROKER: 'robinhood' }), error => {
     assert.match(String(error.stderr), /^BLOCKED: Robinhood quote data is missing/);
@@ -78,10 +86,9 @@ test('SWING_BROKER=robinhood prices proposals from the snapshot and refuses Trad
   await assert.rejects(run(['screen', RUN, 'BUYX', '--snapshot', join(workspace, 'missing.json')], { SWING_BROKER: 'robinhood' }),
     /BLOCKED: Robinhood snapshot not found/);
 
-  const stalePath = join(workspace, 'stale.json');
   const staleAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
-  await writeFile(stalePath, JSON.stringify({ ...snapshot, capturedAt: staleAt,
-    quotes: [{ symbol: 'BUYX', last: 100, asOf: staleAt }], options: [{ ...quote, asOf: staleAt }] }));
+  await writeCapture('BUYX-stale', staleAt);
+  const stalePath = join(workspace, JSON.parse((await run(['snapshot', 'BUYX-stale'])).stdout).written);
   await assert.rejects(run(['screen', RUN, 'BUYX', '--snapshot', stalePath], { SWING_BROKER: 'robinhood' }),
     /BLOCKED: Robinhood (stock quote|option quotes)/);
 

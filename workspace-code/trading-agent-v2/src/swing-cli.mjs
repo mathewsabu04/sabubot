@@ -9,6 +9,7 @@ import { jevDirection } from './swing/jev.mjs';
 import { buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
+import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
 import { decideStopReview, freshOptionQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
@@ -32,7 +33,9 @@ async function broker() {
   if (snapshotPath !== null) {
     if (!snapshotPath) throw blocked('Pass a Robinhood snapshot file after --snapshot. Refusing to fetch Tradier quotes.');
     try {
-      const snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
+      let snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
+      // Live Robinhood work only accepts snapshots that code built from Robinhood's raw replies.
+      if (process.env.SWING_BROKER === 'robinhood') snapshot = await verifiedSnapshot({ root, snapshot });
       snapshotBroker ??= createSnapshotBroker(snapshot);
     } catch (error) {
       throw blocked(`${error.message}. Refusing to fetch Tradier quotes.`);
@@ -101,6 +104,17 @@ async function main() {
           bullish: brief(item.signals?.bullish),
           bearish: brief(item.signals?.bearish)
         }))
+      };
+    }
+    case 'snapshot': {
+      // Builds outputs/robinhood-snapshots/<capture-id>.json from the raw replies in outputs/robinhood-raw/<capture-id>/.
+      const { snapshot, path } = await buildSnapshot({ root, captureId: safeId(id) });
+      return {
+        written: path.slice(root.length + 1), capturedAt: snapshot.capturedAt, marketOpen: snapshot.marketOpen,
+        buyingPower: snapshot.buyingPower ?? null, quotes: snapshot.quotes.length, options: snapshot.options.length,
+        history: Object.fromEntries(Object.entries(snapshot.history).map(([key, bars]) => [key, bars.length])),
+        positions: snapshot.positions.length, orders: snapshot.orders.length, warnings: snapshot.warnings,
+        next: `Pass --snapshot ${path.slice(root.length + 1)} to the next swing command`
       };
     }
     case 'jev-request':
@@ -275,7 +289,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use evidence, directions, jev-request, jev-labels, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
+      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
   }
 }
 
