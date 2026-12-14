@@ -75,7 +75,7 @@ test('journal scores filled spreads, open spreads, and PASS screens against late
     assert.equal(journal.summary.singleOptionProposalsSkipped, 1);
 
     live.now = Date.parse('2026-12-04T15:00:00Z');
-    setMark(live, 3.2);
+    setMark(live, 3.2); // the close fills at its midpoint limit of $3.20
     await fill(dir, live, plan, 'sell_to_close');
     journal = await buildJournal({ dir, broker: marketBroker(live), now: Date.parse('2026-12-15T15:00:00Z') });
     proposal = journal.entries.find(entry => entry.kind === 'proposal');
@@ -85,7 +85,7 @@ test('journal scores filled spreads, open spreads, and PASS screens against late
     assert.equal(proposal.thesisHeld, true);
     assert.equal(proposal.stock.changePct, 6);
     assert.deepEqual([proposal.spread.basis, proposal.spread.entry, proposal.spread.exit, proposal.spread.pnlPerSpread, proposal.spread.returnPct],
-      ['fills', 2, 3, 100, 50]);
+      ['fills', 2, 3.2, 120, 60]);
     assert.deepEqual(journal.summary.spreadWins, { agreed: 1, of: 1, pct: 100 });
 
     const screens = journal.entries.filter(entry => entry.kind === 'screen');

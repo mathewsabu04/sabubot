@@ -148,9 +148,11 @@ async function main() {
       return loadPlan(id);
     case 'ticket': {
       const kind = args[0] ?? 'entry';
-      if (!['entry', 'entry-retry', 'close'].includes(kind)) throw new Error('Use entry, entry-retry, or close');
+      if (!['entry', 'entry-retry', 'close', 'close-retry'].includes(kind)) {
+        throw new Error('Use entry, entry-retry, close, or close-retry');
+      }
       return buildTicket({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
-        side: kind === 'close' ? 'sell_to_close' : 'buy_to_open', retry: kind === 'entry-retry' });
+        side: kind.startsWith('close') ? 'sell_to_close' : 'buy_to_open', retry: kind.endsWith('-retry') });
     }
     case 'order-status':
       return orderStatus({ dir, broker: await broker(), ticket: await loadTicket(id) });

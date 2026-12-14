@@ -150,13 +150,13 @@ test('stop review holds only when recovery, Jev, news, and chart all pass, then 
     after = await check(dir, market);
     assert.deepEqual([after.action, after.reasons], ['CLOSE', ['HARD_FLOOR']]);
 
-    // It recovers and closes at the natural bid of $2.42 (mark $2.62).
+    // It recovers and closes at its midpoint of $2.62: +31%.
     setMark(market, 2.62);
     await fill(dir, market, plan, 'sell_to_close');
     const journal = await buildJournal({ dir, broker: marketBroker(market), now: market.now });
     const entry = journal.entries.find(item => item.kind === 'proposal');
     assert.deepEqual([entry.stopReview.decision, entry.stopReview.pnlPctAtReview, entry.stopReview.finalPct, entry.stopReview.holdHelped],
-      ['HOLD', -40.5, 21, true]);
+      ['HOLD', -40.5, 31, true]);
     assert.deepEqual(journal.summary.stopReviews, { holds: 1, sells: 0, holdHelped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -2,7 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
-import { heldQuantity } from './tickets.mjs';
+import { endedUnfilled, heldQuantity } from './tickets.mjs';
 import {
   HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
 } from './tracker.mjs';
@@ -107,7 +107,9 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       if (review?.decision === 'SELL' && !reasons.includes('STOP_LOSS')) reasons.push('STOP_REVIEW_SELL');
       if (health) reasons.push('HEALTH_RED');
 
-      const pendingClose = exitAttempt && exit?.status !== 'filled';
+      // A close that ended unfilled (cancelled, expired, rejected) no longer blocks a new close.
+      const lastCloseUnfilled = Boolean(exitAttempt) && endedUnfilled(exit);
+      const pendingClose = Boolean(exitAttempt) && !lastCloseUnfilled;
       // A stop with nothing else wrong gets one review; every other reason closes the trade.
       const stopOnly = reasons.length === 1 && reasons[0] === 'STOP_LOSS';
       const action = !longHeld && !shortHeld ? 'RECONCILE'
@@ -122,6 +124,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
           : 'Fresh quotes for both legs unavailable; stop and take profit not checked');
       }
       if (review?.decision === 'HOLD') notes.push(`Stop held once on ${review.decidedAt.slice(0, 10)}; the ${HARD_FLOOR_PCT}% floor still applies`);
+      if (lastCloseUnfilled) notes.push(`The last close order ${exitAttempt.orderId} ended ${exit.status} with nothing filled`);
       return {
         proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts, type: plan.type,
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,

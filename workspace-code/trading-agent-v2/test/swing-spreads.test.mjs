@@ -8,6 +8,7 @@ import {
   screenSpreads, spreadCost, spreadQuote
 } from '../src/swing/plans.mjs';
 import { buildTicket, orderStatus, recordRobinhoodOrder } from '../src/swing/tickets.mjs';
+import { exitCheck } from '../src/swing/review.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import {
   contractFor, enter, fill, marketBroker, propose, report, setMark, spreadMarket, summary
@@ -166,7 +167,7 @@ test('entry tickets re-check the market, the thesis, the account, and each leg\'
   }
 });
 
-test('a close sells both legs together at the natural bid, accepts a 20% gap, and needs both legs and a bid', async () => {
+test('a close sells both legs together at the midpoint, accepts a 20% gap, and needs both legs and a bid', async () => {
   const dir = await tmp('spread-close-');
   try {
     const market = spreadMarket();
@@ -177,7 +178,9 @@ test('a close sells both legs together at the natural bid, accepts a 20% gap, an
       { option_id: 'inst-100', side: 'sell', position_effect: 'close', ratio_quantity: 1 },
       { option_id: 'inst-105', side: 'buy', position_effect: 'close', ratio_quantity: 1 }
     ]);
-    assert.deepEqual([close.robinhoodOrder.direction, close.robinhoodOrder.price, close.limit], ['credit', '1.50', 1.5]);
+    // Natural bid 1.50, natural ask 2.45: the midpoint 1.975 rounds down to 1.97.
+    assert.deepEqual([close.robinhoodOrder.direction, close.robinhoodOrder.price, close.limit, close.naturalBid],
+      ['credit', '1.97', 1.97, 1.5]);
 
     const short = market.positions.pop();
     await assert.rejects(ticket(dir, market, plan, 'sell_to_close'), /Both legs of the spread must be held.*Never close one leg alone/);
@@ -216,6 +219,58 @@ test('an unfilled entry gets one step-up, halfway to the natural ask, only after
     market.orders.push({ id: 'o2', legs: [{ contract: market.long }, { contract: market.short }], status: 'cancelled' });
     await assert.rejects(ticket(dir, market, plan, 'buy_to_open', { retry: true }), /already had its one step-up/);
     await assert.rejects(recordRobinhoodOrder({ dir, ticket: first, orderId: 'o3' }), /already have a recorded order/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('an unfilled close steps down once to the natural bid, and a new close can follow an unfilled one', async () => {
+  const dir = await tmp('spread-close-retry-');
+  try {
+    const market = spreadMarket();
+    const { plan } = await enter(dir, market);
+    const legs = [{ contract: market.long }, { contract: market.short }];
+    const close = (retry = false) => ticket(dir, market, plan, 'sell_to_close', { retry });
+    const check = async () => (await exitCheck({ dir, broker: marketBroker(market), now: market.now })).positions[0];
+    setMark(market, 3.1); // natural bid 2.90, natural ask 3.30, take profit at +55%
+    assert.equal((await check()).action, 'CLOSE');
+    await assert.rejects(close(true), /No recorded close order to step down from/);
+
+    const first = await close();
+    assert.deepEqual([first.limit, first.naturalBid, first.retryOf, first.replaces], [3.1, 2.9, undefined, undefined]);
+    await recordRobinhoodOrder({ dir, ticket: first, orderId: 'c1' });
+    market.orders.push({ id: 'c1', legs, direction: 'credit', status: 'confirmed' });
+    assert.equal((await check()).action, 'CLOSE_PENDING');
+    await assert.rejects(close(true), /c1 is open; cancel it first/);
+    await assert.rejects(close(), /c1 is open; cancel it first/);
+
+    // Cancelled with nothing filled: the one step-down sells at the natural bid.
+    market.orders.at(-1).status = 'cancelled';
+    const position = await check();
+    assert.deepEqual([position.action, position.reasons], ['CLOSE', ['TAKE_PROFIT']]);
+    assert.match(position.quoteNote, /last close order c1 ended canceled with nothing filled/);
+    const second = await close(true);
+    assert.deepEqual([second.limit, second.robinhoodOrder.price, second.retryOf], [2.9, '2.90', first.id]);
+    assert.equal(second.robinhoodPlace.ref_id, second.id);
+    assert.deepEqual(await recordRobinhoodOrder({ dir, ticket: second, orderId: 'c2' }),
+      { ticketId: second.id, orderId: 'c2', recorded: true, replaced: 'c1' });
+
+    // The step-down expires unfilled too: no second step-down, but a new close starts at the midpoint.
+    market.orders.push({ id: 'c2', legs, direction: 'credit', status: 'expired' });
+    await assert.rejects(close(true), /already stepped down to the natural bid/);
+    const third = await close();
+    assert.deepEqual([third.limit, third.replaces, third.retryOf], [3.1, second.id, undefined]);
+    await assert.rejects(recordRobinhoodOrder({ dir, ticket: first, orderId: 'c9' }), /already have a recorded order/);
+    await recordRobinhoodOrder({ dir, ticket: third, orderId: 'c3' });
+    const attempt = JSON.parse(await readFile(join(dir, `attempt-${plan.id}-sell_to_close.json`), 'utf8'));
+    assert.deepEqual(attempt, { ticketId: third.id, orderId: 'c3', venue: 'robinhood',
+      previous: { ticketId: second.id, orderId: 'c2', previous: { ticketId: first.id, orderId: 'c1' } } });
+    await assert.rejects(recordRobinhoodOrder({ dir, ticket: second, orderId: 'c9' }), /does not follow the recorded close order/);
+
+    market.orders.push({ id: 'c3', legs, direction: 'credit', status: 'filled', filledPrice: 3.1, filledQuantity: 1 });
+    market.positions.length = 0;
+    await assert.rejects(close(), /already closed/);
+    assert.deepEqual((await exitCheck({ dir, broker: marketBroker(market), now: market.now })).positions, []);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

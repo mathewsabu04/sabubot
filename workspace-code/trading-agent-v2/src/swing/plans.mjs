@@ -29,8 +29,12 @@ const round2 = value => Math.round(value * 100) / 100;
 const cents = value => Number(value.toFixed(6));
 /** Rounds up to the next cent. */
 export const ceilCent = value => Math.ceil(cents(value * 100)) / 100;
+/** Rounds down to the cent. */
+export const floorCent = value => Math.floor(cents(value * 100)) / 100;
 /** Entry limit: the midpoint of bid and ask, rounded up to the cent, never above the ask. */
 export const midLimit = (bid, ask) => Math.min(round2(ask), ceilCent((bid + ask) / 2));
+/** First close limit: the midpoint of bid and ask, rounded down to the cent, never below the bid. */
+export const closeMidLimit = (bid, ask) => Math.max(round2(bid), floorCent((bid + ask) / 2));
 export const robinhoodFeed = asOf => `Robinhood, quote as of ${asOf}`;
 export const dateOnly = milliseconds => new Date(milliseconds).toISOString().slice(0, 10);
 
