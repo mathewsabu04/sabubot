@@ -55,9 +55,13 @@ test('a Robinhood snapshot passes through the same screen and produces an exact 
     await assert.rejects(previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 150, now }), /budget/);
     const ticket = await previewPaper({ dir, broker, plan, side: 'buy_to_open', maxDebit: 250, now });
     assert.equal(ticket.environment, 'robinhood-live');
-    assert.deepEqual(ticket.robinhoodOrder, { symbol: 'XYZ', expiration: '2027-02-19', strike: 100,
-      optionType: 'call', side: 'buy', positionEffect: 'open', quantity: 1, orderType: 'limit',
-      limitPrice: '2.00', timeInForce: 'gfd' });
+    // Robinhood's own field names: review_option_order takes robinhoodOrder, place_option_order
+    // takes robinhoodPlace (the same plus ref_id).
+    assert.deepEqual(ticket.robinhoodOrder, {
+      legs: [{ option_id: 'rh-instrument-1', side: 'buy', position_effect: 'open', ratio_quantity: 1 }],
+      type: 'limit', quantity: '1', price: '2.00', time_in_force: 'gfd', market_hours: 'regular_hours' });
+    assert.deepEqual(ticket.robinhoodPlace, { ...ticket.robinhoodOrder, ref_id: ticket.id });
+    assert.equal('direction' in ticket.robinhoodOrder, false, 'one leg leaves out direction');
     assert.equal(ticket.limit, 2, 'entries go in at the midpoint of 1.95 and 2.05');
     assert.equal(ticket.maxLimit, 2.05);
     await assert.rejects(broker.place(ticket, false), /never by this CLI/);

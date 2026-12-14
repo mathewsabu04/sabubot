@@ -55,6 +55,8 @@ test('entries need a bid-ask gap of 10% or less, but closes still go through at 
       orders: [{ id: 'o1', contract, status: 'filled', filledPrice: 2.05, filledQuantity: 1 }] });
     const close = await previewPaper({ dir, broker: held, plan, side: 'sell_to_close', now });
     assert.equal(close.limit, 1.7, 'a 15% gap still lets the trade close at the bid');
+    assert.deepEqual(close.robinhoodOrder.legs, [{ option_id: 'inst-1', side: 'sell', position_effect: 'close', ratio_quantity: 1 }]);
+    assert.equal(close.robinhoodOrder.price, '1.70');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -67,7 +69,7 @@ test('an unfilled entry gets one step-up, halfway to the ask, only after it is c
     assert.deepEqual([plan.plannedLimit, plan.maxLimit, plan.maxLossBeforeFees], [2.05, 2.15, 205]);
 
     const first = await previewPaper({ dir, broker: brokerAt({ bid: 1.95, ask: 2.15 }), plan, side: 'buy_to_open', maxDebit: 300, now });
-    assert.equal(first.robinhoodOrder.limitPrice, '2.05');
+    assert.equal(first.robinhoodOrder.price, '2.05');
     assert.equal(first.retryOf, undefined);
     await assert.rejects(previewPaper({ dir, broker: brokerAt({ bid: 1.95, ask: 2.15 }), plan, side: 'buy_to_open',
       maxDebit: 300, retry: true, now }), /No recorded entry order/);
@@ -79,7 +81,8 @@ test('an unfilled entry gets one step-up, halfway to the ask, only after it is c
 
     const cancelled = brokerAt({ bid: 1.95, ask: 2.15, orders: [{ id: 'o1', contract, status: 'cancelled' }] });
     const second = await previewPaper({ dir, broker: cancelled, plan, side: 'buy_to_open', maxDebit: 300, retry: true, now });
-    assert.deepEqual([second.limit, second.retryOf, second.robinhoodOrder.limitPrice], [2.1, first.id, '2.10']);
+    assert.deepEqual([second.limit, second.retryOf, second.robinhoodOrder.price], [2.1, first.id, '2.10']);
+    assert.equal(second.robinhoodPlace.ref_id, second.id, 'the step-up is a new order with its own ref_id');
     assert.deepEqual(await recordRobinhoodOrder({ dir, ticket: second, orderId: 'o2' }),
       { ticketId: second.id, orderId: 'o2', recorded: true, replaced: 'o1' });
     const attempt = JSON.parse(await readFile(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'utf8'));
@@ -89,6 +92,18 @@ test('an unfilled entry gets one step-up, halfway to the ask, only after it is c
     await assert.rejects(previewPaper({ dir, broker: cancelledAgain, plan, side: 'buy_to_open', maxDebit: 300, retry: true, now }),
       /already had its one step-up/);
     await assert.rejects(recordRobinhoodOrder({ dir, ticket: first, orderId: 'o3' }), /already have a recorded order/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a Robinhood ticket needs the proposal\'s option id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'swing-mid-id-'));
+  try {
+    const { instrumentId, ...plan } = await proposal(dir);
+    assert.equal(instrumentId, 'inst-1');
+    await assert.rejects(previewPaper({ dir, broker: brokerAt({ bid: 1.95, ask: 2.15 }), plan, side: 'buy_to_open', maxDebit: 300, now }),
+      /no Robinhood option id/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -120,12 +120,19 @@ export async function previewPaper({ dir, broker, plan, side, maxDebit, retry = 
   };
   await checkLimit(broker, ticket, quote, maxDebit);
   if (broker.venue === 'robinhood') {
-    // Exact arguments for the Action agent's Robinhood MCP review_option_order and place_option_order calls.
+    if (!plan.instrumentId) {
+      throw new Error(`BLOCKED: the proposal has no Robinhood option id for ${plan.contract}. Ask Trading Analysis for a new proposal`);
+    }
+    // Exact arguments for the Action agent's Robinhood MCP calls, in the tools' own field names.
+    // review_option_order takes robinhoodOrder. place_option_order takes robinhoodPlace: the same
+    // fields plus ref_id (the ticket ID), so Robinhood never places the same ticket twice.
+    const opening = side === 'buy_to_open';
     ticket.robinhoodOrder = {
-      symbol: plan.ticker, expiration: plan.expiration, strike: plan.strike, optionType: plan.type,
-      side: side === 'buy_to_open' ? 'buy' : 'sell', positionEffect: side === 'buy_to_open' ? 'open' : 'close',
-      quantity: 1, orderType: 'limit', limitPrice: ticket.limit.toFixed(2), timeInForce: 'gfd'
+      legs: [{ option_id: String(plan.instrumentId), side: opening ? 'buy' : 'sell',
+        position_effect: opening ? 'open' : 'close', ratio_quantity: 1 }],
+      type: 'limit', quantity: '1', price: ticket.limit.toFixed(2), time_in_force: 'gfd', market_hours: 'regular_hours'
     };
+    ticket.robinhoodPlace = { ...ticket.robinhoodOrder, ref_id: ticket.id };
     await writeJsonAtomic(join(dir, `ticket-${ticket.id}.json`), ticket);
     return ticket;
   }
