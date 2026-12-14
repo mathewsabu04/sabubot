@@ -418,8 +418,10 @@ How code reads the replies (`src/swing/robinhood-raw.mjs`):
 - `get_equity_quotes`: `last` is whichever of `last_trade_price` and
   `last_non_reg_trade_price` has the later venue time; `asOf` is that time.
 - `get_equity_historicals`: `begins_at` and `close_price` of daily bars.
-- `get_portfolio`: `option_buying_power` or `buying_power`. A reply with more than
-  one account is refused.
+- `get_portfolio`: `option_buying_power` or `buying_power`, as a number, an
+  `amount`, or the connector's nested `buying_power` object (the smaller of its
+  `buying_power` and `unleveraged_buying_power`, since options can't use margin).
+  A reply with more than one account is refused.
 - `get_option_positions`: `quantity`, the contract (or its option ID), and `type`
   (`short` legs become negative quantities). A strategy-level position with several
   `legs` becomes one signed position per leg (`position_type`, `ratio_quantity`).

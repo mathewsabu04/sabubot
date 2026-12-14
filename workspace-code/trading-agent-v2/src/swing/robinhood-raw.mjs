@@ -73,6 +73,13 @@ function records(value) {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object') {
     for (const key of ['results', 'data', 'items']) if (Array.isArray(value[key])) return value[key];
+    // The connector wraps replies as { data: { results | chains | positions | orders | ... }, guide }.
+    const inner = value.data;
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      for (const key of ['results', 'chains', 'instruments', 'quotes', 'historicals', 'positions', 'orders', 'items']) {
+        if (Array.isArray(inner[key])) return inner[key];
+      }
+    }
     return [value];
   }
   return [];
@@ -279,6 +286,21 @@ function historyOf(stockFiles, optionFiles, instruments) {
   return history;
 }
 
+/**
+ * One buying-power figure. Robinhood sends it as a plain "1000.00", as a money object
+ * { amount: "1000.00" }, or (the connector's get_portfolio) as
+ * { buying_power: "1000.0000", unleveraged_buying_power: "1000.0000", display_currency }.
+ * Options can't be bought on margin, so the smaller of those last two is used.
+ */
+function amountOf(raw, name) {
+  if (typeof raw !== 'object') return need(raw, 'buying_power', name);
+  if (!blank(raw.amount)) return need(raw.amount, 'buying_power', name);
+  const values = [raw.buying_power, raw.unleveraged_buying_power].filter(value => !blank(value))
+    .map(value => need(value, 'buying_power', name));
+  if (!values.length) throw new Error(`${name}: buying_power is missing`);
+  return Math.min(...values);
+}
+
 function buyingPowerOf(files, warnings) {
   const found = [];
   for (const { name, data } of files) {
@@ -286,8 +308,7 @@ function buyingPowerOf(files, warnings) {
       for (const scope of [item, ...Object.values(item ?? {}).filter(value => value && typeof value === 'object' && !Array.isArray(value))]) {
         const raw = scope.option_buying_power ?? scope.buying_power ?? scope.buyingPower;
         if (blank(raw)) continue;
-        const value = typeof raw === 'object' ? raw.amount : raw;
-        found.push({ name, value: need(value, 'buying_power', name) });
+        found.push({ name, value: amountOf(raw, name) });
         break;
       }
     }
