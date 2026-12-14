@@ -68,6 +68,33 @@ export async function postsSinceEntry({ root, ticker, company, enteredAt }) {
   return [...byUrl.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, MAX_POSTS);
 }
 
+/**
+ * When Research last collected news: the newest research run with a final result (live or
+ * dry run). The health check sees only posts Research has collected, so "no news" means
+ * nothing unless Research ran recently.
+ */
+export async function lastResearchRun(root) {
+  const runsDir = join(root, 'outputs/runs');
+  for (const runId of (await list(runsDir)).reverse()) {
+    const time = runTime(runId);
+    if (!Number.isFinite(time)) continue;
+    if (await readJson(join(runsDir, runId, 'final-result.json'))) return { runId, at: new Date(time).toISOString() };
+  }
+  return null;
+}
+
+/**
+ * News is fresh when Research ran today or on the last weekday before today (the same window
+ * as a recent TA read). Stale news turns the health check yellow (NEWS_STALE); it never sells.
+ */
+export function newsFreshness(lastRun, today) {
+  const at = lastRun ? Date.parse(lastRun.at) : NaN;
+  return {
+    researchLastRan: lastRun?.at ?? null,
+    fresh: Number.isFinite(at) && dateOnly(at) >= lastWeekdayBefore(today)
+  };
+}
+
 const THESIS_QUESTION = {
   type: 'noul',
   instructions: 'Does a post in `posts` report confirmed news that undercuts the reason for this trade in `tradeReason`?',
@@ -332,6 +359,12 @@ export function decideHealth({ plan, position, chart, news, label, recovery, pre
     else if (news.badNews >= NEWS_NO && !yellow.includes('NEWS_UNCLEAR')) yellow.push('NEWS_UNCLEAR');
   } else if (news.status === 'NOT_CHECKED') {
     yellow.push('NEWS_NOT_CHECKED');
+  }
+  if (news.fresh === false) {
+    yellow.push('NEWS_STALE');
+    notes.push(news.researchLastRan
+      ? `Research last ran ${news.researchLastRan}; news since then was not checked`
+      : 'Research has never run; news was not checked');
   }
 
   if (label?.finalLabel === oppositeLabel) red.push('JEV_FLIPPED');

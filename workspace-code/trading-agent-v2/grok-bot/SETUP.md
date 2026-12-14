@@ -147,6 +147,13 @@ Change history:
   again with Mathew's `place <ticket-id>`). A close that ends unfilled no longer
   blocks the trade: the exit check shows CLOSE again and a new close can be made.
 
+- **2026-12-14: a news-only Research run and a news-date check** (Mathew's call). For
+  days spent only checking open trades: `News only: …` makes Research collect and save
+  news without handing off to Analysis, so no new trade is screened. The Tracker's
+  health check now shows when Research last ran and turns a trade YELLOW
+  (`NEWS_STALE`) if it didn't run today or on the last trading day, instead of
+  treating "nothing collected" as "no news". Yellow never sells.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -160,8 +167,9 @@ To run the chain by hand (the Mac must be awake, because the CLI runs locally):
 
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
-| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Morning, before the open |
-| Tracker Agent | `Daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` | About 3:00 PM ET, when trades are open |
+| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade; morning, before the open |
+| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Days you only check open trades, before the Tracker's daily check |
+| Tracker Agent | `Daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` | About 2:30 to 3:00 PM ET, when trades are open |
 | Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the daily check |
 
 Research finalizes live, so watermarks move forward and the next run starts where
