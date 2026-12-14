@@ -82,12 +82,12 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 ## Options swing workflow (Grok Bot agents + Robinhood)
 
 > **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker> --snapshot <file>`
-> reads `jev/labels.json` for that run: BUY screens calls, SELL screens puts, and it
-> refuses NO_ACTION, a missing label, one under the 0.6 gate, or any ticker that is
-> not Jev's **top pick** (the BUY or SELL ticker with the highest probability for its
-> label; ties are all allowed). With
-> `SWING_BROKER=robinhood` the snapshot is a Robinhood chain file; the CLI does not
-> price the proposal from Tradier.
+> reads `jev/labels.json` for that run: BUY screens **bull call spreads**, SELL screens
+> **bear put spreads** (debit spreads only since 2026-12-13; no single calls or puts),
+> and it refuses NO_ACTION, a missing label, one under the 0.6 gate, or any ticker that
+> is not Jev's **top pick** (the BUY or SELL ticker with the highest probability for its
+> label; ties are all allowed). Every command that reads market data needs a
+> `--snapshot` built by code from raw Robinhood replies; there is no other data source.
 > `npm run swing -- directions <analysis-run-id>` is read-only and lists each
 > ticker's signals, the direction Jev's label gives, and the top pick. Proposals go to Action for
 > review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
@@ -108,7 +108,7 @@ Robinhood data, the agent calls the MCP read tools, saves each reply **exactly a
 it came back** in `outputs/robinhood-raw/<capture-id>/`, and runs
 `npm run swing -- snapshot <capture-id>`. Code reads the replies and writes the
 **snapshot file** (see "Capturing Robinhood data" below); the agent never types a
-number. The agent then passes that file with `--snapshot`. The CLI applies the same deterministic freshness, spread, liquidity, earnings,
+number. The agent then passes that file with `--snapshot`. The CLI applies the same deterministic freshness, bid–ask gap, liquidity, earnings,
 budget, and one-position-per-underlying rules to that snapshot. The CLI cannot
 place orders.
 
@@ -121,8 +121,10 @@ place orders.
 3. In the Robinhood app: MCP account tab → your agent → Agent Settings → Safety
    Controls → turn **Trade approvals ON**. With it on, the agent can only propose
    an order; you confirm each one in the Robinhood app.
-4. Add `SWING_BROKER=robinhood` and `SWING_MAX_DEBIT_USD=<per-trade cap>` to the
-   ignored `.env`.
+4. Add `SWING_MAX_DEBIT_USD=<per-trade cap>` to the ignored `.env`.
+5. Spreads are two-leg orders: Robinhood allows them only with options **Level 3**
+   and a **margin** account. Both are set for the Agentic account (confirmed
+   2026-12-13).
 
 ### Steps
 
@@ -165,29 +167,45 @@ place orders.
    a Robinhood snapshot for the **top pick only**, quoting only strikes within 10%
    of the stock price, and screens it (the direction comes from the label; other
    tickers are not screened).
-   With `SWING_BROKER=robinhood`, both commands require that snapshot. The CLI
-   prices bid, ask, open interest, volume, Greeks, and `asOf` from the file and
-   does not call Tradier. A missing file, or a missing or stale quote, is a
-   `BLOCKED` error.
+   Both commands require that snapshot. The CLI prices each leg's bid, ask, open
+   interest, volume, Greeks, and `asOf` from the file. A missing file, or a missing
+   or stale quote, is a `BLOCKED` error.
 
    ```sh
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
-   npm run swing -- propose <analysis-run-id> <ticker> <contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url> --snapshot <snapshot.json>
+   npm run swing -- propose <analysis-run-id> <ticker> <long-contract> <short-contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url> --snapshot <snapshot.json>
    ```
 
-   Screening keeps standard contracts 60–120 days to expiration with a bid–ask
-   spread at most **10%** of midpoint and open interest ≥ 100 or volume ≥ 10, and
-   requires quotes under 30 minutes old. The screen only keeps contracts whose
-   **ask** costs $300 or less for one contract (the ask times 100), because the ask
-   is the most any entry may pay, and `propose` refuses a contract over that $300
-   cap. The proposal's `plannedLimit` is the **midpoint** of bid and ask, rounded
-   up to the cent; `maxLimit` is the ask, the ceiling for every later entry ticket;
-   `maxLossBeforeFees` is the planned limit times 100. The saved proposal's `feed` is
-   `Robinhood, quote as of <ISO timestamp>`, using the option quote's own
-   timestamp (`updated_at` on the Robinhood quote). It also records `spot` from
+   **What a spread is.** A Jev BUY becomes a bull call spread: buy a call near the
+   stock price (the long leg) and sell a higher call (the short leg), same
+   expiration. A Jev SELL becomes a bear put spread: buy a put near the stock price
+   and sell a lower put. The spread's net price is long minus short: its **natural
+   bid** is long bid minus short ask (what closing pays now), its **natural ask** is
+   long ask minus short bid (what opening costs now), and its **mark** is the
+   midpoint. One spread is worth at most the strike width times 100, and its cost,
+   paid up front, is the most it can lose.
+
+   Screening keeps standard contracts 60–120 days to expiration with a bid–ask gap
+   at most **10%** of each leg's midpoint and open interest ≥ 100 or volume ≥ 10, and
+   requires quotes under 30 minutes old. It pairs a long leg among the three strikes
+   nearest the stock price with every short leg further out (higher for calls, lower
+   for puts) in the same expiration, and keeps a spread only if its natural ask costs
+   **$300 or less** (the most any entry may pay) and its top value is **at least
+   double** that natural ask, so it can make at least what it can lose. Up to eight
+   spreads are listed, long leg nearest the money first, then by reward to risk. Each
+   lists both legs, the net `bid`/`ask`/`mid`, `plannedLimit` (the **midpoint**,
+   rounded up to the cent), `maxLimit` (the natural ask, the ceiling for every later
+   entry ticket), `cost`, `maxCost`, `maxValue`, `maxGain`, `rewardToRisk`, and
+   `breakeven`. `propose` re-reads both legs from the snapshot and refuses a spread
+   that no longer fits. The saved proposal holds `strategy`, `legs.long` and
+   `legs.short` (each with its contract, strike, quote, and Robinhood `instrumentId`),
+   the net prices, `plannedLimit`, `maxLimit`, `maxLossBeforeFees`, `maxValue`,
+   `maxGainBeforeFees`, and `breakeven`. Its `feed` is
+   `Robinhood, quote as of <ISO timestamp>`, using the older leg's quote time
+   (`updated_at` on the Robinhood quote). It also records `spot` from
    the Robinhood stock quote used for the invalidation check. `propose` refuses exits more
    than 60 days out, holds that span earnings, and an invalidation on the wrong
-   side of the stock quote. The ticket is still one contract, capped by
+   side of the stock quote. The ticket is one spread, capped by
    `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
    short summary) to Action for review and ticket prep only.
 
@@ -197,21 +215,22 @@ place orders.
    npm run swing -- ticket <proposal-id> entry --snapshot <snapshot.json>
    ```
 
-   The ticket re-checks market hours, the quote (a bid–ask gap of 10% or less for
-   an entry), the invalidation price, existing positions or working orders for the
-   underlying, `SWING_MAX_DEBIT_USD`, and buying power. An entry's limit is the
-   **current midpoint**, rounded up to the cent; if that is above the proposal's
-   `maxLimit` (the price moved up), the ticket refuses and Analysis must propose
-   again. Its `robinhoodOrder` field holds the exact arguments for Robinhood's
-   `review_option_order`, in the tool's own field names: one leg (`option_id` from
-   the proposal's `instrumentId`, `side`, `position_effect`, `ratio_quantity: 1`),
-   `type: "limit"`, `quantity: "1"`, `price` (the limit as text), `time_in_force:
-   "gfd"` and `market_hours: "regular_hours"`. `robinhoodPlace` is the same plus
-   `ref_id` (the ticket ID), so Robinhood refuses a second order from the same
-   ticket. A proposal without an `instrumentId` gets no ticket. Action sends you
-   the review and calls `place_option_order` with `robinhoodPlace` only after your
-   `place <ticket-id>`. With Trade approvals on, the order waits until you confirm
-   it in the Robinhood app.
+   The ticket re-checks market hours, both legs' quotes (a bid–ask gap of 10% or
+   less each for an entry), the invalidation price, existing positions or working
+   orders for the underlying, `SWING_MAX_DEBIT_USD`, and buying power. An entry's net
+   price is the spread's **current midpoint**, rounded up to the cent; if that is
+   above the proposal's `maxLimit` (the price moved up), the ticket refuses and
+   Analysis must propose again. Its `robinhoodOrder` field holds the exact arguments
+   for Robinhood's `review_option_order`, in the tool's own field names: two `legs`
+   (each with `option_id` from the proposal's `instrumentId`, `side`,
+   `position_effect`, `ratio_quantity: 1`; buy the long leg to open, sell the short
+   leg to open), `direction: "debit"`, `type: "limit"`, `quantity: "1"`, `price`
+   (the net price as text), `time_in_force: "gfd"` and
+   `market_hours: "regular_hours"`. `robinhoodPlace` is the same plus `ref_id` (the
+   ticket ID), so Robinhood refuses a second order from the same ticket. Action
+   sends you the review and calls `place_option_order` with `robinhoodPlace` only
+   after your `place <ticket-id>`. With Trade approvals on, the order waits until
+   you confirm it in the Robinhood app.
    Action then records the Robinhood order ID:
 
    ```sh
@@ -228,29 +247,38 @@ place orders.
    npm run swing -- ticket <proposal-id> entry-retry --snapshot <snapshot.json>
    ```
 
-   The new limit is halfway from the last limit to the current ask (at least a cent
-   higher), never above the ask or the proposal's `maxLimit`. It refuses unless the
+   The new net price is halfway from the last one to the current natural ask (at
+   least a cent higher), never above it or the proposal's `maxLimit`. It refuses unless the
    earlier entry order shows cancelled, expired, or rejected with nothing filled,
    and an entry gets only one step-up. The step-up ticket goes through the same
    review, Mathew's `place <ticket-id>`, his confirmation in the app, and
-   `record-order` (which replaces the cancelled order). Closes are unchanged: the
-   limit is the bid, and a close still accepts a bid–ask gap of up to 20% so a
-   trade can always be sold.
+   `record-order` (which replaces the cancelled order).
+
+   **Closes** are one two-leg order that closes both legs together (sell the long
+   leg, buy back the short leg), `direction: "credit"`, at the spread's natural bid.
+   A close accepts a bid–ask gap of up to 20% on each leg so a trade can always be
+   sold, and refuses unless both legs are held (long +1, short −1) and the natural
+   bid is at least $0.01. Nothing ever closes one leg on its own.
 
 4. **Tracker (exit monitor).** Each market day at about 3:00 PM Eastern the Tracker
    Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
-   fill prices), stock quotes, and option quotes for each held contract, and runs
-   `npm run swing -- exit-check --snapshot <file>`. Gains and losses are the option's
-   entry fill against its current bid. Each filled entry comes back as:
+   net fill prices), stock quotes, and option quotes for both legs of each open
+   spread, and runs `npm run swing -- exit-check --snapshot <file>`. Gains and losses
+   are the spread's net entry fill against its current **mark** (the midpoint of its
+   net bid and ask, as Robinhood shows the position); the natural bid would count
+   both legs' bid–ask gaps against a trade on day one. Each filled entry comes back as:
    - `HOLD`
    - `CLOSE`, with reasons: `TAKE_PROFIT` (up 50% or more), `HARD_FLOOR` (down 60% or
      more), `THESIS_INVALIDATED`, `EXIT_DATE_REACHED`, `NEAR_EXPIRATION` (seven days or
      fewer), or `STOP_REVIEW_SELL`
    - `STOP_REVIEW` (down 40% or more with nothing else wrong, and no review yet), with
-     `recovery`: the stock move needed by the exit date to get the option back to its
-     entry price, against one standard deviation of the expected move from the option's
-     implied volatility
-   - `CLOSE_PENDING` or `RECONCILE`
+     `recovery`: the stock move needed by the exit date to get the spread (long leg
+     minus short leg, each at its own implied volatility) back to its entry price,
+     against one standard deviation of the expected move from the long leg's implied
+     volatility
+   - `LEG_MISSING`: Robinhood shows one leg but not the other (`legsHeld`), usually an
+     early assignment of the short leg. The Tracker tells Mathew; nothing is placed.
+   - `CLOSE_PENDING` or `RECONCILE` (neither leg held)
 
    Every trade the exit check holds also gets a **daily health check**:
 
@@ -262,24 +290,24 @@ place orders.
 
    News is every post that passed Research filtering about the stock since the entry
    (any rank score). Jev answers two yes/no questions: does confirmed news undercut the
-   trade's saved reason (`thesisBroken`), and is there confirmed news that hurts a call
-   (helps a put) (`badNews`). For the chart it uses TA Agent's newest saved read of the
+   trade's saved reason (`thesisBroken`), and is there confirmed news that hurts a bull
+   call spread (helps a bear put spread) (`badNews`). For the chart it uses TA Agent's newest saved read of the
    ticker (`outputs/analysis-runs/*/chart-reads/<TICKER>.json` or
    `state/swing-paper/health/<id>/<date>-chart-read.json`) when its `asOf` is today or
    the last trading day, and fills anything the read leaves out from code. Otherwise
    code works out the same from the snapshot's `history` (include 200 days): daily and
    weekly 9/20 EMA, daily and weekly 14-day RSI, support (pivot lows) and resistance
    (pivot highs) from the last 60 sessions plus the 20-session low and high, and the key
-   level (nearest support below the price for a call, nearest resistance above for a
-   put). It also reads the newest Jev label from a later analysis run, the loss, and the
+   level (nearest support below the price for a bull call spread, nearest resistance
+   above for a bear put spread). It also reads the newest Jev label from a later analysis run, the loss, and the
    recovery math, and returns:
    - `RED` (sell, even a winner): `THESIS_BROKEN` (0.7 or higher), `JEV_FLIPPED`,
      `SUPPORT_BROKEN` or `RESISTANCE_BROKEN` (more than 0.5% through the key level), or `WEAK_NO_RECOVERY` (yellow at the last check and now, losing,
      and the recovery math fails)
    - `YELLOW` (watch only): `NEWS_UNCLEAR` (0.3 to 0.7), `BAD_NEWS`, `JEV_NO_ACTION`,
      `DAILY_TREND_AGAINST`, `WEEKLY_TREND_AGAINST`, `NEAR_KEY_LEVEL` (within 1.5%),
-     `RSI_AGAINST` (daily RSI under 40 and falling for a call, over 60 and rising for a
-     put), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
+     `RSI_AGAINST` (daily RSI under 40 and falling for a bull call spread, over 60 and
+     rising for a bear put spread), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
      or `NEWS_NOT_CHECKED`
    - `GREEN`
 
@@ -307,13 +335,17 @@ place orders.
 5. **Trade journal.** `npm run swing -- journal --snapshot <file>` rebuilds
    `state/swing-paper/journal.json` from every screen, proposal, and recorded
    order. Proposals are scored at their planned exit date (stock move, whether
-   the thesis held, option P&L from fills, an open-position mark, or a
+   the thesis held, spread P&L from net fills, an open-position mark, or a
    hypothetical fill at the planned limit), with any stop-review decision and whether
    a hold ended better than the loss at the review, and for trades the health check sold,
-   the option's value at the planned exit date and whether selling early beat holding. Screens, including PASS results, are
-   scored by the stock's move over the next 14 days against the screen's call or
-   put direction.
-   Include `history` for every ticker and contract in the journal snapshot.
+   the spread's value at the planned exit date and whether selling early beat holding.
+   A spread is marked as long close minus short close on the latest day both legs
+   have a close. Screens, including PASS results, are scored by the stock's move over
+   the next 14 days against the screen's direction (up for a bull call spread, down
+   for a bear put spread). Single-option proposals from before spreads are counted
+   (`singleOptionProposalsSkipped`), not scored.
+   Include `history` for every ticker and both legs of every spread in the journal
+   snapshot.
 
 ### Capturing Robinhood data (raw replies, then code builds the snapshot)
 
@@ -336,22 +368,22 @@ Agents never type Robinhood numbers into a file. For every capture:
    an instrument it can't match), report the exact error and capture again. Never
    write or fix a snapshot by hand.
 
-With `SWING_BROKER=robinhood`, every swing command rebuilds the snapshot from its
-raw replies and refuses (`BLOCKED`) a snapshot that wasn't built this way or whose
-numbers differ from the replies.
+Every swing command rebuilds the snapshot from its raw replies and refuses
+(`BLOCKED`) a snapshot that wasn't built this way or whose numbers differ from the
+replies.
 
 What each step captures:
 
 | Step | Robinhood read tools to save |
 | --- | --- |
 | Analysis screen and propose | `get_equity_quotes`, `get_option_chains`, `get_option_instruments` (every page), `get_option_quotes` (near-the-money instrument IDs, 20 per call), `get_equity_historicals` (daily, 45 days) |
-| Action entry or close ticket, order status | `get_portfolio` (Agentic account only), `get_equity_quotes`, `get_option_quotes` for the contract, `get_option_positions`, `get_option_orders` |
-| Tracker daily check, health check, stop review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for each held contract |
-| Weekly journal | the Tracker set, plus `get_equity_historicals` for every journaled ticker and, if the Robinhood MCP has an option price-history tool, its replies saved as `get_option_historicals-<n>.json` |
+| Action entry or close ticket, order status | `get_portfolio` (Agentic account only), `get_equity_quotes`, `get_option_quotes` for both legs, `get_option_positions`, `get_option_orders` |
+| Tracker daily check, health check, stop review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for both legs of each open spread |
+| Weekly journal | the Tracker set, plus `get_equity_historicals` for every journaled ticker and, if the Robinhood MCP has an option price-history tool, its replies for both legs of each spread saved as `get_option_historicals-<n>.json` |
 
 A quote that names only an instrument ID is matched to its contract through a
-saved `get_option_instruments` reply in the same capture or the saved proposal's
-`instrumentId`; otherwise the build stops and asks for `get_option_instruments`.
+saved `get_option_instruments` reply in the same capture or a saved proposal's
+`instrumentId` (both legs of a spread proposal); otherwise the build stops and asks for `get_option_instruments`.
 `marketOpen` comes from the NYSE calendar in code (9:30 AM to 4:00 PM Eastern,
 holidays and 1:00 PM early closes for 2026 and 2027), not from the agent.
 
@@ -370,10 +402,13 @@ How code reads the replies (`src/swing/robinhood-raw.mjs`):
 - `get_equity_historicals`: `begins_at` and `close_price` of daily bars.
 - `get_portfolio`: `option_buying_power` or `buying_power`. A reply with more than
   one account is refused.
-- `get_option_positions`: `quantity` and the contract (or its option ID).
-- `get_option_orders`: `id`, `state`, and the fill price from the leg
-  `executions` (or `processed_premium`). Orders with more than one leg are left
-  out with a warning.
+- `get_option_positions`: `quantity`, the contract (or its option ID), and `type`
+  (`short` legs become negative quantities). A strategy-level position with several
+  `legs` becomes one signed position per leg (`position_type`, `ratio_quantity`).
+- `get_option_orders`: `id`, `state`, `direction`, and each leg's contract, `side`,
+  and `position_effect`. The fill price is the **net price per spread**: the bought
+  legs' execution prices minus the sold legs' (or `processed_premium` divided by
+  quantity times 100 when executions are missing).
 
 Numbers may arrive as strings; code converts them and refuses anything that isn't
 a number.
@@ -392,9 +427,12 @@ a number.
                                "impliedVolatility": 0.41 } } ],
   "expirations": { "NVDA": ["2027-01-08", "2027-01-15"] },
   "history":   { "NVDA": [ { "date": "2026-11-30", "close": 180.4 } ] },
-  "positions": [ { "contract": "NVDA270115C00180000", "quantity": 1 } ],
-  "orders":    [ { "id": "<robinhood order id>", "contract": "NVDA270115C00180000",
-                   "status": "filled", "filledPrice": 9.35, "filledQuantity": 1 } ],
+  "positions": [ { "contract": "NVDA270115C00180000", "quantity": 1 },
+                 { "contract": "NVDA270115C00190000", "quantity": -1 } ],
+  "orders":    [ { "id": "<robinhood order id>", "underlying": "NVDA",
+                   "legs": [ { "contract": "NVDA270115C00180000", "side": "buy", "positionEffect": "open" },
+                             { "contract": "NVDA270115C00190000", "side": "sell", "positionEffect": "open" } ],
+                   "direction": "debit", "status": "filled", "filledPrice": 2.45, "filledQuantity": 1 } ],
   "warnings":  [] }
 ```
 
@@ -402,21 +440,11 @@ Contracts use OCC symbols
 (`<ticker><yymmdd><C|P><strike×1000, 8 digits>`). Every `asOf` is Robinhood's own
 quote time, not the moment the file was written and not a 15-minute delay.
 `capturedAt` is when code built the file. Quotes older than 30 minutes fail
-the checks. With `SWING_BROKER=robinhood`, a missing snapshot or a missing or
-stale quote fails with `BLOCKED` and the CLI does not call Tradier. Order
+the checks. A missing snapshot or a missing or stale quote fails with `BLOCKED`.
+Order
 statuses accepted: queued, unconfirmed, confirmed, open, pending,
 partially_filled, filled, cancelled, rejected, failed, expired. Any other status
 stops the command so it can be added on purpose.
-
-### Tradier sandbox (optional, paper only)
-
-Without `--snapshot`, and only when `SWING_BROKER` is not `robinhood`, the same
-commands use the Tradier sandbox with `TRADIER_SANDBOX_TOKEN` and
-`TRADIER_SANDBOX_ACCOUNT_ID`. That feed is delayed 15 minutes and has no Greeks;
-a proposal priced from it keeps `feed` set to `Tradier sandbox, 15-minute delay, Greeks unavailable`.
-Paper tickets then use `paper-preview`, an interactive `paper-approve`, and
-`paper-submit`. When `SWING_BROKER=robinhood`, `screen` and `propose` never take
-this path: they require `--snapshot` and fail `BLOCKED` instead of calling Tradier.
 
 ## Verification
 

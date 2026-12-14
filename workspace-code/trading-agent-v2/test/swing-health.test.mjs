@@ -3,18 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { planOption, screenOptions } from '../src/swing/plans.mjs';
-import { approvePaper, previewPaper, submitPaper } from '../src/swing/paper.mjs';
 import { buildJournal, exitCheck } from '../src/swing/review.mjs';
 import {
   chartCheck, chartFromRead, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, latestLabel, newsCheck, postsSinceEntry, runTime
 } from '../src/swing/health.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
+import { enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
 
 const DAY = 86_400_000;
 const start = Date.parse('2026-11-30T17:30:00Z');
-const contract = 'XYZ270219C00100000';
-const plan = { id: 'p1', ticker: 'XYZ', type: 'call', contract, strike: 100, expiration: '2027-02-19', exitDate: '2027-01-15',
+const plan = { id: 'p1', ticker: 'XYZ', type: 'call', strategy: 'bull_call_spread', expiration: '2027-02-19', exitDate: '2027-01-15',
+  legs: { long: { contract: 'XYZ270219C00100000', strike: 100 }, short: { contract: 'XYZ270219C00105000', strike: 105 } },
   analysisRunId: '2026-11-30T16-00-00-000Z-aaaa', rationale: 'Confirmed new cloud order.',
   evidence: [{ detail: 'XYZ signs a multi-year GPU supply deal with a cloud provider.' }] };
 
@@ -34,7 +33,7 @@ function bars(today, closes) {
 const rising = Array.from({ length: 160 }, (_, i) => 60 + i * 0.25);
 const key = { kind: 'support', level: 95, broken: false, near: false };
 const green = { daily: { trend: 'with' }, weekly: { trend: 'with' }, rsi: { daily: { value: 55, direction: 'up' } }, key };
-const position = (pnlPct, extra = {}) => ({ pnlPct, entry: 3, bid: 3 * (1 + pnlPct / 100), spot: 100, ...extra });
+const position = (pnlPct, extra = {}) => ({ pnlPct, entry: 2, mark: 2 * (1 + pnlPct / 100), spot: 100, ...extra });
 
 test('chart check reads EMA trend, RSI, and support and resistance lines from daily closes', () => {
   assert.ok(Math.abs(rsi(Array.from({ length: 30 }, (_, i) => 100 + i)) - 100) < 1e-9, 'only gains is RSI 100');
@@ -182,55 +181,31 @@ test('news gathering reads every filtered post about the stock since entry; labe
   }
 });
 
-test('a red health check closes the trade, and the journal scores the early exit against holding', async () => {
+test('a red health check closes the spread, and the journal scores the early exit against holding', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-health-'));
   try {
-    const market = { now: start, spot: 100, bid: 2.94, ask: 3.0 };
-    const option = () => ({ symbol: contract, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: '2027-02-19',
-      contract_size: 100, option_type: 'call', strike: 100, open_interest: 385, volume: 3,
-      bid: market.bid, ask: market.ask, bid_date: market.now - 60_000, ask_date: market.now - 60_000 });
-    const orders = [];
-    const positions = [];
-    const histories = { [contract]: [{ date: '2026-12-08', close: 2.5 }, { date: '2027-01-15', close: 1.2 }] };
-    const broker = {
-      quotes: async input => [option(), { symbol: 'XYZ', last: market.spot, trade_date: market.now - 60_000 }]
-        .filter(item => input.split(',').includes(item.symbol)),
-      history: async symbol => histories[symbol] ?? [], expirations: async () => ['2027-02-19'], chain: async () => [option()],
-      clock: async () => ({ state: 'open' }), positions: async () => positions, orders: async () => orders,
-      optionBuyingPower: async () => 1000, order: async id => orders.find(item => item.id === id),
-      place: async (ticket, preview) => {
-        if (preview) return { result: true };
-        if (ticket.side === 'buy_to_open') positions.push({ symbol: contract, quantity: 1 });
-        else positions.length = 0;
-        const order = { id: orders.length + 1, tag: ticket.id, status: 'filled', exec_quantity: 1, avg_fill_price: ticket.limit };
-        orders.push(order);
-        return order;
-      }
+    const live = spreadMarket();
+    // Daily closes for both legs: the spread is worth 2.00 on Dec 8 and 0.80 at the Jan 15 exit.
+    live.history = {
+      [live.long]: [{ date: '2026-12-08', close: 4.5 }, { date: '2027-01-15', close: 1.3 }],
+      [live.short]: [{ date: '2026-12-08', close: 2.5 }, { date: '2027-01-15', close: 0.5 }]
     };
-    const screen = await screenOptions({ broker, report: { run_id: 'analysis-1', source: { run_id: 'research-1' } },
-      summary: { ticker: 'XYZ', keyEvidence: [], signals: {} }, type: 'call', now: market.now });
-    const trade = planOption(screen, { contract, exitDate: '2027-01-15', invalidation: 90,
-      earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, market.now);
-    await writeJsonAtomic(join(dir, `proposal-${trade.id}.json`), trade);
-    const submit = async side => {
-      const ticket = await previewPaper({ dir, broker, plan: trade, side, maxDebit: 600, now: market.now });
-      await approvePaper({ dir, ticket, now: market.now });
-      return submitPaper({ dir, broker, ticket, plan: trade, maxDebit: 600, clock: () => market.now });
-    };
-    await submit('buy_to_open');
+    const { plan: trade } = await enter(dir, live);
+    const check = async () => (await exitCheck({ dir, broker: marketBroker(live), now: live.now })).positions[0];
 
-    assert.equal((await exitCheck({ dir, broker, now: market.now })).positions[0].action, 'HOLD');
+    assert.equal((await check()).action, 'HOLD');
     await writeJsonAtomic(join(healthDir(dir, trade.id), '2026-12-07.json'), { date: '2026-12-07', color: 'YELLOW', red: [] });
-    assert.equal((await exitCheck({ dir, broker, now: market.now })).positions[0].action, 'HOLD', 'yellow never closes');
+    assert.equal((await check()).action, 'HOLD', 'yellow never closes');
     await writeJsonAtomic(join(healthDir(dir, trade.id), '2026-12-08.json'), { date: '2026-12-08', color: 'RED', red: ['THESIS_BROKEN'] });
-    const position = (await exitCheck({ dir, broker, now: market.now })).positions[0];
+    const position = await check();
     assert.deepEqual([position.action, position.reasons, position.healthRed], ['CLOSE', ['HEALTH_RED'], { date: '2026-12-08', reasons: ['THESIS_BROKEN'] }]);
 
-    market.bid = 2.4; market.ask = 2.5;
-    await submit('sell_to_close');
-    const journal = await buildJournal({ dir, broker, now: Date.parse('2027-01-20T15:00:00Z') });
+    // Sold at the natural bid of $1.60 (mark $1.80): -20%. Held to the exit it would be worth $0.80: -60%.
+    setMark(live, 1.8);
+    await fill(dir, live, trade, 'sell_to_close');
+    const journal = await buildJournal({ dir, broker: marketBroker(live), now: Date.parse('2027-01-20T15:00:00Z') });
     const entry = journal.entries.find(item => item.kind === 'proposal');
-    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-19.19, -59.6, true]);
+    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-20, -60, true]);
     assert.deepEqual(journal.summary.earlyExits, { count: 1, helped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });

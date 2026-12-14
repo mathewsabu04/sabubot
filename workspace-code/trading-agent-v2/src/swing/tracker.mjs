@@ -1,11 +1,15 @@
 /**
- * Tracker rules for open swing trades: the 40% stop, the 50% take profit, the -60% hard
- * floor, the one-hold-per-trade stop review, and the recovery math behind it.
+ * Tracker rules for open debit spreads: the 40% stop, the 50% take profit, the -60% hard
+ * floor, the one-hold-per-trade stop review, and the recovery math behind it. Gains and losses
+ * are measured from the net entry fill to the spread's mark (the midpoint of its net bid and
+ * ask, as Robinhood shows it), because a spread's natural bid sits well below its value.
  *
  * Everything here is read-only. It decides HOLD or SELL from saved evidence; it never
  * creates tickets or orders. Jev answers the judgment questions (label and new bad news),
  * TA Agent supplies the chart read, and this code holds the truth table that combines them.
  */
+
+import { spreadQuote } from './plans.mjs';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000;
@@ -30,9 +34,17 @@ export function freshOptionQuote(quote, now) {
   return { bid: quote.bid, ask: quote.ask, mid: (quote.bid + quote.ask) / 2, asOf: new Date(asOf).toISOString() };
 }
 
-/** Gain or loss on the option, from the entry fill to the current bid, as a percent. */
-export const pnlPct = (entry, bid) => Number.isFinite(entry) && entry > 0 && Number.isFinite(bid)
-  ? round((bid / entry - 1) * 100, 1) : null;
+/** Both legs' fresh quotes and the spread's net bid, ask, and mark, or null if either leg is stale. */
+export function freshSpreadQuote(quotes, plan, now) {
+  const long = freshOptionQuote(quotes.find(quote => quote.symbol === plan.legs.long.contract), now);
+  const short = freshOptionQuote(quotes.find(quote => quote.symbol === plan.legs.short.contract), now);
+  if (!long || !short) return null;
+  return { long, short, ...spreadQuote(long, short), asOf: [long.asOf, short.asOf].sort()[0] };
+}
+
+/** Gain or loss on the spread, from the net entry fill to its current mark, as a percent. */
+export const pnlPct = (entry, mark) => Number.isFinite(entry) && entry > 0 && Number.isFinite(mark)
+  ? round((Math.max(0, mark) / entry - 1) * 100, 1) : null;
 
 /** Which of the stop, floor, and target rules the current gain or loss trips. */
 export function priceReasons(pct, { held = false } = {}) {
@@ -82,20 +94,25 @@ export function impliedVol({ type, spot, strike, years, price }) {
 
 /**
  * Recovery math for a stop review: how far the stock must move by the planned exit date for
- * the option to be worth its entry price again, compared with one standard deviation of the
- * stock's expected move over that time (from the option's own implied volatility).
+ * the spread (long leg minus short leg, each priced at its own implied volatility) to be worth
+ * its entry price again, compared with one standard deviation of the stock's expected move over
+ * that time (from the long leg's implied volatility).
  */
-export function recoveryCheck({ plan, entry, spot, mid, today }) {
+export function recoveryCheck({ plan, entry, spot, mids, today }) {
   const toExit = days(today, plan.exitDate);
   const nowYears = days(today, plan.expiration) / 365;
   const exitYears = days(plan.exitDate, plan.expiration) / 365;
-  const base = { daysToExit: toExit, entry, spot, mid: round(mid, 3) };
+  const base = { daysToExit: toExit, entry, spot, mark: round(mids?.long - mids?.short, 3) };
   if (!(toExit > 0) || !(spot > 0)) return { ...base, passes: false, reason: 'No time left before the planned exit date' };
-  const vol = impliedVol({ type: plan.type, spot, strike: plan.strike, years: nowYears, price: mid });
-  if (vol === null) return { ...base, passes: false, reason: 'Implied volatility could not be worked out from the quote' };
-  const target = bisect(price => optionValue({ type: plan.type, spot: price, strike: plan.strike, years: exitYears, vol }) - entry,
-    spot * 0.2, spot * 5);
-  if (target === null) return { ...base, impliedVol: round(vol, 3), passes: false, reason: 'No stock price within reach gets the option back to its entry price' };
+  const strikes = { long: plan.legs.long.strike, short: plan.legs.short.strike };
+  const vol = impliedVol({ type: plan.type, spot, strike: strikes.long, years: nowYears, price: mids?.long });
+  if (vol === null) return { ...base, passes: false, reason: 'Implied volatility could not be worked out from the long leg\'s quote' };
+  // A far short leg with a tiny price can fail to solve; it then shares the long leg's volatility.
+  const shortVol = impliedVol({ type: plan.type, spot, strike: strikes.short, years: nowYears, price: mids?.short }) ?? vol;
+  const value = price => optionValue({ type: plan.type, spot: price, strike: strikes.long, years: exitYears, vol }) -
+    optionValue({ type: plan.type, spot: price, strike: strikes.short, years: exitYears, vol: shortVol });
+  const target = bisect(price => value(price) - entry, spot * 0.2, spot * 5);
+  if (target === null) return { ...base, impliedVol: round(vol, 3), passes: false, reason: 'No stock price within reach gets the spread back to its entry price' };
   const requiredMovePct = (target / spot - 1) * 100;
   const expectedMovePct = vol * Math.sqrt(toExit / 365) * 100;
   const needed = plan.type === 'call' ? requiredMovePct : -requiredMovePct;
@@ -225,9 +242,9 @@ export function decideStopReview({ plan, position, recovery, request, response, 
   };
   const hold = Object.values(checks).every(check => check.passes === true);
   return {
-    proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
+    proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts: position.contracts, type: plan.type,
     decision: hold ? 'HOLD' : 'SELL', decidedAt: new Date(now).toISOString(),
-    pnlPct: position.pnlPct, entry: position.entry, bid: position.bid, spot: position.spot,
+    pnlPct: position.pnlPct, entry: position.entry, mark: position.mark, spot: position.spot,
     checks,
     note: hold
       ? `Held once. From now on this trade sells at ${HARD_FLOOR_PCT}%, the invalidation price, the exit date, or near expiration; the ${STOP_LOSS_PCT}% stop no longer applies.`

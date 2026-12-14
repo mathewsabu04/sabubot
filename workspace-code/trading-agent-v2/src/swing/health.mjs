@@ -88,7 +88,7 @@ export function healthRequest({ plan, company, model, enteredAt, posts, now }) {
     state: {
       ticker: plan.ticker,
       company: company ?? plan.ticker,
-      trade: plan.type === 'call' ? 'call option: the trade profits if the stock rises' : 'put option: the trade profits if the stock falls',
+      trade: plan.type === 'call' ? 'bull call spread: the trade profits if the stock rises' : 'bear put spread: the trade profits if the stock falls',
       asOf: new Date(now).toISOString(),
       enteredAt,
       tradeReason: {
@@ -350,7 +350,7 @@ export function decideHealth({ plan, position, chart, news, label, recovery, pre
   }
 
   const losing = position.pnlPct !== null && position.pnlPct < 0;
-  if (position.pnlPct === null) notes.push('Option price unavailable; price and time checks skipped');
+  if (position.pnlPct === null) notes.push('Spread price unavailable; price and time checks skipped');
   if (position.pnlPct !== null && position.pnlPct <= LOSS_WARNING_PCT) yellow.push('LOSS_OVER_20');
   if (losing && recovery && recovery.passes === false) yellow.push('RECOVERY_DOUBTFUL');
 
@@ -361,9 +361,9 @@ export function decideHealth({ plan, position, chart, news, label, recovery, pre
 
   const color = red.length ? 'RED' : yellow.length ? 'YELLOW' : 'GREEN';
   return {
-    proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
+    proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts: position.contracts, type: plan.type,
     date: dateOnly(now), checkedAt: new Date(now).toISOString(), color, red, yellow,
-    pnlPct: position.pnlPct, entry: position.entry, bid: position.bid, spot: position.spot,
+    pnlPct: position.pnlPct, entry: position.entry, mark: position.mark, spot: position.spot,
     daysToExit: Math.round((Date.parse(`${plan.exitDate}T00:00:00Z`) - Date.parse(`${dateOnly(now)}T00:00:00Z`)) / DAY),
     news, label: label ? { ...label, wanted: wantedLabel } : null, chart, recovery: recovery ?? null,
     previousColor: previous?.color ?? null, notes,
@@ -378,9 +378,10 @@ export async function previousHealth(dir, proposalId, today) {
 }
 
 /** Recovery math for the health check, only meaningful for a losing trade with fresh quotes. */
-export function healthRecovery({ plan, position, mid, today }) {
-  if (position.pnlPct === null || position.pnlPct >= 0 || !Number.isFinite(mid) || position.spot === null) return null;
-  return recoveryCheck({ plan, entry: position.entry, spot: position.spot, mid, today });
+export function healthRecovery({ plan, position, mids, today }) {
+  if (position.pnlPct === null || position.pnlPct >= 0 || !Number.isFinite(mids?.long) || !Number.isFinite(mids?.short) ||
+      position.spot === null) return null;
+  return recoveryCheck({ plan, entry: position.entry, spot: position.spot, mids, today });
 }
 
 export const enteredAtFor = async (dir, plan) => {

@@ -4,8 +4,11 @@
  * The Robinhood Trading MCP is reachable only from the Grok Bot agents, not from this
  * CLI. An agent calls the MCP read tools, writes what it saw into one snapshot file,
  * and passes that file here. This adapter exposes the snapshot through the same broker
- * interface the deterministic swing checks already use, so every freshness, spread,
+ * interface the deterministic swing checks already use, so every freshness, bid-ask gap,
  * liquidity, position, and budget rule applies unchanged. It cannot place orders.
+ *
+ * Positions are per contract, with short legs as negative quantities. Orders may have several
+ * legs (a spread is one two-leg order); their fill price is the net price per spread.
  */
 
 const OPEN_STATUSES = new Map([
@@ -25,6 +28,9 @@ const number = (value, label) => {
   if (!Number.isFinite(parsed)) throw new Error(`Snapshot ${label} must be a number`);
   return parsed;
 };
+
+/** The underlying ticker of an OCC option symbol. */
+export const optionRoot = symbol => String(symbol || '').replace(/\d{6}[CP]\d{8}$/, '');
 
 export function occSymbol(ticker, expiration, type, strike) {
   const occType = type === 'call' ? 'C' : type === 'put' ? 'P' : null;
@@ -81,16 +87,22 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
   }));
   const options = (snapshot.options ?? []).map(normalizeOption);
   const optionQuotes = options.map(({ symbol, bid, ask, bid_date, ask_date }) => ({ symbol, bid, ask, bid_date, ask_date }));
-  const positions = (snapshot.positions ?? []).map(position => ({
-    symbol: position.contract ?? occSymbol(String(position.underlying).toUpperCase(), position.expiration,
-      String(position.type).toLowerCase(), number(position.strike, 'position strike')),
-    quantity: number(position.quantity, 'position quantity')
-  }));
+  const positions = (snapshot.positions ?? []).map(position => {
+    const symbol = position.contract ?? occSymbol(String(position.underlying).toUpperCase(), position.expiration,
+      String(position.type).toLowerCase(), number(position.strike, 'position strike'));
+    return { symbol, underlying: optionRoot(symbol), quantity: number(position.quantity, 'position quantity') };
+  });
   const orders = (snapshot.orders ?? []).map(order => {
     const status = OPEN_STATUSES.get(String(order.status ?? '').toLowerCase());
     if (!status) throw new Error(`Unknown Robinhood order status: ${order.status}`);
-    return { id: String(order.id), status, option_symbol: order.contract, symbol: order.contract,
-      avg_fill_price: order.filledPrice ?? null, exec_quantity: order.filledQuantity ?? null, tag: order.ticketId ?? null };
+    const legs = Array.isArray(order.legs) ? order.legs : [{ contract: order.contract }];
+    const contracts = legs.map(leg => String(leg.contract ?? ''));
+    if (!contracts.length || contracts.some(contract => !optionRoot(contract) || optionRoot(contract) === contract)) {
+      throw new Error(`Snapshot order ${order.id} needs an OCC contract for every leg`);
+    }
+    return { id: String(order.id), status, underlying: optionRoot(contracts[0]), contracts, legs,
+      direction: order.direction ?? null,
+      avg_fill_price: order.filledPrice ?? null, exec_quantity: order.filledQuantity ?? null };
   });
   const expirations = snapshot.expirations ?? {};
   const history = snapshot.history ?? {};
@@ -112,9 +124,6 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
     optionBuyingPower: async () => snapshot.buyingPower == null ? NaN : number(snapshot.buyingPower, 'buying power'),
     positions: async () => positions,
     orders: async () => orders,
-    order: async id => orders.find(order => order.id === String(id)),
-    place: async () => {
-      throw new Error('Robinhood orders are placed by the Action agent through the Robinhood MCP, never by this CLI');
-    }
+    order: async id => orders.find(order => order.id === String(id))
   };
 }

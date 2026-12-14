@@ -22,14 +22,14 @@ needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
 > Research → Analysis (Signal, Summary; **no label**) → chart read for **every
 > ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
-> agent sends Mathew and Analysis the labels → Analysis screens each BUY (call) and
-> SELL (put) ticker from a Robinhood snapshot (`--snapshot outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`),
+> agent sends Mathew and Analysis the labels → Analysis screens the top pick (a BUY as a
+> bull call spread, a SELL as a bear put spread) from a Robinhood snapshot (`--snapshot outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`),
 > saves proposals whose `feed` names Robinhood and the quote time, and sends them to **Action** for review and
-> ticket prep only. NO_ACTION tickers get no proposal. With `SWING_BROKER=robinhood` the CLI does not price those proposals from Tradier.
+> ticket prep only. NO_ACTION tickers get no proposal. Snapshots are built by code from raw Robinhood replies.
 
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
 report, not inside it. `npm run swing -- screen` and `directions` read them: a final
-BUY is a call, a final SELL is a put, and NO_ACTION, a missing label, a label from
+BUY screens a bull call spread, a final SELL a bear put spread, and NO_ACTION, a missing label, a label from
 another run, or one under the 0.6 gate is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
 It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
@@ -173,7 +173,7 @@ numbers are copied from Robinhood, never estimated.
 | `src/analysis/` | chart-read validation (today nothing checks the files) | not built |
 | Analysis CLI | optional: move the Jev call into a stage between `signals` and Summary | not built |
 | Summary sub-agent | show Jev's label and probabilities in the report | not built |
-| `src/swing/jev.mjs`, `src/swing-cli.mjs` | turn a Jev label into a call/put direction for the screen | built 2026-12-09 (`test/swing-jev.test.mjs`) |
+| `src/swing/jev.mjs`, `src/swing-cli.mjs` | turn a Jev label into a call/put direction for the spread screen | built 2026-12-09; spreads 2026-12-13 (`test/swing-jev.test.mjs`) |
 | `src/swing/review.mjs` (journal) | Jev label, probabilities, close call, chart lean | not built |
 | `test/` | chart-read validation and any code-side Jev stage | not built |
 

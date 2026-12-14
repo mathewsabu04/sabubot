@@ -123,9 +123,10 @@ without Mathew asking.
   schedule hits a login wall.
 - **Options swing workflow trades through Robinhood, confirmed by Mathew.**
   Switched on 2026-12-09 (Mathew's go-ahead): `npm run swing -- screen` takes
-  call for a Jev BUY and put for a Jev SELL from the saved `jev/labels.json`,
-  and refuses NO_ACTION, a missing label, or one under the 0.6 gate. The
-  Grok Bot Trading Action agent places single-leg option orders through the
+  a bull call spread for a Jev BUY and a bear put spread for a Jev SELL from the
+  saved `jev/labels.json` (debit spreads only since 2026-12-13), and refuses
+  NO_ACTION, a missing label, or one under the 0.6 gate. The Grok Bot Trading
+  Action agent places two-leg spread orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
   `place <ticket-id>` and then confirms the order in the Robinhood app (Trade
   approvals on). The CLI only validates Robinhood snapshots and builds tickets;

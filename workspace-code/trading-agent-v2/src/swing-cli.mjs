@@ -1,17 +1,15 @@
 #!/usr/bin/env node
 import { join, resolve } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
-import { createTradierSandbox } from './swing/tradier.mjs';
-import { planOption, repriceFromRobinhood, screenOptions } from './swing/plans.mjs';
+import { legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
-import { approvePaper, paperStatus, previewPaper, recordRobinhoodOrder, submitPaper } from './swing/paper.mjs';
+import { buildTicket, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
-import { decideStopReview, freshOptionQuote, stopReviewRequest } from './swing/tracker.mjs';
+import { decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
   HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, healthDir, healthRecovery, healthRequest,
   latestChartRead, latestLabel, newsCheck, postsSinceEntry, previousHealth, recentRead
@@ -29,25 +27,19 @@ let snapshotBroker;
 function blocked(message) {
   return new Error(message.startsWith('BLOCKED:') ? message : `BLOCKED: ${message}`);
 }
+// Every market and account number comes from a Robinhood snapshot that code built from the raw
+// MCP replies (npm run swing -- snapshot <capture-id>). A hand-written or edited snapshot is refused.
 async function broker() {
-  if (snapshotPath !== null) {
-    if (!snapshotPath) throw blocked('Pass a Robinhood snapshot file after --snapshot. Refusing to fetch Tradier quotes.');
-    try {
-      let snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
-      // Live Robinhood work only accepts snapshots that code built from Robinhood's raw replies.
-      if (process.env.SWING_BROKER === 'robinhood') snapshot = await verifiedSnapshot({ root, snapshot });
-      snapshotBroker ??= createSnapshotBroker(snapshot);
-    } catch (error) {
-      throw blocked(`${error.message}. Refusing to fetch Tradier quotes.`);
-    }
-    return snapshotBroker;
+  if (!snapshotPath) {
+    throw blocked('Robinhood quote data is missing. Capture the raw replies, run npm run swing -- snapshot <capture-id>, and pass --snapshot <file>');
   }
-  if (process.env.SWING_BROKER === 'robinhood') {
-    throw blocked('Robinhood quote data is missing. Pass --snapshot <file> written by the Analysis agent from the Robinhood MCP. Refusing to fetch Tradier quotes.');
+  try {
+    const snapshot = await requireJson(resolve(snapshotPath), `Robinhood snapshot not found: ${snapshotPath}`);
+    snapshotBroker ??= createSnapshotBroker(await verifiedSnapshot({ root, snapshot }));
+  } catch (error) {
+    throw blocked(error.message);
   }
-  return createTradierSandbox({
-    token: process.env.TRADIER_SANDBOX_TOKEN, accountId: process.env.TRADIER_SANDBOX_ACCOUNT_ID
-  });
+  return snapshotBroker;
 }
 
 function safeId(value) {
@@ -61,8 +53,13 @@ async function requireJson(path, message) {
   return data;
 }
 
-const loadPlan = planId => requireJson(join(dir, `proposal-${safeId(planId)}.json`), 'Paper proposal not found');
-const loadTicket = ticketId => requireJson(join(dir, `ticket-${safeId(ticketId)}.json`), 'Paper ticket not found');
+const loadPlan = planId => requireJson(join(dir, `proposal-${safeId(planId)}.json`), 'Proposal not found');
+const loadTicket = ticketId => requireJson(join(dir, `ticket-${safeId(ticketId)}.json`), 'Ticket not found');
+
+function contractName(value) {
+  if (!/^[A-Z][A-Z0-9]{0,9}\d{6}[CP]\d{8}$/.test(value ?? '')) throw new Error(`Supply OCC option symbols for both legs (got ${value ?? 'nothing'})`);
+  return value;
+}
 
 function tickerName(value) {
   if (!/^[A-Z][A-Z0-9]{0,9}$/.test(value ?? '')) throw new Error('Supply a valid standard U.S. equity ticker');
@@ -135,60 +132,35 @@ async function main() {
       if (!top.some(pick => pick.ticker === ticker)) {
         throw new Error(`No screen for ${ticker}: only Jev's top pick is screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
       }
-      const result = await screenOptions({ broker: await broker(), report, summary, type: direction });
+      const result = await screenSpreads({ broker: await broker(), report, summary, type: direction });
       await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
       return result;
     }
     case 'propose': {
-      const [symbol, contract, exitDate, invalidation, earningsDate, earningsUrl] = args;
-      const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run an option screen first');
-      const priced = snapshotPath !== null || process.env.SWING_BROKER === 'robinhood'
-        ? await repriceFromRobinhood({ broker: await broker(), screen, contract })
-        : screen;
-      const plan = planOption(priced, { contract, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
+      const [symbol, long, short, exitDate, invalidation, earningsDate, earningsUrl] = args;
+      const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run a spread screen first');
+      const priced = await repriceSpread({ broker: await broker(), screen, long: contractName(long), short: contractName(short) });
+      const plan = planSpread(priced, { long, short, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
       await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
       return plan;
     }
     case 'proposal':
       return loadPlan(id);
-    case 'ticket':
-    case 'paper-preview': {
+    case 'ticket': {
       const kind = args[0] ?? 'entry';
       if (!['entry', 'entry-retry', 'close'].includes(kind)) throw new Error('Use entry, entry-retry, or close');
-      return previewPaper({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
+      return buildTicket({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
         side: kind === 'close' ? 'sell_to_close' : 'buy_to_open', retry: kind === 'entry-retry' });
     }
-    case 'paper-approve': {
-      if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('Approve the ticket personally in an interactive local terminal');
-      const ticket = await loadTicket(id);
-      if (ticket.environment === 'robinhood-live') throw new Error('Robinhood orders are confirmed in the Robinhood app (Trade approvals)');
-      console.log(JSON.stringify(ticket, null, 2));
-      const input = createInterface({ input: process.stdin, output: process.stdout });
-      try {
-        if (await input.question(`Type APPROVE ${ticket.id} to approve this exact paper ticket: `) !== `APPROVE ${ticket.id}`) {
-          throw new Error('Paper ticket approval did not match');
-        }
-        await approvePaper({ dir, ticket });
-      } finally {
-        input.close();
-      }
-      return { approved: true, ticketId: ticket.id };
-    }
-    case 'paper-submit': {
-      const ticket = await loadTicket(id);
-      if (ticket.environment === 'robinhood-live') throw new Error('Place Robinhood orders through the Robinhood MCP, then use record-order');
-      return submitPaper({ dir, broker: await broker(), ticket, plan: await loadPlan(ticket.proposalId), maxDebit });
-    }
-    case 'paper-status':
     case 'order-status':
-      return paperStatus({ dir, broker: await broker(), ticket: await loadTicket(id) });
+      return orderStatus({ dir, broker: await broker(), ticket: await loadTicket(id) });
     case 'record-order':
       return recordRobinhoodOrder({ dir, ticket: await loadTicket(id), orderId: args[0] });
     case 'exit-check':
       return exitCheck({ dir, broker: await broker() });
     case 'stop-request': {
       // Writes the Jev request shell for a stop review. Jev Label fills in the posts and chart read.
-      const plan = await loadPlan(id);
+      const plan = requireSpread(await loadPlan(id));
       const folder = stopReviewDir(dir, plan.id);
       if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
       const attempt = await requireJson(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'No recorded entry order for this proposal');
@@ -206,7 +178,7 @@ async function main() {
     }
     case 'stop-review': {
       // Decides HOLD or SELL once per trade from the recovery math, Jev's answers, and TA's chart read.
-      const plan = await loadPlan(id);
+      const plan = requireSpread(await loadPlan(id));
       const folder = stopReviewDir(dir, plan.id);
       if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
       const now = Date.now();
@@ -229,7 +201,7 @@ async function main() {
     }
     case 'health-request': {
       // Gathers every filtered post about the stock since entry and writes today's Jev health request.
-      const plan = await loadPlan(id);
+      const plan = requireSpread(await loadPlan(id));
       const now = Date.now();
       const today = dateOnly(now);
       const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
@@ -243,7 +215,7 @@ async function main() {
     }
     case 'health': {
       // Today's green / yellow / red health check for one open trade. Red sells.
-      const plan = await loadPlan(id);
+      const plan = requireSpread(await loadPlan(id));
       const now = Date.now();
       const today = dateOnly(now);
       const folder = healthDir(dir, plan.id);
@@ -261,10 +233,10 @@ async function main() {
         latestLabel({ root, plan, enteredAt }),
         previousHealth(dir, plan.id, today),
         activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
-        activeBroker.quotes(plan.contract),
+        activeBroker.quotes(legContracts(plan).join(',')),
         latestChartRead({ root, dir, plan })
       ]);
-      const option = freshOptionQuote(quotes.find(quote => quote.symbol === plan.contract), now);
+      const value = freshSpreadQuote(quotes, plan, now);
       const bars = [...history].sort((a, b) => a.date.localeCompare(b.date));
       // TA Agent's read when it is from today or the last trading day; code otherwise.
       const code = position.spot === null ? null : chartCheck({ type: plan.type, bars, spot: position.spot, today });
@@ -276,7 +248,7 @@ async function main() {
         news: newsCheck({ plan, posts, now,
           request: await readJson(join(folder, `${today}-jev-request.json`)),
           response: await readJson(join(folder, `${today}-jev-response.json`)) }),
-        recovery: healthRecovery({ plan, position, mid: option?.mid, today })
+        recovery: healthRecovery({ plan, position, mids: value && { long: value.long.mid, short: value.short.mid }, today })
       });
       await writeJsonAtomic(join(folder, `${today}.json`), result);
       return { ...result, next: result.color === 'RED'
@@ -289,7 +261,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, paper-preview, paper-approve, paper-submit, paper-status, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (add --snapshot <file> for Robinhood)');
+      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
   }
 }
 
