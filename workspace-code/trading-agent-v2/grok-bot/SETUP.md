@@ -117,6 +117,13 @@ Change history:
   above the proposal's ask; it still needs Mathew's `place` and app confirmation.
   Closes are unchanged (Mathew's call).
 
+- **2026-12-13:** tickets now use the Robinhood order tools' real field names (copied
+  from Action's tool list): `legs` with `option_id`, `side`, `position_effect` and
+  `ratio_quantity`, then `type`, `quantity`, `price`, `time_in_force` and `market_hours`.
+  The old names (`symbol`, `strike`, `limitPrice`, ...) would have been refused. Action
+  reviews with `robinhoodOrder` and places with `robinhoodPlace`, which adds `ref_id` so
+  the same ticket can't be placed twice.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

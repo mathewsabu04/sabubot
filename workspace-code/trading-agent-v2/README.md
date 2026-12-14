@@ -202,9 +202,16 @@ place orders.
    underlying, `SWING_MAX_DEBIT_USD`, and buying power. An entry's limit is the
    **current midpoint**, rounded up to the cent; if that is above the proposal's
    `maxLimit` (the price moved up), the ticket refuses and Analysis must propose
-   again. Its `robinhoodOrder` field holds the exact one-contract limit order. Action calls `review_option_order` with those arguments, sends you the
-   review, then calls `place_option_order` with the same arguments. With Trade
-   approvals on, the order waits until you confirm it in the Robinhood app.
+   again. Its `robinhoodOrder` field holds the exact arguments for Robinhood's
+   `review_option_order`, in the tool's own field names: one leg (`option_id` from
+   the proposal's `instrumentId`, `side`, `position_effect`, `ratio_quantity: 1`),
+   `type: "limit"`, `quantity: "1"`, `price` (the limit as text), `time_in_force:
+   "gfd"` and `market_hours: "regular_hours"`. `robinhoodPlace` is the same plus
+   `ref_id` (the ticket ID), so Robinhood refuses a second order from the same
+   ticket. A proposal without an `instrumentId` gets no ticket. Action sends you
+   the review and calls `place_option_order` with `robinhoodPlace` only after your
+   `place <ticket-id>`. With Trade approvals on, the order waits until you confirm
+   it in the Robinhood app.
    Action then records the Robinhood order ID:
 
    ```sh
