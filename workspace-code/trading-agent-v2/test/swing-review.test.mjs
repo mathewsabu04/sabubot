@@ -3,133 +3,90 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { planOption, screenOptions } from '../src/swing/plans.mjs';
-import { approvePaper, previewPaper, submitPaper } from '../src/swing/paper.mjs';
 import { buildJournal, exitCheck } from '../src/swing/review.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
+import { enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
 
-const start = Date.parse('2026-11-30T17:30:00Z');
 const DAY = 86_400_000;
-const contract = 'XYZ270219C00100000';
 
-function fixture() {
-  const market = { now: start, spot: 100, bid: 1.95, ask: 2.05 };
-  const option = () => ({
-    symbol: contract, underlying: 'XYZ', root_symbol: 'XYZ', expiration_date: '2027-02-19',
-    contract_size: 100, option_type: 'call', strike: 100, open_interest: 385, volume: 3,
-    bid: market.bid, ask: market.ask, bid_date: market.now - 60_000, ask_date: market.now - 60_000
-  });
-  const orders = [];
-  const positions = [];
-  const histories = {
+// The stock rises from $100 to $106 by the Dec 4 exit and $110 by Dec 14. Each leg has daily closes,
+// so the journal can mark the spread (long close minus short close).
+function market() {
+  const result = spreadMarket();
+  result.history = {
     XYZ: [{ date: '2026-11-30', close: 100 }, { date: '2026-12-04', close: 106 }, { date: '2026-12-14', close: 110 }],
-    [contract]: [{ date: '2026-11-30', close: 2 }, { date: '2026-12-04', close: 3.1 }]
+    [result.long]: [{ date: '2026-11-30', close: 5 }, { date: '2026-12-01', close: 5.4 }, { date: '2026-12-04', close: 7.5 }],
+    [result.short]: [{ date: '2026-11-30', close: 3 }, { date: '2026-12-04', close: 4.3 }]
   };
-  const broker = {
-    quotes: async input => [option(), { symbol: 'XYZ', last: market.spot, trade_date: market.now - 60_000 }]
-      .filter(item => input.split(',').includes(item.symbol)),
-    history: async symbol => histories[symbol] ?? [],
-    expirations: async () => ['2027-02-19'], chain: async () => [option()],
-    clock: async () => ({ state: 'open' }), positions: async () => positions, orders: async () => orders,
-    optionBuyingPower: async () => 500, order: async id => orders.find(item => item.id === id),
-    place: async (ticket, preview) => {
-      if (preview) return { result: true, fees: 0, commission: 0 };
-      if (ticket.side === 'buy_to_open') positions.push({ symbol: contract, quantity: 1 });
-      else positions.length = 0;
-      const order = { id: orders.length + 1, tag: ticket.id, status: 'filled', exec_quantity: 1,
-        avg_fill_price: ticket.limit };
-      orders.push(order);
-      return order;
-    }
-  };
-  return { market, broker };
+  return result;
 }
 
-async function enter(dir, { market, broker }) {
-  const summary = { ticker: 'XYZ', keyEvidence: [],
-    signals: { bullish: [{ strength: 4, confirmed: true }] } };
-  const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
-  const screen = await screenOptions({ broker, report, summary, type: 'call', now: market.now });
-  await writeJsonAtomic(join(dir, 'screen-analysis-1-XYZ.json'), screen);
-  const plan = planOption(screen, { contract, exitDate: '2026-12-04', invalidation: 96,
-    earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, market.now);
-  await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
-  const trade = async side => {
-    const ticket = await previewPaper({ dir, broker, plan, side, maxDebit: 250, now: market.now });
-    await approvePaper({ dir, ticket, now: market.now });
-    return submitPaper({ dir, broker, ticket, plan, maxDebit: 250, clock: () => market.now });
-  };
-  await trade('buy_to_open');
-  return { plan, trade };
-}
-
-test('exit check holds, flags invalidation and exit dates, and drops closed positions without placing orders', async () => {
+test('exit check holds, flags invalidation and exit dates, and drops closed spreads without placing orders', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-exit-'));
   try {
-    const setup = fixture();
-    const { market, broker } = setup;
-    assert.deepEqual((await exitCheck({ dir, broker, now: market.now })).positions, []);
-    const { plan, trade } = await enter(dir, setup);
-    const place = broker.place;
-    broker.place = async () => assert.fail('exit check must never place orders');
+    const live = market();
+    const check = async (now = live.now) => (await exitCheck({ dir, broker: marketBroker(live), now })).positions;
+    assert.deepEqual(await check(), []);
+    const { plan } = await enter(dir, live, { exitDate: '2026-12-04', invalidation: 96 });
 
-    let [position] = (await exitCheck({ dir, broker, now: market.now })).positions;
+    let [position] = await check();
     assert.equal(position.action, 'HOLD');
+    assert.equal(position.contracts.short, live.short);
 
-    market.spot = 95;
-    [position] = (await exitCheck({ dir, broker, now: market.now })).positions;
+    live.spot = 95;
+    [position] = await check();
     assert.equal(position.action, 'CLOSE');
     assert.deepEqual(position.reasons, ['THESIS_INVALIDATED']);
-    assert.equal(position.next, `npm run swing -- paper-preview ${plan.id} close`);
+    assert.equal(position.next, `npm run swing -- ticket ${plan.id} close --snapshot <file>`);
 
-    market.spot = 104;
-    market.now = Date.parse('2026-12-04T15:00:00Z');
-    [position] = (await exitCheck({ dir, broker, now: market.now })).positions;
+    live.spot = 104;
+    live.now = Date.parse('2026-12-04T15:00:00Z');
+    [position] = await check();
     assert.deepEqual(position.reasons, ['EXIT_DATE_REACHED']);
 
-    market.now += 2 * DAY;
-    market.spot = 104;
-    [position] = (await exitCheck({ dir, broker, now: market.now - 2 * DAY + 3_600_000 })).positions;
+    [position] = await check(live.now + 2 * DAY);
     assert.equal(position.spot, null, 'stale quotes are reported, not treated as a breach');
 
-    broker.place = place;
-    market.now = Date.parse('2026-12-04T15:00:00Z');
-    market.bid = 3.0;
-    market.ask = 3.1;
-    await trade('sell_to_close');
-    assert.deepEqual((await exitCheck({ dir, broker, now: market.now })).positions, []);
+    setMark(live, 3.2);
+    await fill(dir, live, plan, 'sell_to_close');
+    assert.deepEqual(await check(), []);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test('journal scores filled trades, open positions, and PASS screens against later prices', async () => {
+test('journal scores filled spreads, open spreads, and PASS screens against later prices', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-journal-'));
   try {
-    const setup = fixture();
-    const { market, broker } = setup;
-    const { plan, trade } = await enter(dir, setup);
+    const live = market();
+    const { plan } = await enter(dir, live, { exitDate: '2026-12-04', invalidation: 96, saveScreen: true });
     await writeJsonAtomic(join(dir, 'screen-analysis-2-XYZ.json'), { analysisRunId: 'analysis-2',
       researchRunId: 'research-2', ticker: 'XYZ', type: 'put', status: 'PASS',
-      reason: 'No contract passed the expiration, liquidity, and quote checks', createdAt: '2026-11-30T18:00:00Z' });
+      reason: 'No contracts passed the expiration, liquidity, and quote checks', createdAt: '2026-11-30T18:00:00Z' });
+    // A single-option proposal saved before spreads is counted, not scored.
+    await writeJsonAtomic(join(dir, 'proposal-old.json'), { id: 'old', ticker: 'ANT', type: 'call',
+      contract: 'ANT270219C00100000', createdAt: '2026-11-29T18:00:00Z', exitDate: '2026-12-20' });
 
-    let journal = await buildJournal({ dir, broker, now: Date.parse('2026-12-02T15:00:00Z') });
+    let journal = await buildJournal({ dir, broker: marketBroker(live), now: Date.parse('2026-12-02T15:00:00Z') });
     let proposal = journal.entries.find(entry => entry.kind === 'proposal');
     assert.equal(proposal.status, 'OPEN');
-    assert.equal(proposal.option.basis, 'open paper position, marked at close');
+    assert.deepEqual([proposal.spread.basis, proposal.spread.entry, proposal.spread.exit, proposal.spread.markDate],
+      ['open position, marked at close', 2, 2, '2026-11-30'], 'marked on the last day both legs closed (Dec 1 has no short close)');
+    assert.equal(journal.summary.singleOptionProposalsSkipped, 1);
 
-    market.now = Date.parse('2026-12-04T15:00:00Z');
-    market.bid = 3.0;
-    market.ask = 3.1;
-    await trade('sell_to_close');
-    journal = await buildJournal({ dir, broker, now: Date.parse('2026-12-15T15:00:00Z') });
+    live.now = Date.parse('2026-12-04T15:00:00Z');
+    setMark(live, 3.2);
+    await fill(dir, live, plan, 'sell_to_close');
+    journal = await buildJournal({ dir, broker: marketBroker(live), now: Date.parse('2026-12-15T15:00:00Z') });
     proposal = journal.entries.find(entry => entry.kind === 'proposal');
     assert.equal(proposal.proposalId, plan.id);
+    assert.equal(proposal.strategy, 'bull_call_spread');
     assert.equal(proposal.status, 'SCORED');
     assert.equal(proposal.thesisHeld, true);
     assert.equal(proposal.stock.changePct, 6);
-    assert.deepEqual([proposal.option.basis, proposal.option.entry, proposal.option.exit, proposal.option.pnlPerContract],
-      ['paper fills', 2, 3, 100]);
+    assert.deepEqual([proposal.spread.basis, proposal.spread.entry, proposal.spread.exit, proposal.spread.pnlPerSpread, proposal.spread.returnPct],
+      ['fills', 2, 3, 100, 50]);
+    assert.deepEqual(journal.summary.spreadWins, { agreed: 1, of: 1, pct: 100 });
 
     const screens = journal.entries.filter(entry => entry.kind === 'screen');
     assert.equal(screens.find(entry => entry.analysisRunId === 'analysis-1').proposed, true);

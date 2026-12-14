@@ -124,6 +124,20 @@ Change history:
   reviews with `robinhoodOrder` and places with `robinhoodPlace`, which adds `ref_id` so
   the same ticket can't be placed twice.
 
+- **2026-12-13: debit spreads only** (Mathew's call). A Jev BUY is a bull call spread
+  and a Jev SELL a bear put spread: one two-leg limit order (`direction` debit to open,
+  credit to close), never a single call or put, and never one leg on its own. The
+  screen pairs a long leg near the stock price with a short leg further out and keeps
+  spreads that cost at most $300 at the natural ask and can at least double. Entries
+  go in at the spread's midpoint with the same one step-up. The Tracker measures gains
+  and losses on the spread's mark (midpoint) against the net entry fill; the 50%, 40%
+  and -60% lines are unchanged. A spread missing one leg (`LEG_MISSING`, such as an
+  early assignment) goes to Mathew with nothing placed. Robinhood needs Level 3 and a
+  margin account for two-leg orders; Mathew confirmed both. The Tradier paper path is
+  gone: every market command needs a snapshot built from raw Robinhood replies, and
+  `SWING_BROKER` no longer matters. Analysis, Action and Tracker each capture quotes
+  for both legs. Re-read your rules file before the next run.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

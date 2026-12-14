@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { occSymbol } from './snapshot.mjs';
+import { occSymbol, optionRoot } from './snapshot.mjs';
 
 export const RAW_DIR = 'outputs/robinhood-raw';
 export const SNAPSHOT_DIR = 'outputs/robinhood-snapshots';
@@ -306,6 +306,21 @@ function positionsOf(files, instruments) {
     for (const item of records(data)) {
       const quantity = need(item.quantity, 'position quantity', name);
       if (quantity === 0) continue;
+      if (Array.isArray(item.legs) && item.legs.length > 1) {
+        // A strategy-level position (such as a vertical spread): one position per leg.
+        for (const part of item.legs) {
+          const partId = part.option_id ?? idFromUrl(part.option);
+          const fields = contractFields({ chain_symbol: item.chain_symbol, ...part }) ??
+            (partId ? instrumentFor(partId, instruments, name, 'a position leg') : null);
+          if (!fields) throw new Error(`${name}: a position leg has no contract details or option id`);
+          const size = quantity * (num(part.ratio_quantity, 'position ratio_quantity', name) ?? 1);
+          const short = String(part.position_type ?? part.side ?? '').toLowerCase() === 'short' ||
+            String(part.side ?? '').toLowerCase() === 'sell';
+          positions.push({ contract: occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike),
+            quantity: short ? -Math.abs(size) : Math.abs(size) });
+        }
+        continue;
+      }
       const leg = Array.isArray(item.legs) && item.legs.length === 1 ? item.legs[0] : null;
       const id = item.option_id ?? idFromUrl(item.option) ?? (leg && (leg.option_id ?? idFromUrl(leg.option)));
       const fields = contractFields(item) ?? (leg && contractFields({ chain_symbol: item.chain_symbol, ...leg })) ??
@@ -319,36 +334,53 @@ function positionsOf(files, instruments) {
   return positions;
 }
 
-function ordersOf(files, instruments, warnings) {
+/** Weighted average price and total quantity of a leg's executions, or null with none. */
+function executed(leg, id, file) {
+  const fills = (Array.isArray(leg.executions) ? leg.executions : []).map(entry => ({
+    price: need(entry.price, `order ${id} execution price`, file),
+    quantity: need(entry.quantity, `order ${id} execution quantity`, file)
+  }));
+  const total = fills.reduce((sum, entry) => sum + entry.quantity, 0);
+  return total > 0 ? { price: fills.reduce((sum, entry) => sum + entry.price * entry.quantity, 0) / total, quantity: total } : null;
+}
+
+/**
+ * Option orders, one leg or several. A spread is one order whose fill price is the net price
+ * per spread: the bought legs' execution prices minus the sold legs' (or the processed premium
+ * divided by quantity times 100 when executions are missing).
+ */
+function ordersOf(files, instruments) {
   const orders = [];
   for (const { name, data } of files) {
     for (const item of records(data)) {
       const id = item.id;
       if (blank(id)) throw new Error(`${name}: an option order has no id`);
-      const legs = Array.isArray(item.legs) ? item.legs : [];
-      if (legs.length > 1) {
-        warnings.push(`Order ${id} has ${legs.length} legs; left out (Action places single-leg orders only)`);
-        continue;
-      }
-      const leg = legs[0] ?? item;
-      const optionId = leg.option_id ?? idFromUrl(leg.option);
-      const fields = contractFields({ chain_symbol: item.chain_symbol, ...leg }) ??
-        (optionId ? instrumentFor(optionId, instruments, name, `order ${id}`) : null);
-      if (!fields) throw new Error(`${name}: order ${id} has no contract details or option id`);
-      const executions = legs.flatMap(entry => Array.isArray(entry.executions) ? entry.executions : []);
-      let filledPrice = null;
+      const rawLegs = Array.isArray(item.legs) && item.legs.length ? item.legs : [item];
+      const legs = rawLegs.map(leg => {
+        const optionId = leg.option_id ?? idFromUrl(leg.option);
+        const fields = contractFields({ chain_symbol: item.chain_symbol, ...leg }) ??
+          (optionId ? instrumentFor(optionId, instruments, name, `order ${id}`) : null);
+        if (!fields) throw new Error(`${name}: order ${id} has a leg with no contract details or option id`);
+        const ratio = num(leg.ratio_quantity, `order ${id} ratio_quantity`, name) ?? 1;
+        return { contract: occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike),
+          side: String(leg.side ?? item.side ?? '').toLowerCase() || null,
+          positionEffect: String(leg.position_effect ?? item.position_effect ?? '').toLowerCase() || null,
+          ratio, fill: executed(leg, id, name) };
+      });
       let filledQuantity = num(item.processed_quantity, `order ${id} processed_quantity`, name);
-      if (executions.length) {
-        const fills = executions.map(entry => ({ price: need(entry.price, `order ${id} execution price`, name),
-          quantity: need(entry.quantity, `order ${id} execution quantity`, name) }));
-        const total = fills.reduce((sum, entry) => sum + entry.quantity, 0);
-        filledPrice = total > 0 ? Number((fills.reduce((sum, entry) => sum + entry.price * entry.quantity, 0) / total).toFixed(4)) : null;
-        filledQuantity ??= total;
+      let filledPrice = null;
+      if (legs.every(leg => leg.fill)) {
+        const net = legs.reduce((sum, leg) => sum + (leg.side === 'sell' ? -1 : 1) * leg.fill.price * leg.ratio, 0);
+        filledPrice = Number(Math.abs(net).toFixed(4));
+        filledQuantity ??= Math.min(...legs.map(leg => leg.fill.quantity / leg.ratio));
       } else {
         const premium = num(item.processed_premium, `order ${id} processed_premium`, name);
         if (premium !== null && filledQuantity > 0) filledPrice = Number((Math.abs(premium) / (filledQuantity * 100)).toFixed(4));
       }
-      orders.push({ id: String(id), contract: occSymbol(fields.underlying, fields.expiration, fields.type, fields.strike),
+      const direction = String(item.direction ?? '').toLowerCase();
+      orders.push({ id: String(id), underlying: optionRoot(legs[0].contract),
+        legs: legs.map(({ contract, side, positionEffect }) => ({ contract, side, positionEffect })),
+        ...(direction ? { direction } : {}),
         status: String(item.state ?? item.status ?? ''), filledPrice, filledQuantity });
     }
   }
@@ -377,7 +409,7 @@ export function buildSnapshotFromRaw({ files, captureId, capturedAt, hints = new
     expirations,
     history: historyOf(of('get_equity_historicals'), of('get_option_historicals'), instruments),
     positions: positionsOf(of('get_option_positions'), instruments),
-    orders: ordersOf(of('get_option_orders'), instruments, warnings),
+    orders: ordersOf(of('get_option_orders'), instruments),
     warnings
   };
 }
@@ -394,8 +426,12 @@ async function proposalHints(root) {
   }
   for (const name of names) {
     const plan = await readJson(join(dir, name));
-    const fields = parseOcc(plan?.contract);
-    if (plan?.instrumentId && fields) hints.set(String(plan.instrumentId), fields);
+    // Spread proposals name both legs; older single-option proposals name one contract.
+    const legs = plan?.legs ? [plan.legs.long, plan.legs.short] : [plan];
+    for (const leg of legs) {
+      const fields = parseOcc(leg?.contract);
+      if (leg?.instrumentId && fields) hints.set(String(leg.instrumentId), fields);
+    }
   }
   return hints;
 }
@@ -413,7 +449,7 @@ export async function buildSnapshot({ root, captureId, capturedAt = new Date().t
 }
 
 /**
- * With SWING_BROKER=robinhood every snapshot must come from raw replies: rebuild it from its
+ * Every snapshot must come from raw replies: rebuild it from its
  * capture and refuse it if any number differs from the file.
  */
 export async function verifiedSnapshot({ root, snapshot }) {

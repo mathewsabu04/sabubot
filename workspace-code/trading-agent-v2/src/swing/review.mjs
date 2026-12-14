@@ -1,9 +1,10 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
-import { dateOnly, underlyingPrice } from './plans.mjs';
+import { dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
+import { heldQuantity } from './tickets.mjs';
 import {
-  HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshOptionQuote, pnlPct, priceReasons, recoveryCheck
+  HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
 } from './tracker.mjs';
 
 const DAY = 86_400_000;
@@ -58,10 +59,13 @@ async function redHealth(dir, proposalId) {
   return null;
 }
 
+const contractsOf = plan => ({ long: plan.legs.long.contract, short: plan.legs.short.contract });
+
 /**
- * Read-only check of every filled entry against its exit rules: the proposal's exit date,
- * invalidation price, and expiration, plus the Tracker's option-price rules (50% take profit,
- * 40% stop with one stop review, -60% hard floor). It never creates tickets or orders.
+ * Read-only check of every filled spread against its exit rules: the proposal's exit date,
+ * invalidation price, and expiration, plus the Tracker's price rules on the spread's mark (50%
+ * take profit, 40% stop with one stop review, -60% hard floor). A spread missing one leg (early
+ * assignment or a manual close) is flagged for Mathew. It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
   const today = dateOnly(now);
@@ -73,23 +77,26 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     const exit = await orderFor(broker, sides.sell_to_close);
     if (exit?.status === 'filled') continue;
     const plan = await readJson(join(dir, `proposal-${proposalId}.json`));
-    if (!plan) continue;
+    if (!isSpreadPlan(plan)) continue;
     const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
     const health = await redHealth(dir, proposalId);
     open.push({ plan, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health });
   }
   if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
 
-  const symbols = new Set(open.flatMap(item => [item.plan.ticker, item.plan.contract]));
+  const symbols = new Set(open.flatMap(item => [item.plan.ticker, ...legContracts(item.plan)]));
   const [positions, quotes] = await Promise.all([broker.positions(), broker.quotes([...symbols].join(','))]);
   return {
     checkedAt: new Date(now).toISOString(),
-    rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT },
+    rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT,
+      measuredOn: 'the spread mark (midpoint of its net bid and ask) against the net entry fill' },
     positions: open.map(({ plan, entryFill, exit, exitAttempt, review, health }) => {
-      const held = positions.some(position => position.symbol === plan.contract && Number(position.quantity) >= 1);
+      const contracts = contractsOf(plan);
+      const longHeld = heldQuantity(positions, contracts.long) >= 1;
+      const shortHeld = heldQuantity(positions, contracts.short) <= -1;
       const spot = underlyingPrice(quotes.find(quote => quote.symbol === plan.ticker), now);
-      const option = freshOptionQuote(quotes.find(quote => quote.symbol === plan.contract), now);
-      const pct = pnlPct(entryFill, option?.bid);
+      const value = freshSpreadQuote(quotes, plan, now);
+      const pct = pnlPct(entryFill, value?.mid);
       const reasons = [];
       if (plan.exitDate <= today) reasons.push('EXIT_DATE_REACHED');
       if (spot !== null && (plan.type === 'call' ? spot <= plan.invalidation : spot >= plan.invalidation)) {
@@ -103,39 +110,42 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       const pendingClose = exitAttempt && exit?.status !== 'filled';
       // A stop with nothing else wrong gets one review; every other reason closes the trade.
       const stopOnly = reasons.length === 1 && reasons[0] === 'STOP_LOSS';
-      const action = !held ? 'RECONCILE'
-        : pendingClose ? 'CLOSE_PENDING'
-          : stopOnly && !review ? 'STOP_REVIEW'
-            : reasons.length ? 'CLOSE' : 'HOLD';
-      const robinhood = broker.venue === 'robinhood';
+      const action = !longHeld && !shortHeld ? 'RECONCILE'
+        : longHeld !== shortHeld ? 'LEG_MISSING'
+          : pendingClose ? 'CLOSE_PENDING'
+            : stopOnly && !review ? 'STOP_REVIEW'
+              : reasons.length ? 'CLOSE' : 'HOLD';
       const notes = [];
       if (spot === null) notes.push('Fresh stock quote unavailable; invalidation not checked');
       if (pct === null) {
         notes.push(entryFill === null ? 'Entry fill price unknown; stop and take profit not checked'
-          : 'Fresh option quote unavailable; stop and take profit not checked');
+          : 'Fresh quotes for both legs unavailable; stop and take profit not checked');
       }
       if (review?.decision === 'HOLD') notes.push(`Stop held once on ${review.decidedAt.slice(0, 10)}; the ${HARD_FLOOR_PCT}% floor still applies`);
       return {
-        proposalId: plan.id, ticker: plan.ticker, contract: plan.contract, type: plan.type,
+        proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts, type: plan.type,
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,
-        spot, entry: entryFill, bid: option?.bid ?? null, optionAsOf: option?.asOf ?? null, pnlPct: pct,
+        spot, entry: entryFill, mark: value ? round(value.mid, 3) : null, bid: value?.bid ?? null,
+        quoteAsOf: value?.asOf ?? null, pnlPct: pct,
+        legsHeld: { long: heldQuantity(positions, contracts.long), short: heldQuantity(positions, contracts.short) },
         stopReview: review ? { decision: review.decision, decidedAt: review.decidedAt } : null,
         healthRed: health ? { date: health.date, reasons: health.red } : null,
         quoteNote: notes.length ? notes.join('. ') : undefined,
         action, reasons,
-        recovery: action === 'STOP_REVIEW' && option && spot !== null
-          ? recoveryCheck({ plan, entry: entryFill, spot, mid: option.mid, today }) : undefined,
+        recovery: action === 'STOP_REVIEW' && value && spot !== null
+          ? recoveryCheck({ plan, entry: entryFill, spot, mids: { long: value.long.mid, short: value.short.mid }, today })
+          : undefined,
         next: action === 'CLOSE'
-          ? `npm run swing -- ${robinhood ? `ticket ${plan.id} close --snapshot <file>` : `paper-preview ${plan.id} close`}`
+          ? `npm run swing -- ticket ${plan.id} close --snapshot <file>`
           : action === 'STOP_REVIEW'
             ? `npm run swing -- stop-request ${plan.id}, then the Jev and chart checks, then stop-review ${plan.id} --snapshot <file>`
             : action === 'CLOSE_PENDING'
-              ? `Check the close ticket with ${robinhood ? 'order-status' : 'paper-status'} before any new close ${robinhood ? 'ticket' : 'preview'}`
-              : action === 'RECONCILE'
-                ? (robinhood
-                  ? 'Filled entry but no matching Robinhood position in the snapshot; check the Agentic account'
-                  : 'Filled entry but no matching paper position; check the Tradier sandbox account')
-                : null
+              ? 'Check the close ticket with order-status before any new close ticket'
+              : action === 'LEG_MISSING'
+                ? 'One leg of the spread is missing from the Agentic account (early assignment or a manual close). Tell Mathew now. Never close the other leg on your own'
+                : action === 'RECONCILE'
+                  ? 'Filled entry but neither leg is in the snapshot; check the Agentic account'
+                  : null
       };
     })
   };
@@ -155,6 +165,22 @@ async function safeHistory(broker, symbol, start) {
   } catch {
     return [];
   }
+}
+
+/**
+ * The spread's closing value on the latest day on or before `date` that has a close for both
+ * legs: long close minus short close.
+ */
+async function spreadMark(broker, plan, from, date) {
+  const [longBars, shortBars] = await Promise.all(legContracts(plan).map(contract => safeHistory(broker, contract, from)));
+  const shortByDate = new Map(shortBars.filter(bar => Number.isFinite(bar.close)).map(bar => [bar.date, bar.close]));
+  let found = null;
+  for (const bar of longBars) {
+    if (bar.date <= date && Number.isFinite(bar.close) && shortByDate.has(bar.date)) {
+      found = { date: bar.date, close: round(bar.close - shortByDate.get(bar.date), 4) };
+    }
+  }
+  return found;
 }
 
 /** Stock move from the close on `from` to the close on `to` (or the latest close if `to` has not arrived). */
@@ -179,32 +205,32 @@ async function proposalEntry({ dir, broker, plan, sides, today }) {
   const proposedOn = plan.createdAt.slice(0, 10);
   const stock = await stockMove(broker, plan.ticker, proposedOn, plan.exitDate, today);
 
-  let option = null;
+  let spread = null;
   if (entryFill !== null && exitFill !== null) {
-    option = { basis: 'paper fills', entry: entryFill, exit: exitFill };
+    spread = { basis: 'fills', entry: entryFill, exit: exitFill };
   } else {
-    // Hypothetical or open position: mark the contract at its close on the planned exit date (or latest).
-    const bars = await safeHistory(broker, plan.contract, proposedOn);
-    const mark = closeOnOrBefore(bars, plan.exitDate <= today ? plan.exitDate : today);
+    // Hypothetical or open position: mark the spread at its close on the planned exit date (or latest).
+    const mark = await spreadMark(broker, plan, proposedOn, plan.exitDate <= today ? plan.exitDate : today);
     if (mark) {
-      option = { basis: entryFill !== null ? 'open paper position, marked at close' : 'not traded, hypothetical at planned limit',
+      spread = { basis: entryFill !== null ? 'open position, marked at close' : 'not traded, hypothetical at planned limit',
         entry: entryFill ?? plan.plannedLimit, exit: mark.close, markDate: mark.date };
     }
   }
-  if (option) {
-    option.pnlPerContract = round((option.exit - option.entry) * 100);
-    option.returnPct = round((option.exit / option.entry - 1) * 100);
+  if (spread) {
+    spread.pnlPerSpread = round((spread.exit - spread.entry) * 100);
+    spread.returnPct = round((spread.exit / spread.entry - 1) * 100);
   }
   return {
-    kind: 'proposal', proposalId: plan.id, ticker: plan.ticker, type: plan.type, contract: plan.contract,
+    kind: 'proposal', proposalId: plan.id, ticker: plan.ticker, type: plan.type, strategy: plan.strategy,
+    contracts: contractsOf(plan),
     analysisRunId: plan.analysisRunId, researchRunId: plan.researchRunId, proposedOn,
     exitDate: plan.exitDate, invalidation: plan.invalidation, plannedLimit: plan.plannedLimit,
     traded: entryFill !== null, entryStatus: entryOrder?.status ?? (sides?.buy_to_open ? 'UNKNOWN' : 'NOT_SUBMITTED'),
     exitStatus: exitOrder?.status ?? (sides?.sell_to_close ? 'UNKNOWN' : 'NOT_SUBMITTED'),
     status: plan.exitDate <= today ? 'SCORED' : 'OPEN',
-    stock, thesisHeld: agrees(plan.type, stock?.changePct), option,
-    stopReview: await stopReviewOutcome(dir, plan.id, option, entryFill !== null && exitFill !== null),
-    earlyExit: await earlyExitOutcome({ dir, broker, plan, option, closed: entryFill !== null && exitFill !== null, today })
+    stock, thesisHeld: agrees(plan.type, stock?.changePct), spread,
+    stopReview: await stopReviewOutcome(dir, plan.id, spread, entryFill !== null && exitFill !== null),
+    earlyExit: await earlyExitOutcome({ dir, broker, plan, spread, closed: entryFill !== null && exitFill !== null, today })
   };
 }
 
@@ -212,10 +238,10 @@ async function proposalEntry({ dir, broker, plan, sides, today }) {
  * The Tracker's stop-review decision for this trade, and whether holding helped: a HOLD helped
  * when the trade, once closed, ended better than the loss it had at the review.
  */
-async function stopReviewOutcome(dir, proposalId, option, closed) {
+async function stopReviewOutcome(dir, proposalId, spread, closed) {
   const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
   if (!review) return null;
-  const finalPct = closed && option ? option.returnPct : null;
+  const finalPct = closed && spread ? spread.returnPct : null;
   return {
     decision: review.decision, decidedAt: review.decidedAt, pnlPctAtReview: review.pnlPct, finalPct,
     holdHelped: review.decision === 'HOLD' && finalPct !== null ? finalPct > review.pnlPct : null
@@ -223,18 +249,18 @@ async function stopReviewOutcome(dir, proposalId, option, closed) {
 }
 
 /**
- * For a trade the daily health check sold early: what the option was worth at its planned
- * exit date, and whether selling early beat holding. Scored once the exit date has passed.
+ * For a trade the daily health check sold early: what the spread was worth at its planned exit
+ * date, and whether selling early beat holding. Scored once the exit date has passed.
  */
-async function earlyExitOutcome({ dir, broker, plan, option, closed, today }) {
+async function earlyExitOutcome({ dir, broker, plan, spread, closed, today }) {
   const red = await redHealth(dir, plan.id);
   if (!red) return null;
-  const base = { date: red.date, reasons: red.red, soldReturnPct: closed && option ? option.returnPct : null };
-  if (!closed || !option || plan.exitDate > today) return { ...base, heldReturnPct: null, earlyExitHelped: null };
-  const mark = closeOnOrBefore(await safeHistory(broker, plan.contract, red.date), plan.exitDate);
-  const heldReturnPct = mark ? round((mark.close / option.entry - 1) * 100) : null;
+  const base = { date: red.date, reasons: red.red, soldReturnPct: closed && spread ? spread.returnPct : null };
+  if (!closed || !spread || plan.exitDate > today) return { ...base, heldReturnPct: null, earlyExitHelped: null };
+  const mark = await spreadMark(broker, plan, red.date, plan.exitDate);
+  const heldReturnPct = mark ? round((mark.close / spread.entry - 1) * 100) : null;
   return { ...base, heldReturnPct, heldMarkDate: mark?.date ?? null,
-    earlyExitHelped: heldReturnPct === null ? null : option.returnPct > heldReturnPct };
+    earlyExitHelped: heldReturnPct === null ? null : spread.returnPct > heldReturnPct };
 }
 
 async function screenEntry({ broker, screen, createdAt, proposed, today }) {
@@ -250,7 +276,7 @@ async function screenEntry({ broker, screen, createdAt, proposed, today }) {
   };
 }
 
-function summarize(entries) {
+function summarize(entries, legacy) {
   const rate = items => {
     const known = items.filter(item => item !== null);
     return known.length ? { agreed: known.filter(Boolean).length, of: known.length,
@@ -258,16 +284,16 @@ function summarize(entries) {
   };
   const proposals = entries.filter(entry => entry.kind === 'proposal');
   const scored = proposals.filter(entry => entry.status === 'SCORED');
-  const withOption = scored.filter(entry => entry.option);
+  const withSpread = scored.filter(entry => entry.spread);
   const screens = entries.filter(entry => entry.kind === 'screen' && entry.scoreStatus === 'SCORED');
   return {
     proposals: proposals.length,
     scoredProposals: scored.length,
     tradedProposals: proposals.filter(entry => entry.traded).length,
     proposalThesisHeld: rate(scored.map(entry => entry.thesisHeld)),
-    optionWins: rate(withOption.map(entry => entry.option.pnlPerContract > 0)),
-    averageOptionReturnPct: withOption.length
-      ? round(withOption.reduce((sum, entry) => sum + entry.option.returnPct, 0) / withOption.length, 1) : null,
+    spreadWins: rate(withSpread.map(entry => entry.spread.pnlPerSpread > 0)),
+    averageSpreadReturnPct: withSpread.length
+      ? round(withSpread.reduce((sum, entry) => sum + entry.spread.returnPct, 0) / withSpread.length, 1) : null,
     stopReviews: {
       holds: proposals.filter(entry => entry.stopReview?.decision === 'HOLD').length,
       sells: proposals.filter(entry => entry.stopReview?.decision === 'SELL').length,
@@ -279,20 +305,27 @@ function summarize(entries) {
     },
     screens: entries.filter(entry => entry.kind === 'screen').length,
     passedScreensDirectionHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.directionHeld)),
+    ...(legacy ? { singleOptionProposalsSkipped: legacy } : {}),
     note: 'Results come from recorded fills, snapshot marks, or hypothetical fills at the planned limit, before fees. Small samples are not evidence of an edge.'
   };
 }
 
-/** Builds the outcome journal from saved screens, proposals, and paper attempts. Read-only toward the broker. */
+/** Builds the outcome journal from saved screens, proposals, and order attempts. Read-only toward the broker. */
 export async function buildJournal({ dir, broker, now = Date.now() }) {
   const today = dateOnly(now);
   const byProposal = await attempts(dir);
   const entries = [];
   const proposedKeys = new Set();
+  let legacy = 0;
   for (const name of await listFiles(dir, PROPOSAL)) {
     const plan = await readJson(join(dir, name));
     if (!plan?.id) continue;
     proposedKeys.add(`${plan.analysisRunId}:${plan.ticker}`);
+    // Single-option proposals from before spreads were never traded; they are counted, not scored.
+    if (!isSpreadPlan(plan)) {
+      legacy += 1;
+      continue;
+    }
     entries.push(await proposalEntry({ dir, broker, plan, sides: byProposal.get(plan.id), today }));
   }
   for (const name of await listFiles(dir, SCREEN)) {
@@ -303,5 +336,5 @@ export async function buildJournal({ dir, broker, now = Date.now() }) {
       proposed: proposedKeys.has(`${screen.analysisRunId}:${screen.ticker}`) }));
   }
   entries.sort((a, b) => (a.proposedOn ?? a.screenedOn).localeCompare(b.proposedOn ?? b.screenedOn));
-  return { builtAt: new Date(now).toISOString(), summary: summarize(entries), entries };
+  return { builtAt: new Date(now).toISOString(), summary: summarize(entries, legacy), entries };
 }

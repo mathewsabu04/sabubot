@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { spreadReplies, writeCapture } from './helpers/raw-replies.mjs';
 import { jevDirection } from '../src/swing/jev.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -52,31 +53,25 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
   const day = 86_400_000;
   const asOf = new Date(Date.now() - 60_000).toISOString();
   const expiration = new Date(Date.now() + 90 * day).toISOString().slice(0, 10);
-  const symbols = ['BUYX', 'SELLX'];
-  const snapshot = {
-    source: 'robinhood-mcp', capturedAt: asOf, marketOpen: true, buyingPower: 1000,
-    quotes: symbols.map(symbol => ({ symbol, last: 100, asOf })),
-    options: symbols.flatMap(underlying => ['call', 'put'].map(type => ({
-      underlying, expiration, type, strike: 100, bid: 1.95, ask: 2.05, asOf, openInterest: 400, volume: 20 }))),
-    history: {}, positions: [], orders: []
-  };
-  const snapshotPath = join(workspace, 'snapshot.json');
-  await writeFile(snapshotPath, JSON.stringify(snapshot));
+  await writeCapture(workspace, 'screen-1', spreadReplies({ tickers: ['BUYX', 'SELLX'], asOf, expiration }));
   const run = (...args) => execFileAsync(process.execPath, [cli, ...args], { cwd: workspace });
+  const snapshotPath = JSON.parse((await run('snapshot', 'screen-1')).stdout).written;
 
   const call = JSON.parse((await run('screen', RUN, 'BUYX', '--snapshot', snapshotPath)).stdout);
   assert.equal(call.type, 'call');
   assert.equal(call.status, 'CANDIDATES');
   assert.equal(call.venue, 'robinhood');
   assert.equal(call.feed, `Robinhood, quote as of ${asOf}`);
-  assert.match(call.candidates[0].contract, /C00100000$/);
+  assert.equal(call.strategy, 'bull_call_spread');
+  assert.deepEqual([call.candidates[0].long.contract.slice(-9), call.candidates[0].short.contract.slice(-9)], ['C00100000', 'C00105000']);
   await assert.rejects(run('screen', RUN, 'SELLX', '--snapshot', snapshotPath), /only Jev's top pick is screened \(BUYX BUY 0.75\)/);
   const sellOnTop = { ...labels, labels: labels.labels.map(item => item.ticker === 'SELLX'
     ? entry('SELLX', 'SELL', { BUY: 0, SELL: 0.8, NO_ACTION: 0.2 }) : item) };
   await writeFile(join(runDir, 'jev/labels.json'), JSON.stringify(sellOnTop));
   const put = JSON.parse((await run('screen', RUN, 'SELLX', '--snapshot', snapshotPath)).stdout);
   assert.equal(put.type, 'put');
-  assert.match(put.candidates[0].contract, /P00100000$/);
+  assert.equal(put.strategy, 'bear_put_spread');
+  assert.deepEqual([put.candidates[0].long.contract.slice(-9), put.candidates[0].short.contract.slice(-9)], ['P00100000', 'P00095000']);
   await assert.rejects(run('screen', RUN, 'NONEX', '--snapshot', snapshotPath), /NO_ACTION/);
 
   const { tickers } = JSON.parse((await run('directions', RUN)).stdout);

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { buildSnapshot, marketOpenAt, readRawCapture } from '../src/swing/robinhood-raw.mjs';
-import { screenOptions } from '../src/swing/plans.mjs';
+import { screenSpreads } from '../src/swing/plans.mjs';
 import { createSnapshotBroker } from '../src/swing/snapshot.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -15,6 +15,9 @@ const cli = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'src/sw
 const now = Date.parse('2026-12-01T16:00:00Z');
 const asOf = '2026-12-01T15:59:00.123456789Z';
 const URL_C100 = 'https://api.robinhood.com/options/instruments/inst-c100/';
+const URL_C105 = 'https://api.robinhood.com/options/instruments/inst-c105/';
+const C100 = 'XYZ270219C00100000';
+const C105 = 'XYZ270219C00105000';
 
 async function writeCapture(root, captureId, files) {
   const folder = join(root, 'outputs/robinhood-raw', captureId);
@@ -33,12 +36,14 @@ const replies = () => ({
   'get_option_chains.json': { results: [{ id: 'chain-1', symbol: 'XYZ', expiration_dates: ['2027-02-19', '2027-01-15'] }] },
   'get_option_instruments-1.json': { results: [
     { id: 'inst-c100', chain_id: 'chain-1', chain_symbol: 'XYZ', expiration_date: '2027-02-19', type: 'call', strike_price: '100.0000', state: 'active' },
-    { id: 'inst-c105', chain_id: 'chain-1', expiration_date: '2027-02-19', type: 'call', strike_price: '105.0000', state: 'active' }
+    { id: 'inst-c105', chain_id: 'chain-1', expiration_date: '2027-02-19', type: 'call', strike_price: '105.0000', state: 'active' },
+    { id: 'inst-c110', chain_id: 'chain-1', expiration_date: '2027-02-19', type: 'call', strike_price: '110.0000', state: 'active' }
   ], next: null },
   'get_option_quotes-1.json': { results: [
     { instrument_id: 'inst-c100', quote: { bid_price: '1.9500', ask_price: '2.0500', updated_at: asOf,
       open_interest: 400, volume: '20', delta: '0.5200', gamma: null, implied_volatility: '0.4100' } },
-    { instrument: 'https://api.robinhood.com/options/instruments/inst-c105/', bid_price: null, ask_price: '1.2000', updated_at: asOf }
+    { instrument: URL_C105, bid_price: '0.9600', ask_price: '1.0400', updated_at: asOf, open_interest: '300' },
+    { instrument_id: 'inst-c110', bid_price: null, ask_price: '0.5000', updated_at: asOf }
   ] },
   'get_equity_historicals.json': { results: [{ symbol: 'XYZ', interval: 'day', historicals: [
     { begins_at: '2026-11-30T00:00:00Z', close_price: '99.0000' }, { begins_at: '2026-11-27T00:00:00Z', close_price: '98.0000' }
@@ -46,12 +51,20 @@ const replies = () => ({
   'get_portfolio.json': { account_number: 'agentic', buying_power: { amount: '500.00', currency_code: 'USD' } },
   'get_option_positions.json': { results: [
     { chain_symbol: 'XYZ', quantity: '1.0000', type: 'long', option_id: 'inst-c100' },
+    { chain_symbol: 'XYZ', quantity: '1.0000', type: 'short', option_id: 'inst-c105' },
     { chain_symbol: 'XYZ', quantity: '0.0000', type: 'long', option_id: 'inst-unknown' }
   ] },
   'get_option_orders.json': { results: [
     { id: 'ord-1', state: 'filled', chain_symbol: 'XYZ', type: 'limit', processed_quantity: '1.00000',
       legs: [{ option: URL_C100, side: 'buy', position_effect: 'open', executions: [{ price: '2.0300', quantity: '1.00000' }] }] },
-    { id: 'ord-2', state: 'cancelled', chain_symbol: 'XYZ', legs: [{ option: URL_C100 }, { option: URL_C100 }] }
+    // A bull call spread: one two-leg debit order. Its fill is the net price, 5.05 - 3.00.
+    { id: 'ord-2', state: 'filled', chain_symbol: 'XYZ', direction: 'debit', type: 'limit', processed_quantity: '1.00000',
+      legs: [
+        { option: URL_C100, side: 'buy', position_effect: 'open', ratio_quantity: 1, executions: [{ price: '5.0500', quantity: '1.00000' }] },
+        { option: URL_C105, side: 'sell', position_effect: 'open', ratio_quantity: 1, executions: [{ price: '3.0000', quantity: '1.00000' }] }
+      ] },
+    { id: 'ord-3', state: 'cancelled', chain_symbol: 'XYZ', direction: 'debit', processed_quantity: '0',
+      legs: [{ option: URL_C100, side: 'buy', position_effect: 'open' }, { option: URL_C105, side: 'sell', position_effect: 'open' }] }
   ] }
 });
 
@@ -70,20 +83,28 @@ test('builds the snapshot from raw Robinhood replies without retyping a number',
   assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-02-19'] });
   assert.deepEqual(snapshot.options, [{ underlying: 'XYZ', expiration: '2027-02-19', type: 'call', strike: 100,
     bid: 1.95, ask: 2.05, asOf, openInterest: 400, volume: 20, instrumentId: 'inst-c100',
-    greeks: { delta: 0.52, impliedVolatility: 0.41 } }]);
+    greeks: { delta: 0.52, impliedVolatility: 0.41 } }, { underlying: 'XYZ', expiration: '2027-02-19', type: 'call', strike: 105,
+    bid: 0.96, ask: 1.04, asOf, openInterest: 300, volume: null, instrumentId: 'inst-c105' }]);
   assert.deepEqual(snapshot.history, { XYZ: [{ date: '2026-11-27', close: 98 }, { date: '2026-11-30', close: 99 }] });
-  assert.deepEqual(snapshot.positions, [{ contract: 'XYZ270219C00100000', quantity: 1 }]);
-  assert.deepEqual(snapshot.orders, [{ id: 'ord-1', contract: 'XYZ270219C00100000', status: 'filled', filledPrice: 2.03, filledQuantity: 1 }]);
-  assert.match(snapshot.warnings.join('\n'), /XYZ270219C00105000: Robinhood returned no bid or ask/);
-  assert.match(snapshot.warnings.join('\n'), /Order ord-2 has 2 legs/);
+  assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 1 }, { contract: C105, quantity: -1 }]);
+  const spreadLegs = [{ contract: C100, side: 'buy', positionEffect: 'open' }, { contract: C105, side: 'sell', positionEffect: 'open' }];
+  assert.deepEqual(snapshot.orders, [
+    { id: 'ord-1', underlying: 'XYZ', legs: [{ contract: C100, side: 'buy', positionEffect: 'open' }], status: 'filled', filledPrice: 2.03, filledQuantity: 1 },
+    { id: 'ord-2', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'filled', filledPrice: 2.05, filledQuantity: 1 },
+    { id: 'ord-3', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'cancelled', filledPrice: null, filledQuantity: 0 }
+  ]);
+  assert.match(snapshot.warnings.join('\n'), /XYZ270219C00110000: Robinhood returned no bid or ask/);
   assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), snapshot);
 
-  // The built snapshot runs through the same screen as before.
+  // The built snapshot runs through the spread screen: long 100, short 105.
   const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
-  const screen = await screenOptions({ broker: createSnapshotBroker(snapshot, now), report,
+  const screen = await screenSpreads({ broker: createSnapshotBroker(snapshot, now), report,
     summary: { ticker: 'XYZ', keyEvidence: [] }, type: 'call', now });
   assert.equal(screen.status, 'CANDIDATES');
-  assert.equal(screen.candidates[0].bid, 1.95);
+  assert.deepEqual([screen.candidates[0].long.contract, screen.candidates[0].short.contract, screen.candidates[0].bid, screen.candidates[0].ask],
+    [C100, C105, 0.91, 1.09]);
+  const broker = createSnapshotBroker(snapshot, now);
+  assert.deepEqual([(await broker.order('ord-2')).avg_fill_price, (await broker.order('ord-3')).status], [2.05, 'canceled']);
   assert.equal(screen.feed, `Robinhood, quote as of ${new Date(Date.parse(asOf)).toISOString()}`);
 });
 
@@ -110,15 +131,33 @@ test('a missing or unreadable field stops the build instead of being guessed', a
   await assert.rejects(readRawCapture(join(root, 'nothing-here')), /Raw Robinhood capture not found/);
 });
 
-test('a held contract quoted by instrument ID alone is matched through its saved proposal', async () => {
+test('held legs quoted by instrument ID alone are matched through their saved proposal', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rh-raw-hint-'));
   await mkdir(join(root, 'state/swing-paper'), { recursive: true });
-  await writeFile(join(root, 'state/swing-paper/proposal-p1.json'),
-    JSON.stringify({ id: 'p1', contract: 'XYZ270219P00095000', instrumentId: 'inst-p95' }));
+  await writeFile(join(root, 'state/swing-paper/proposal-p1.json'), JSON.stringify({ id: 'p1', strategy: 'bear_put_spread', legs: {
+    long: { contract: 'XYZ270219P00100000', instrumentId: 'inst-p100' }, short: { contract: 'XYZ270219P00095000', instrumentId: 'inst-p95' } } }));
+  // An older single-option proposal still names its one contract.
+  await writeFile(join(root, 'state/swing-paper/proposal-p0.json'),
+    JSON.stringify({ id: 'p0', contract: 'XYZ270219P00090000', instrumentId: 'inst-p90' }));
   await writeCapture(root, 'tracker-1', { 'get_option_quotes.json': { results: [
-    { instrument_id: 'inst-p95', bid_price: '3.10', ask_price: '3.30', updated_at: asOf }] } });
+    { instrument_id: 'inst-p100', bid_price: '5.10', ask_price: '5.30', updated_at: asOf },
+    { instrument_id: 'inst-p95', bid_price: '3.10', ask_price: '3.30', updated_at: asOf },
+    { instrument_id: 'inst-p90', bid_price: '1.90', ask_price: '2.00', updated_at: asOf }] } });
   const { snapshot } = await buildSnapshot({ root, captureId: 'tracker-1', capturedAt: new Date(now).toISOString(), write: false });
-  assert.deepEqual(snapshot.options.map(option => [option.type, option.strike, option.bid]), [['put', 95, 3.1]]);
+  assert.deepEqual(snapshot.options.map(option => [option.type, option.strike, option.bid]), [['put', 90, 1.9], ['put', 95, 3.1], ['put', 100, 5.1]]);
+});
+
+test('a strategy-level position becomes one signed position per leg', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'rh-raw-strategy-'));
+  await writeCapture(root, 'pos-1', {
+    'get_option_chains.json': replies()['get_option_chains.json'],
+    'get_option_instruments.json': replies()['get_option_instruments-1.json'],
+    'get_option_positions.json': { results: [{ chain_symbol: 'XYZ', quantity: '2.0000', strategy: 'long_call_spread', legs: [
+      { option_id: 'inst-c100', position_type: 'long', ratio_quantity: 1 },
+      { option_id: 'inst-c105', position_type: 'short', ratio_quantity: 1 }] }] }
+  });
+  const { snapshot } = await buildSnapshot({ root, captureId: 'pos-1', capturedAt: new Date(now).toISOString(), write: false });
+  assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 2 }, { contract: C105, quantity: -2 }]);
 });
 
 test('market hours follow the NYSE calendar in Eastern time', () => {
@@ -135,9 +174,10 @@ test('market hours follow the NYSE calendar in Eastern time', () => {
   assert.throws(() => open('2028-03-01T15:00:00Z'), /No NYSE holiday calendar for 2028/);
 });
 
-test('with SWING_BROKER=robinhood the CLI refuses hand-written or edited snapshots', async () => {
+test('the CLI refuses hand-written or edited snapshots', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rh-raw-cli-'));
-  const env = { ...process.env, SWING_BROKER: 'robinhood' };
+  const env = { ...process.env };
+  delete env.SWING_BROKER;
   const run = (...args) => execFileAsync(process.execPath, [cli, ...args], { cwd: root, env });
   await writeCapture(root, 'cap-2', replies());
 
@@ -148,7 +188,7 @@ test('with SWING_BROKER=robinhood the CLI refuses hand-written or edited snapsho
 
   const built = JSON.parse((await run('snapshot', 'cap-2')).stdout);
   assert.equal(built.written, 'outputs/robinhood-snapshots/cap-2.json');
-  assert.equal(built.options, 1);
+  assert.equal(built.options, 2);
   assert.equal(built.buyingPower, 500);
   const checked = JSON.parse((await run('exit-check', '--snapshot', built.written)).stdout);
   assert.deepEqual(checked.positions, []);

@@ -24,22 +24,24 @@ schema validation, identity parity, report rendering, and filesystem writes.
 The report carries **no BUY / SELL / NO ACTION label**. That call belongs to Jev,
 run afterwards by the separate Jev Label Grok Bot agent (`grok-bot/jev.md`,
 `docs/jev-plan.md`), which saves its labels in the run folder's `jev/` folder.
-Neither this skill's code nor its sub-agents pick a label, a lean, or a call/put
-direction. The swing CLI takes the direction from Jev's saved label (BUY is a call,
-SELL is a put) and refuses NO_ACTION (`npm run swing -- screen`).
+Neither this skill's code nor its sub-agents pick a label, a lean, or a trade
+direction. The swing CLI takes the direction from Jev's saved label (BUY screens a
+bull call spread, SELL a bear put spread; debit spreads only) and refuses NO_ACTION
+(`npm run swing -- screen`).
 
 ## Swing quotes
 
-When `SWING_BROKER=robinhood`, `screen` and `propose` take their option quotes
-from a Robinhood snapshot file (`--snapshot`), not from the Tradier sandbox. The
+`screen` and `propose` take their option quotes only from a Robinhood snapshot
+file (`--snapshot`). The
 Grok Bot Trading Analysis agent (`grok-bot/analysis.md`) saves the Robinhood MCP's
 raw replies (`get_option_chains`, `get_option_instruments`, `get_option_quotes`,
 `get_equity_quotes`, `get_equity_historicals`) exactly as they came back in
 `outputs/robinhood-raw/<capture-id>/`, and `npm run swing -- snapshot <capture-id>`
 builds `outputs/robinhood-snapshots/<capture-id>.json` from them, so no number is
-retyped. It passes the same path to both commands. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
-from the option quote. If the snapshot is missing or the quote is stale, the CLI
-prints `BLOCKED` and does not call Tradier. This skill still does not call a
+retyped. It passes the same path to both commands; `propose` names the spread's
+long and short contracts. The proposal `feed` is `Robinhood, quote as of <ISO timestamp>`
+from the older leg's quote. If the snapshot is missing, wasn't built from raw replies,
+or a quote is stale, the CLI prints `BLOCKED`. This skill still does not call a
 broker or place an order.
 
 ## Run procedure
