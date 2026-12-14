@@ -131,6 +131,43 @@ test('a missing or unreadable field stops the build instead of being guessed', a
   await assert.rejects(readRawCapture(join(root, 'nothing-here')), /Raw Robinhood capture not found/);
 });
 
+test('reads the connector\'s { data, guide } replies, including its nested buying power', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'rh-raw-connector-'));
+  const plain = replies();
+  const wrap = (key, file) => ({ data: { [key]: plain[file].results }, guide: 'how to read this reply' });
+  await writeCapture(root, 'cap-connector', {
+    ...plain,
+    'get_option_chains.json': wrap('chains', 'get_option_chains.json'),
+    'get_option_instruments-1.json': wrap('instruments', 'get_option_instruments-1.json'),
+    'get_option_quotes-1.json': wrap('results', 'get_option_quotes-1.json'),
+    'get_option_positions.json': wrap('positions', 'get_option_positions.json'),
+    'get_option_orders.json': wrap('orders', 'get_option_orders.json'),
+    // As the connector sent it on 2026-12-14: buying power nested under its own name.
+    'get_portfolio.json': { data: { total_value: '1000.0000', cash: '1000.0000', currency: 'USD',
+      buying_power: { buying_power: '1000.0000', unleveraged_buying_power: '900.0000', display_currency: 'USD' },
+      crypto_buying_power: { buying_power: '5000.0000' } }, guide: 'how to read this reply' }
+  });
+  const { snapshot } = await buildSnapshot({ root, captureId: 'cap-connector', capturedAt: new Date(now).toISOString(), write: false });
+  // The smaller, unleveraged figure: options can't be bought on margin.
+  assert.equal(snapshot.buyingPower, 900);
+  assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-02-19'] });
+  assert.equal(snapshot.options.length, 2);
+  assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 1 }, { contract: C105, quantity: -1 }]);
+  assert.deepEqual(snapshot.orders.map(order => order.id), ['ord-1', 'ord-2', 'ord-3']);
+
+  // Empty positions and orders lists are read as none, not as one blank record.
+  await writeCapture(root, 'cap-empty', { 'get_option_positions.json': { data: { positions: [] }, guide: '' },
+    'get_option_orders.json': { data: { orders: [] }, guide: '' },
+    'get_portfolio.json': { data: { buying_power: { buying_power: '1000.0000', unleveraged_buying_power: '1000.0000' } } } });
+  const empty = await buildSnapshot({ root, captureId: 'cap-empty', capturedAt: new Date(now).toISOString(), write: false });
+  assert.deepEqual([empty.snapshot.buyingPower, empty.snapshot.positions, empty.snapshot.orders], [1000, [], []]);
+
+  // A nested buying-power object with no number still stops the build.
+  await writeCapture(root, 'cap-no-number', { 'get_portfolio.json': { data: { buying_power: { display_currency: 'USD' } } } });
+  await assert.rejects(buildSnapshot({ root, captureId: 'cap-no-number', capturedAt: new Date(now).toISOString(), write: false }),
+    /buying_power is missing/);
+});
+
 test('held legs quoted by instrument ID alone are matched through their saved proposal', async () => {
   const root = await mkdtemp(join(tmpdir(), 'rh-raw-hint-'));
   await mkdir(join(root, 'state/swing-paper'), { recursive: true });
