@@ -21,7 +21,9 @@ another. Every agent can reach every connector you have connected, including
 Robinhood.
 
 So the Robinhood limits for each agent are set **only by its rules file** in this
-folder:
+folder. An agent with no rules file here (such as **Orchestra**) has no written
+limits at all: give it a read-only rules file or delete it. Trade approvals still
+stop any order it sends until you confirm it.
 
 | Agent | Rules file | X | Robinhood tools its rules allow |
 | --- | --- | --- | --- |

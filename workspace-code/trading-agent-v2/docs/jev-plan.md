@@ -167,7 +167,7 @@ numbers are copied from Robinhood, never estimated.
 | --- | --- | --- |
 | `.env` | `TYPESAFE_API_KEY`, `TYPESAFE_MODEL` (pinned) | Mathew adds them (`grok-bot/SETUP.md` step 5) |
 | `grok-bot/analysis.md` | chart read on every ticker, saved as a file; hand the run to Jev Label | written |
-| `grok-bot/jev.md` | Jev Label agent: Jev call, close-call rule, `labels.json` | written; agent not yet created in Grok Bot |
+| `grok-bot/jev.md` | Jev Label agent: Jev call, close-call rule, `labels.json` | written; agent created in Grok Bot as JEV Label |
 | `grok-bot/SETUP.md` | create Jev Label, connectors off, add the key | written |
 | `README.md`, `analysis-agent/SKILL.md`, repo `CLAUDE.md` | describe the Jev Label agent | updated 2026-12-03 |
 | `src/analysis/` | chart-read validation (today nothing checks the files) | not built |
@@ -187,5 +187,7 @@ numbers are copied from Robinhood, never estimated.
 - **Hand-off timing.** Trading Analysis doesn't wait forever for a chart read; a
   missing one has no file, and Jev Label sends it as "no chart data".
   `analysis.md` sets no exact time limit yet.
-- **Stale Grok Bot descriptions.** Trading Analysis and Trading Action still say
-  "Tradier" and "paper" in their app descriptions. Fix those in the app.
+- **Grok Bot descriptions.** `grok-bot/SETUP.md` found the agents' app descriptions
+  empty. If Trading Analysis or Trading Action ever shows one that mentions "Tradier"
+  or "paper", clear it in the app: Tradier and paper trading were removed on
+  2026-12-13.
