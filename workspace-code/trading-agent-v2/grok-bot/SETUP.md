@@ -138,6 +138,13 @@ Change history:
   `SWING_BROKER` no longer matters. Analysis, Action and Tracker each capture quotes
   for both legs. Re-read your rules file before the next run.
 
+- **2026-12-13: closes start at the midpoint** (Mathew's call). A close ticket now
+  sells at the spread's midpoint, so a +50% take profit keeps about +50%. If it hasn't
+  filled about 10 minutes after Mathew confirms it, Action cancels it and runs
+  `ticket <proposal-id> close-retry`, which sells at the natural bid (one step-down,
+  again with Mathew's `place <ticket-id>`). A close that ends unfilled no longer
+  blocks the trade: the exit check shows CLOSE again and a new close can be made.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

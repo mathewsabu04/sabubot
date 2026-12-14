@@ -3,8 +3,8 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import {
-  CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, dateOnly, describeOptionQuote, isSpreadPlan, legContracts, midLimit,
-  spreadQuote, underlyingPrice
+  CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, isSpreadPlan, legContracts,
+  midLimit, spreadQuote, underlyingPrice
 } from './plans.mjs';
 
 /**
@@ -14,6 +14,8 @@ import {
 
 const ACTIVE = new Set(['pending', 'open', 'partially_filled', 'pending_cancel', 'pending_replace']);
 const UNFILLED_DONE = new Set(['canceled', 'expired', 'rejected']);
+/** An order that ended (cancelled, expired, or rejected) with nothing filled. */
+export const endedUnfilled = order => Boolean(order) && UNFILLED_DONE.has(order.status) && !(Number(order.exec_quantity) > 0);
 const round2 = value => Math.round(value * 100) / 100;
 /** The most an entry may ever pay: the proposal's natural ask. */
 const maxLimitOf = plan => round2(plan.maxLimit ?? plan.ask);
@@ -82,31 +84,56 @@ async function priorEntry({ dir, broker, plan }) {
   if (!prior) throw new Error('The earlier entry ticket is missing');
   if (prior.retryOf) throw new Error('This entry already had its one step-up; ask Mathew before trying again');
   const order = await broker.order(attempt.orderId);
-  if (!order || !UNFILLED_DONE.has(order.status) || Number(order.exec_quantity) > 0) {
+  if (!endedUnfilled(order)) {
     throw new Error(`The earlier entry order ${attempt.orderId} is ${order?.status ?? 'not in the snapshot'}; cancel it first (it must show cancelled, expired, or rejected with nothing filled)`);
   }
   return prior;
 }
 
 /**
- * Builds an entry, step-up, or close ticket from a fresh snapshot. Entries go in at the
- * spread's current midpoint; the one step-up goes halfway from the last limit to the natural
- * ask, never above the proposal's natural ask. Closes sell at the natural bid.
+ * The last close order for this trade, if any. A new close, or the one step-down to the natural
+ * bid, may follow it only once it shows cancelled, expired, or rejected with nothing filled.
+ */
+async function priorClose({ dir, broker, plan, retry }) {
+  const attempt = await readJson(attemptPath(dir, plan.id, 'sell_to_close'));
+  if (!attempt?.orderId) {
+    if (retry) throw new Error('No recorded close order to step down from; use a normal close ticket');
+    return null;
+  }
+  const prior = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
+  if (!prior) throw new Error('The earlier close ticket is missing');
+  const order = await broker.order(attempt.orderId);
+  if (order?.status === 'filled') throw new Error('This spread is already closed');
+  if (!endedUnfilled(order)) {
+    throw new Error(`The earlier close order ${attempt.orderId} is ${order?.status ?? 'not in the snapshot'}; cancel it first (it must show cancelled, expired, or rejected with nothing filled)`);
+  }
+  if (retry && prior.retryOf) {
+    throw new Error(`This close already stepped down to the natural bid; start a new close with ticket ${plan.id} close`);
+  }
+  return prior;
+}
+
+/**
+ * Builds an entry, step-up, close, or step-down ticket from a fresh snapshot. Entries go in at
+ * the spread's current midpoint; the one step-up goes halfway from the last limit to the natural
+ * ask, never above the proposal's natural ask. Closes start at the midpoint (rounded down); the
+ * one step-down sells at the natural bid, so a trade can always be sold.
  */
 export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = false, now = Date.now() }) {
   requireSpread(plan);
   if (broker?.venue !== 'robinhood') throw new Error('BLOCKED: tickets need a Robinhood snapshot');
   const opening = side === 'buy_to_open';
-  if (!opening && side !== 'sell_to_close') throw new Error('Use entry, entry-retry, or close');
+  if (!opening && side !== 'sell_to_close') throw new Error('Use entry, entry-retry, close, or close-retry');
   if (opening && plan.exitDate <= dateOnly(now)) throw new Error('The planned exit is due');
-  if (retry && !opening) throw new Error('Only an entry can step up its limit');
-  const prior = retry ? await priorEntry({ dir, broker, plan }) : null;
   if (!opening) {
     const entry = await readJson(attemptPath(dir, plan.id, 'buy_to_open'));
     if (!entry?.orderId || (await broker.order(entry.orderId))?.status !== 'filled') {
       throw new Error('A filled entry from this proposal is required to close');
     }
   }
+  const prior = opening
+    ? (retry ? await priorEntry({ dir, broker, plan }) : null)
+    : await priorClose({ dir, broker, plan, retry });
   const quote = await conditions(broker, plan, side, now);
   const extra = {};
   let limit;
@@ -129,10 +156,13 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
       throw new Error('The spread costs more than SWING_MAX_DEBIT_USD or the available option buying power');
     }
   } else {
-    limit = quote.bid;
-    if (!(limit >= 0.01)) {
+    if (!(quote.bid >= 0.01)) {
       throw new Error(`The spread has no bid to sell into right now (long bid minus short ask is $${quote.bid}). Capture again later; never close one leg alone`);
     }
+    limit = retry ? quote.bid : closeMidLimit(quote.bid, quote.ask);
+    extra.naturalBid = quote.bid;
+    // The step-down follows the unfilled midpoint close; a new close follows any older unfilled one.
+    if (prior) extra[retry ? 'retryOf' : 'replaces'] = prior.id;
   }
   const id = randomUUID().replaceAll('-', '');
   // Exact arguments for the Action agent's Robinhood MCP calls, in the tools' own field names.
@@ -167,12 +197,18 @@ export async function recordRobinhoodOrder({ dir, ticket, orderId }) {
   if (ticket.environment !== 'robinhood-live') throw new Error('Only Robinhood tickets can record an order');
   if (!/^[A-Za-z0-9-]{1,64}$/.test(orderId ?? '')) throw new Error('Supply the Robinhood order ID');
   const path = attemptPath(dir, ticket.proposalId, ticket.side);
-  if (ticket.retryOf) {
-    // A step-up replaces the earlier, unfilled entry order (checked when the ticket was made).
+  const follows = ticket.retryOf ?? ticket.replaces;
+  if (follows) {
+    // A step-up, step-down, or new close replaces the earlier, unfilled order (checked when the
+    // ticket was made). The chain of earlier orders is kept under `previous`.
     const earlier = await readJson(path);
-    if (earlier?.ticketId !== ticket.retryOf) throw new Error('This step-up ticket does not follow the recorded entry order');
-    await writeJsonAtomic(path, { ticketId: ticket.id, orderId, venue: 'robinhood',
-      previous: { ticketId: earlier.ticketId, orderId: earlier.orderId } });
+    if (earlier?.ticketId !== follows) {
+      throw new Error(ticket.side === 'buy_to_open'
+        ? 'This step-up ticket does not follow the recorded entry order'
+        : 'This close ticket does not follow the recorded close order');
+    }
+    const previous = { ticketId: earlier.ticketId, orderId: earlier.orderId, ...(earlier.previous ? { previous: earlier.previous } : {}) };
+    await writeJsonAtomic(path, { ticketId: ticket.id, orderId, venue: 'robinhood', previous });
     return { ticketId: ticket.id, orderId, recorded: true, replaced: earlier.orderId };
   }
   const file = await open(path, 'wx').catch(error => {

@@ -200,12 +200,12 @@ test('a red health check closes the spread, and the journal scores the early exi
     const position = await check();
     assert.deepEqual([position.action, position.reasons, position.healthRed], ['CLOSE', ['HEALTH_RED'], { date: '2026-12-08', reasons: ['THESIS_BROKEN'] }]);
 
-    // Sold at the natural bid of $1.60 (mark $1.80): -20%. Held to the exit it would be worth $0.80: -60%.
+    // Sold at the midpoint of $1.80: -10%. Held to the exit it would be worth $0.80: -60%.
     setMark(live, 1.8);
     await fill(dir, live, trade, 'sell_to_close');
     const journal = await buildJournal({ dir, broker: marketBroker(live), now: Date.parse('2027-01-20T15:00:00Z') });
     const entry = journal.entries.find(item => item.kind === 'proposal');
-    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-20, -60, true]);
+    assert.deepEqual([entry.earlyExit.soldReturnPct, entry.earlyExit.heldReturnPct, entry.earlyExit.earlyExitHelped], [-10, -60, true]);
     assert.deepEqual(journal.summary.earlyExits, { count: 1, helped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });

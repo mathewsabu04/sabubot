@@ -255,10 +255,25 @@ place orders.
    `record-order` (which replaces the cancelled order).
 
    **Closes** are one two-leg order that closes both legs together (sell the long
-   leg, buy back the short leg), `direction: "credit"`, at the spread's natural bid.
-   A close accepts a bid–ask gap of up to 20% on each leg so a trade can always be
+   leg, buy back the short leg), `direction: "credit"`. It starts at the spread's
+   **midpoint**, rounded down to the cent; the ticket also shows `naturalBid`. A
+   close accepts a bid–ask gap of up to 20% on each leg so a trade can always be
    sold, and refuses unless both legs are held (long +1, short −1) and the natural
    bid is at least $0.01. Nothing ever closes one leg on its own.
+
+   **One step-down for a close that doesn't fill.** About 10 minutes after Mathew
+   confirms a close (right away after 3:45 PM Eastern), Action cancels it, captures a
+   snapshot that shows it cancelled with nothing filled, and runs:
+
+   ```sh
+   npm run swing -- ticket <proposal-id> close-retry --snapshot <snapshot.json>
+   ```
+
+   The new price is the current natural bid. A close gets one step-down. If that
+   doesn't fill either, `exit-check` shows the trade as `CLOSE` again (with a note
+   naming the unfilled order) and `ticket <proposal-id> close` starts a new close at
+   the midpoint. `record-order` replaces the unfilled close order and keeps the
+   earlier ones under `previous`.
 
 4. **Tracker (exit monitor).** Each market day at about 3:00 PM Eastern the Tracker
    Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
@@ -278,7 +293,8 @@ place orders.
      volatility
    - `LEG_MISSING`: Robinhood shows one leg but not the other (`legsHeld`), usually an
      early assignment of the short leg. The Tracker tells Mathew; nothing is placed.
-   - `CLOSE_PENDING` or `RECONCILE` (neither leg held)
+   - `CLOSE_PENDING` (a close order is working; one that ended cancelled, expired, or
+     rejected with nothing filled doesn't count) or `RECONCILE` (neither leg held)
 
    Every trade the exit check holds also gets a **daily health check**:
 
