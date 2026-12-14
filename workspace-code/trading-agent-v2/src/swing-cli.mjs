@@ -12,7 +12,7 @@ import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
 import { decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
   HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, healthDir, healthRecovery, healthRequest,
-  latestChartRead, latestLabel, newsCheck, postsSinceEntry, previousHealth, recentRead
+  lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
 } from './swing/health.mjs';
 import { dateOnly } from './swing/plans.mjs';
 
@@ -175,6 +175,7 @@ async function main() {
       await writeJsonAtomic(join(folder, 'jev-request.json'), request);
       return { written: `state/swing-paper/stop-reviews/${plan.id}/jev-request.json`, ticker: plan.ticker,
         enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
+        researchLastRan: (await lastResearchRun(root))?.at ?? null,
         chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
         next: 'Jev Label sends it unchanged and saves jev-response.json beside it; then run stop-review.' };
     }
@@ -208,12 +209,19 @@ async function main() {
       const today = dateOnly(now);
       const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
       const posts = await postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt });
+      const freshness = newsFreshness(await lastResearchRun(root), today);
+      const staleNote = freshness.fresh ? {} : { newsWarning: freshness.researchLastRan
+        ? `Research last ran ${freshness.researchLastRan}, before the last trading day: news since then is not checked and health will be YELLOW (NEWS_STALE). Ask Mathew for a news-only Research run.`
+        : 'Research has never run: news is not checked and health will be YELLOW (NEWS_STALE).' };
       const request = healthRequest({ plan, company, model: process.env.TYPESAFE_MODEL, enteredAt, posts, now });
-      if (!request) return { ticker: plan.ticker, enteredAt, posts: 0, next: 'No news since entry; skip Jev and run health.' };
+      if (!request) {
+        return { ticker: plan.ticker, enteredAt, posts: 0, ...freshness, ...staleNote,
+          next: 'No news since entry in what Research collected; skip Jev and run health.' };
+      }
       const path = join(healthDir(dir, plan.id), `${today}-jev-request.json`);
       await writeJsonAtomic(path, request);
       return { written: `state/swing-paper/health/${plan.id}/${today}-jev-request.json`, ticker: plan.ticker, enteredAt,
-        posts: posts.length, next: `Jev Label sends it and saves ${today}-jev-response.json beside it; then run health.` };
+        posts: posts.length, ...freshness, ...staleNote, next: `Jev Label sends it and saves ${today}-jev-response.json beside it; then run health.` };
     }
     case 'health': {
       // Today's green / yellow / red health check for one open trade. Red sells.
@@ -230,13 +238,14 @@ async function main() {
         throw new Error(`No health check: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}. Handle that first.`);
       }
       const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
-      const [posts, label, previous, history, quotes, read] = await Promise.all([
+      const [posts, label, previous, history, quotes, read, lastRun] = await Promise.all([
         postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt }),
         latestLabel({ root, plan, enteredAt }),
         previousHealth(dir, plan.id, today),
         activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
         activeBroker.quotes(legContracts(plan).join(',')),
-        latestChartRead({ root, dir, plan })
+        latestChartRead({ root, dir, plan }),
+        lastResearchRun(root)
       ]);
       const value = freshSpreadQuote(quotes, plan, now);
       const bars = [...history].sort((a, b) => a.date.localeCompare(b.date));
@@ -247,9 +256,9 @@ async function main() {
         : recentRead(read, today) ? chartFromRead({ type: plan.type, read, code, bars, spot: position.spot, today }) : code;
       const result = decideHealth({
         plan, position, now, label, previous, chart,
-        news: newsCheck({ plan, posts, now,
+        news: { ...newsCheck({ plan, posts, now,
           request: await readJson(join(folder, `${today}-jev-request.json`)),
-          response: await readJson(join(folder, `${today}-jev-response.json`)) }),
+          response: await readJson(join(folder, `${today}-jev-response.json`)) }), ...newsFreshness(lastRun, today) },
         recovery: healthRecovery({ plan, position, mids: value && { long: value.long.mid, short: value.short.mid }, today })
       });
       await writeJsonAtomic(join(folder, `${today}.json`), result);

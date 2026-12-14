@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { buildJournal, exitCheck } from '../src/swing/review.mjs';
 import {
-  chartCheck, chartFromRead, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, latestLabel, newsCheck, postsSinceEntry, runTime
+  chartCheck, chartFromRead, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, lastResearchRun, latestLabel, newsCheck, newsFreshness,
+  postsSinceEntry, runTime
 } from '../src/swing/health.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import { enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
@@ -209,5 +210,35 @@ test('a red health check closes the spread, and the journal scores the early exi
     assert.deepEqual(journal.summary.earlyExits, { count: 1, helped: { agreed: 1, of: 1, pct: 100 } });
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('news counts as checked only when Research ran today or on the last weekday; stale news is yellow, never red', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'health-news-age-'));
+  try {
+    const monday = '2026-12-14';
+    assert.deepEqual(newsFreshness(await lastResearchRun(root), monday), { researchLastRan: null, fresh: false });
+
+    // Thursday's run is too old on Monday; a run folder without a final result doesn't count.
+    await writeJsonAtomic(join(root, 'outputs/runs/2026-12-10T21-31-14-974Z-aaaa/final-result.json'), { ranked: [] });
+    await writeJsonAtomic(join(root, 'outputs/runs/2026-12-12T15-00-00-000Z-bbbb/collection.json'), {});
+    const thursday = await lastResearchRun(root);
+    assert.deepEqual(thursday, { runId: '2026-12-10T21-31-14-974Z-aaaa', at: '2026-12-10T21:31:14.974Z' });
+    assert.deepEqual(newsFreshness(thursday, monday), { researchLastRan: '2026-12-10T21:31:14.974Z', fresh: false });
+
+    // Friday's run covers Monday: the last weekday before it.
+    await writeJsonAtomic(join(root, 'outputs/runs/2026-12-11T19-30-00-000Z-cccc/final-result.json'), { ranked: [] });
+    assert.equal(newsFreshness(await lastResearchRun(root), monday).fresh, true);
+    assert.equal(newsFreshness(await lastResearchRun(root), '2026-12-15').fresh, false, 'Friday is too old on Tuesday');
+
+    const now = Date.parse('2026-12-14T19:30:00Z');
+    const decide = news => decideHealth({ plan, position: position(5), chart: green, now, news, label: null, recovery: null, previous: null });
+    const stale = decide({ status: 'NO_NEWS', posts: 0, researchLastRan: '2026-12-10T21:31:14.974Z', fresh: false });
+    assert.deepEqual([stale.color, stale.yellow, stale.red, stale.action], ['YELLOW', ['NEWS_STALE'], [], 'WATCH']);
+    assert.match(stale.notes.join(' '), /Research last ran 2026-12-10T21:31:14.974Z; news since then was not checked/);
+    assert.match(decide({ status: 'NO_NEWS', posts: 0, researchLastRan: null, fresh: false }).notes.join(' '), /Research has never run/);
+    assert.deepEqual(decide({ status: 'NO_NEWS', posts: 0, researchLastRan: '2026-12-11T19:30:00.000Z', fresh: true }).color, 'GREEN');
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

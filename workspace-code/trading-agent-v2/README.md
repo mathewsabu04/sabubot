@@ -324,7 +324,9 @@ place orders.
      `DAILY_TREND_AGAINST`, `WEEKLY_TREND_AGAINST`, `NEAR_KEY_LEVEL` (within 1.5%),
      `RSI_AGAINST` (daily RSI under 40 and falling for a bull call spread, over 60 and
      rising for a bear put spread), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
-     or `NEWS_NOT_CHECKED`
+     `NEWS_NOT_CHECKED`, or `NEWS_STALE` (Research didn't run today or on the last
+     weekday, so news since then wasn't looked at; the result's `news.researchLastRan`
+     says when it last ran)
    - `GREEN`
 
    Results are saved to `state/swing-paper/health/<proposal-id>/<date>.json`. A red result
