@@ -4,14 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  CLOSE_MAX_GAP, ENTRY_MAX_GAP, MAX_DEBIT_PER_TRADE, NO_SPREAD_UNDER_CAP, midLimit, planSpread, repriceSpread,
+  CLOSE_MAX_GAP, ENTRY_MAX_GAP, MAX_DEBIT_PER_TRADE, NO_CONTRACTS, NO_SPREAD_UNDER_CAP, midLimit, planSpread, repriceSpread,
   screenSpreads, spreadCost, spreadQuote
 } from '../src/swing/plans.mjs';
 import { buildTicket, orderStatus, recordRobinhoodOrder } from '../src/swing/tickets.mjs';
 import { exitCheck } from '../src/swing/review.mjs';
+import { createSnapshotBroker } from '../src/swing/snapshot.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import {
-  contractFor, enter, fill, marketBroker, propose, report, setMark, spreadMarket, summary
+  EXP, contractFor, enter, fill, marketBroker, propose, report, setMark, snapshotOf, spreadMarket, summary
 } from './helpers/spread-market.mjs';
 
 const tmp = async name => mkdtemp(join(tmpdir(), name));
@@ -83,13 +84,28 @@ test('each leg needs a fresh quote, a bid-ask gap of 10% or less, and open inter
   assert.ok(!((await screen(thin)).candidates ?? []).some(item => item.short.contract === thin.short), 'a thin leg is dropped');
 });
 
+test('the screen keeps only expirations 45 to 80 days out', async () => {
+  const market = spreadMarket();
+  const screenWith = expirations => {
+    const snapshot = snapshotOf(market);
+    snapshot.options = expirations.flatMap(expiration => snapshot.options.map(option => ({ ...option, expiration })));
+    return screenSpreads({ broker: createSnapshotBroker(snapshot, market.now), report, summary, type: 'call', now: market.now });
+  };
+  // From 2026-11-30: 44, 45, 80, and 81 days out.
+  const kept = await screenWith(['2027-01-13', '2027-01-14', '2027-02-18', '2027-02-19']);
+  assert.equal(kept.status, 'CANDIDATES');
+  assert.deepEqual([...new Set(kept.candidates.map(item => item.expiration))].sort(), ['2027-01-14', '2027-02-18']);
+  const none = await screenWith(['2027-01-13', '2027-02-19']);
+  assert.deepEqual([none.status, none.reason], ['PASS', NO_CONTRACTS]);
+});
+
 test('propose re-prices both legs from a fresh snapshot and saves the spread with its loss, gain, and breakeven', async () => {
   const market = spreadMarket();
   const saved = await screen(market);
   market.quotes[100] = { bid: 4.8, ask: 5 };
   const priced = await repriceSpread({ broker: marketBroker(market), screen: saved, long: market.long, short: market.short, now: market.now });
   const plan = planSpread(priced, planArgs(market), market.now);
-  assert.deepEqual([plan.strategy, plan.type, plan.expiration, plan.width], ['bull_call_spread', 'call', '2027-02-19', 5]);
+  assert.deepEqual([plan.strategy, plan.type, plan.expiration, plan.width], ['bull_call_spread', 'call', EXP, 5]);
   assert.deepEqual([plan.legs.long.contract, plan.legs.long.bid, plan.legs.short.contract, plan.legs.short.ask],
     [market.long, 4.8, market.short, 3.1]);
   assert.deepEqual([plan.bid, plan.ask, plan.plannedLimit, plan.maxLimit], [1.7, 2.1, 1.9, 2.1]);
@@ -296,7 +312,7 @@ test('a single-option proposal from before spreads gets no ticket', async () => 
   const dir = await tmp('spread-legacy-');
   try {
     const market = spreadMarket();
-    const legacy = { id: 'old', ticker: 'XYZ', type: 'call', contract: market.long, strike: 100, expiration: '2027-02-19',
+    const legacy = { id: 'old', ticker: 'XYZ', type: 'call', contract: market.long, strike: 100, expiration: EXP,
       exitDate: '2027-01-15', invalidation: 90, plannedLimit: 5, instrumentId: 'inst-100' };
     await writeJsonAtomic(join(dir, 'proposal-old.json'), legacy);
     await assert.rejects(ticket(dir, market, legacy, 'buy_to_open'), /single option from before spreads/);

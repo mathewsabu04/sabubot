@@ -52,7 +52,7 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
 
   const day = 86_400_000;
   const asOf = new Date(Date.now() - 60_000).toISOString();
-  const expiration = new Date(Date.now() + 90 * day).toISOString().slice(0, 10);
+  const expiration = new Date(Date.now() + 60 * day).toISOString().slice(0, 10);
   await writeCapture(workspace, 'screen-1', spreadReplies({ tickers: ['BUYX', 'SELLX'], asOf, expiration }));
   const run = (...args) => execFileAsync(process.execPath, [cli, ...args], { cwd: workspace });
   const snapshotPath = JSON.parse((await run('snapshot', 'screen-1')).stdout).written;
