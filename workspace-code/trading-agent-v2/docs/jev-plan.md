@@ -101,8 +101,9 @@ drafts below are the original wording; `grok-bot/jev.md` holds the current one.
 
 **Shorter hold (2026-12-15, Mathew's decision):** the holding period is now about 2
 to 4 weeks, so trades turn over faster. The question, the chart read's swing lean, and
-the exit-date cap (28 days, was 60) all use it. The 60–120 day expirations, the 14-day
-news window, and the daily-and-weekly chart rule did not change.
+the exit-date cap (28 days, was 60) all use it. The screen now keeps expirations 45–80
+days out (was 60–120), so a spread's price responds sooner within the shorter hold. The
+14-day news window and the daily-and-weekly chart rule did not change.
 
 Jev decides the label. These details follow TypeSafe's guidance for Choice
 questions; adjust the exact wording once the live docs are available.

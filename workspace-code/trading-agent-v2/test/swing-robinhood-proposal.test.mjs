@@ -31,7 +31,7 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
   }));
 
   const asOf = new Date(Date.now() - 60_000).toISOString();
-  const expiration = new Date(Date.now() + 90 * DAY).toISOString().slice(0, 10);
+  const expiration = new Date(Date.now() + 60 * DAY).toISOString().slice(0, 10);
   const long = occSymbol('BUYX', expiration, 'call', 100);
   const short = occSymbol('BUYX', expiration, 'call', 105);
   const exitDate = new Date(Date.now() + 14 * DAY).toISOString().slice(0, 10);

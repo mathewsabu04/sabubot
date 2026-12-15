@@ -26,6 +26,10 @@ export const MAX_CANDIDATES = 8;
 // Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away.
 export const HOLDING_PERIOD = '2 to 4 weeks';
 export const MAX_HOLD_DAYS = 28;
+// Days to expiration the screen keeps (Mathew's decision, 2026-12-15; it was 60 to 120). The
+// nearest still has 17 days left after the latest exit date.
+export const MIN_EXPIRATION_DAYS = 45;
+export const MAX_EXPIRATION_DAYS = 80;
 export const STRATEGIES = Object.freeze({ call: 'bull_call_spread', put: 'bear_put_spread' });
 export const STRATEGY_NAMES = Object.freeze({ call: 'bull call spread', put: 'bear put spread' });
 
@@ -163,7 +167,7 @@ export async function screenSpreads({ broker, report, summary, type, now = Date.
   const allExpirations = [...new Set(expirations)];
   const dates = allExpirations.filter(date => {
     const days = (Date.parse(`${date}T00:00:00Z`) - today) / DAY;
-    return days >= 60 && days <= 120;
+    return days >= MIN_EXPIRATION_DAYS && days <= MAX_EXPIRATION_DAYS;
   }).sort().slice(0, 5);
   if (!dates.length) {
     if (allExpirations.length === 0) throw blocked(`Robinhood option chain for ${ticker} is missing from the snapshot`);
