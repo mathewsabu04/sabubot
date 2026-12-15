@@ -22,6 +22,10 @@ export const CLOSE_MAX_GAP = 0.20;
 // The long leg is one of the strikes nearest the stock price; the screen keeps the best pairs.
 export const LONG_STRIKES = 3;
 export const MAX_CANDIDATES = 8;
+// How long a swing trade is meant to be held (Mathew's decision, 2026-12-15; it was 2 to 8 weeks).
+// Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away.
+export const HOLDING_PERIOD = '2 to 4 weeks';
+export const MAX_HOLD_DAYS = 28;
 export const STRATEGIES = Object.freeze({ call: 'bull_call_spread', put: 'bear_put_spread' });
 export const STRATEGY_NAMES = Object.freeze({ call: 'bull call spread', put: 'bear put spread' });
 
@@ -247,8 +251,8 @@ export function planSpread(screen, { long, short, exitDate, invalidation, earnin
   }
   const today = requireCalendarDate(dateOnly(now));
   const exit = requireCalendarDate(exitDate);
-  if (exit <= today || exit > today + 60 * DAY || exitDate >= selected.expiration) {
-    throw new Error('Choose an exit date within 60 calendar days and before expiration');
+  if (exit <= today || exit > today + MAX_HOLD_DAYS * DAY || exitDate >= selected.expiration) {
+    throw new Error(`Choose an exit date within ${MAX_HOLD_DAYS} calendar days and before expiration`);
   }
   if (!Number.isFinite(invalidation) || invalidation <= 0 ||
       (screen.type === 'call' ? invalidation >= screen.spot : invalidation <= screen.spot)) {

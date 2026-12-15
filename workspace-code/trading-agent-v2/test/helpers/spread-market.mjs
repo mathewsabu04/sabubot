@@ -59,7 +59,7 @@ export function marketBroker(market) {
 }
 
 /** Screens XYZ and saves a proposal for the default long and short legs. */
-export async function propose(dir, market, { exitDate = '2027-01-15', invalidation, saveScreen = false } = {}) {
+export async function propose(dir, market, { exitDate = '2026-12-28', invalidation, saveScreen = false } = {}) {
   const screen = await screenSpreads({ broker: marketBroker(market), report, summary, type: market.type, now: market.now });
   if (saveScreen) await writeJsonAtomic(join(dir, 'screen-analysis-1-XYZ.json'), screen);
   const plan = planSpread(screen, { long: market.long, short: market.short, exitDate,
