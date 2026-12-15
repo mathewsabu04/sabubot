@@ -186,10 +186,10 @@ test('a red health check closes the spread, and the journal scores the early exi
   const dir = await mkdtemp(join(tmpdir(), 'swing-health-'));
   try {
     const live = spreadMarket();
-    // Daily closes for both legs: the spread is worth 2.00 on Dec 8 and 0.80 at the Jan 15 exit.
+    // Daily closes for both legs: the spread is worth 2.00 on Dec 8 and 0.80 at the Dec 28 exit.
     live.history = {
-      [live.long]: [{ date: '2026-12-08', close: 4.5 }, { date: '2027-01-15', close: 1.3 }],
-      [live.short]: [{ date: '2026-12-08', close: 2.5 }, { date: '2027-01-15', close: 0.5 }]
+      [live.long]: [{ date: '2026-12-08', close: 4.5 }, { date: '2026-12-28', close: 1.3 }],
+      [live.short]: [{ date: '2026-12-08', close: 2.5 }, { date: '2026-12-28', close: 0.5 }]
     };
     const { plan: trade } = await enter(dir, live);
     const check = async () => (await exitCheck({ dir, broker: marketBroker(live), now: live.now })).positions[0];

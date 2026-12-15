@@ -203,9 +203,9 @@ place orders.
    `maxGainBeforeFees`, and `breakeven`. Its `feed` is
    `Robinhood, quote as of <ISO timestamp>`, using the older leg's quote time
    (`updated_at` on the Robinhood quote). It also records `spot` from
-   the Robinhood stock quote used for the invalidation check. `propose` refuses exits more
-   than 60 days out, holds that span earnings, and an invalidation on the wrong
-   side of the stock quote. The ticket is one spread, capped by
+   the Robinhood stock quote used for the invalidation check. Trades are held about 2 to
+   4 weeks: `propose` refuses exits more than 28 days out, holds that span earnings, and
+   an invalidation on the wrong side of the stock quote. The ticket is one spread, capped by
    `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
    short summary) to Action for review and ticket prep only.
 

@@ -8,6 +8,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { JEV_GATE } from './jev.mjs';
+import { HOLDING_PERIOD } from './plans.mjs';
 import { LABEL_QUESTION } from './tracker.mjs';
 
 const DAY = 86_400_000;
@@ -84,7 +85,7 @@ export async function buildJevRequests({ root, runId, model }) {
         ticker,
         company: summary.company ?? ticker,
         asOf: input.collected_at,
-        holdingPeriod: 'swing trade held about 2 to 8 weeks',
+        holdingPeriod: `swing trade held about ${HOLDING_PERIOD}`,
         approvedPosts: mine.map(postOf),
         signalNotes: mine.map(noteOf),
         chartRead: chart ?? 'no chart data'
@@ -128,7 +129,7 @@ export async function buildJevLabels({ root, runId }) {
       postsUsed: posts.length, oldestPostAt: posts.map(post => post.publishedAt).sort()[0] ?? null
     });
   }
-  const result = { analysisRunId: runId, model, closeCallLine: JEV_GATE, holdingPeriod: '2 to 8 weeks',
+  const result = { analysisRunId: runId, model, closeCallLine: JEV_GATE, holdingPeriod: HOLDING_PERIOD,
     newsWindowDays: NEWS_WINDOW_DAYS, labels };
   result.topPick = topPicks(result);
   await writeJsonAtomic(join(runDir, 'jev/labels.json'), result);

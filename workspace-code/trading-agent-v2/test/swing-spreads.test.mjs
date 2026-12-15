@@ -18,7 +18,7 @@ const tmp = async name => mkdtemp(join(tmpdir(), name));
 const screen = market => screenSpreads({ broker: marketBroker(market), report, summary, type: market.type, now: market.now });
 const ticket = (dir, market, plan, side, extra = {}) =>
   buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, now: market.now, ...extra });
-const planArgs = market => ({ long: market.long, short: market.short, exitDate: '2027-01-15',
+const planArgs = market => ({ long: market.long, short: market.short, exitDate: '2026-12-28',
   invalidation: market.type === 'call' ? 90 : 110, earningsDate: 'none', earningsUrl: 'https://example.com/ir' });
 
 test('spread math: the $300 cap, net prices from both legs, and the midpoint limit', () => {
@@ -104,9 +104,11 @@ test('propose re-prices both legs from a fresh snapshot and saves the spread wit
   await assert.rejects(repriceSpread({ broker: marketBroker(market), screen: saved, long: market.long, short: market.short, now: market.now }),
     /PASS: The spread costs up to \$320, over the \$300 per-trade cap/);
 
-  assert.throws(() => planSpread(saved, { ...planArgs(market), earningsDate: '2027-01-05' }, market.now), /earnings fall within/);
+  assert.throws(() => planSpread(saved, { ...planArgs(market), earningsDate: '2026-12-20' }, market.now), /earnings fall within/);
   assert.throws(() => planSpread(saved, { ...planArgs(market), invalidation: 101 }, market.now), /adverse side/);
-  assert.throws(() => planSpread(saved, { ...planArgs(market), exitDate: '2027-03-01' }, market.now), /within 60 calendar days/);
+  // Trades are held about 2 to 4 weeks: 28 days out is the last exit date allowed.
+  assert.equal(planSpread(saved, planArgs(market), market.now).exitDate, '2026-12-28');
+  assert.throws(() => planSpread(saved, { ...planArgs(market), exitDate: '2026-12-29' }, market.now), /within 28 calendar days/);
   const noIds = { ...saved, candidates: saved.candidates.map(item => ({ ...item, short: { ...item.short, instrumentId: undefined } })) };
   assert.throws(() => planSpread(noIds, planArgs(market), market.now), /no Robinhood option id/);
 });

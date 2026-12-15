@@ -9,7 +9,7 @@
  * TA Agent supplies the chart read, and this code holds the truth table that combines them.
  */
 
-import { spreadQuote } from './plans.mjs';
+import { HOLDING_PERIOD, spreadQuote } from './plans.mjs';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000;
@@ -132,10 +132,10 @@ export function recoveryCheck({ plan, entry, spot, mids, today }) {
 // it again on today's news and chart: would this still be a new trade in the same direction?
 export const LABEL_QUESTION = {
   type: 'choice',
-  instructions: 'Based on `approvedPosts`, `signalNotes` and `chartRead`, which label fits this stock for a new swing trade held about 2 to 8 weeks (`holdingPeriod`)? Posts can be up to 14 days old; compare `publishedAt` with `asOf`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.',
+  instructions: `Based on \`approvedPosts\`, \`signalNotes\` and \`chartRead\`, which label fits this stock for a new swing trade held about ${HOLDING_PERIOD} (\`holdingPeriod\`)? Posts can be up to 14 days old; compare \`publishedAt\` with \`asOf\`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.`,
   criteria: {
-    BUY: "The approved posts report confirmed news that should help the company's business over the next several weeks, and the daily trend in the chart read is not clearly bearish.",
-    SELL: "The approved posts report confirmed news that should hurt the company's business over the next several weeks, and the daily trend in the chart read is not clearly bullish.",
+    BUY: "The approved posts report confirmed news that should help the company's business over the next few weeks, and the daily trend in the chart read is not clearly bearish.",
+    SELL: "The approved posts report confirmed news that should hurt the company's business over the next few weeks, and the daily trend in the chart read is not clearly bullish.",
     NO_ACTION: 'The news is unconfirmed, mixed or minor, the news and the daily trend clearly point in opposite directions, or there is no chart data.'
   }
 };
@@ -146,9 +146,9 @@ export function badNewsQuestion(type, field = 'approvedPosts') {
     : ['help', 'a large new customer, a raised forecast, or a lifted restriction'];
   return {
     type: 'noul',
-    instructions: `Does a post in \`${field}\` published after \`enteredAt\` report confirmed news that should ${effect} the company's business over the next several weeks?`,
+    instructions: `Does a post in \`${field}\` published after \`enteredAt\` report confirmed news that should ${effect} the company's business over the next few weeks?`,
     criteria: {
-      true: `A post published after \`enteredAt\` reports confirmed news, such as ${example}, that should ${effect} the company's business over the next several weeks.`,
+      true: `A post published after \`enteredAt\` reports confirmed news, such as ${example}, that should ${effect} the company's business over the next few weeks.`,
       false: `Every post published after \`enteredAt\` reports news that is unconfirmed, minor, or points the other way, or no post was published after \`enteredAt\`.`
     }
   };
@@ -164,7 +164,7 @@ export function stopReviewRequest({ plan, model, enteredAt, now }) {
     state: {
       ticker: plan.ticker,
       asOf: new Date(now).toISOString(),
-      holdingPeriod: 'swing trade held about 2 to 8 weeks',
+      holdingPeriod: `swing trade held about ${HOLDING_PERIOD}`,
       enteredAt,
       approvedPosts: [],
       signalNotes: [],
