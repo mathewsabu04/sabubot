@@ -119,8 +119,11 @@ without Mathew asking.
 
 ## Operating notes
 
-- **Needs the Mac awake.** Collection drives a local Chrome profile, so a cloud
-  schedule hits a login wall.
+- **Needs the Mac awake.** The Claude skill's X collection drives a local Chrome
+  profile, so a cloud schedule hits a login wall. The Grok Bot agents use Grok's X
+  connector instead and can move to Grok Bot's cloud computer; check the status line in
+  `grok-bot/SETUP.md` section 6. Once moved, that copy is the only live one: don't run
+  the pipelines on the Mac.
 - **Options swing workflow trades through Robinhood, confirmed by Mathew.**
   Switched on 2026-12-09 (Mathew's go-ahead): `npm run swing -- screen` takes
   a bull call spread for a Jev BUY and a bear put spread for a Jev SELL from the

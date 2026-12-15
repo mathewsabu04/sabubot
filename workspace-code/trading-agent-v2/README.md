@@ -15,7 +15,7 @@ SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades throu
 by Mathew in the Robinhood app.
 
 Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
-on the Mac in the run folders. The agents run through the Claude Code skills or
+in the run folders. The agents run through the Claude Code skills or
 the Grok Bot agents in `grok-bot/`.
 
 ## Setup
@@ -23,7 +23,7 @@ the Grok Bot agents in `grok-bot/`.
 1. Copy `config/accounts.example.json` to the ignored `config/accounts.json` and add X handles.
 2. Log into X once in the dedicated research Chrome profile used by the shared X scraper
    (`hermes/bot/x-scrape.mjs`; the folder name is historical, it doesn't use Hermes).
-There is no Google Sheet. Approved posts are saved on the Mac in each run folder
+There is no Google Sheet. Approved posts are saved locally in each run folder
 (`outputs/runs/<run-id>/approved-posts.json` and `.tsv`), and the Analysis Agent
 reads them from there. Removed on 2026-12-10 (Mathew's call).
 
@@ -93,7 +93,8 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 > review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
 > message and his confirmation in the Robinhood app.
 
-Five Grok Bot agents run this workflow on the Mac that hosts this checkout:
+Five Grok Bot agents run this workflow in this checkout, on the Mac for now (moving it to
+Grok Bot's cloud computer is in `grok-bot/SETUP.md`, section 6):
 Trading Research, Trading Analysis, Trading Action, a read-only technical
 analysis agent that Trading Analysis asks for a chart read on every ticker in
 each run, and Jev Label, which asks TypeSafe's Jev for each ticker's label (its

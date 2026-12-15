@@ -50,9 +50,9 @@ whichever agent sent it. Keep it on.
 ## 3. Agent instructions
 
 Grok Bot has no instructions box to paste into. Each agent reads its rules from the
-matching file in this folder on your Mac (see the table above), so a change to a
-file here reaches the agent the next time it reads its rules. Nothing needs to be
-re-pasted. After a rules change, you can tell the agent to re-read its file, and ask
+matching file in this folder (see the table above), so a change to a file in the copy
+it uses reaches the agent the next time it reads its rules. Nothing needs to be
+re-pasted. If the agents run in the cloud, that copy has to be updated first (section 6). After a rules change, you can tell the agent to re-read its file, and ask
 it to say what changed.
 
 The agents' descriptions in Grok Bot are empty, so there is nothing there to update.
@@ -154,6 +154,12 @@ Change history:
   (`NEWS_STALE`) if it didn't run today or on the last trading day, instead of
   treating "nothing collected" as "no news". Yellow never sells.
 
+- **2026-12-15: the rules files no longer name the Mac folder.** Each agent works in the
+  copy of the project its rules file is in, so the same rules work on the Mac and on Grok
+  Bot's cloud computer. Jev Label takes the TypeSafe key from an environment variable if
+  one is set, otherwise from `.env` as before. The move itself is section 6; it hasn't
+  been done yet.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -163,7 +169,8 @@ this file and that it agrees with what it saved in its memory.
 **No scheduled tasks for now (Mathew's call, 2026-12-12).** Every agent runs only
 when Mathew messages it. Remove any recurring tasks the agents have in Grok Bot.
 
-To run the chain by hand (the Mac must be awake, because the CLI runs locally):
+To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
+section 6):
 
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
@@ -186,3 +193,119 @@ Analysis, closes from the Tracker Agent, and your `place <ticket-id>` messages.
 3. Pick the pinned model name from the list of models your key can use
    (`curl -s https://api.typesafe.ai/v1/models -H "Authorization: Bearer <key>"`). Use a
    versioned name, not `jev-latest`.
+
+## 6. Moving to Grok Bot's cloud computer
+
+**Status: prepared 2026-12-15, not moved yet.** Until you finish the switch below, the
+agents keep running on the Mac.
+
+Grok Bot has one cloud computer (Linux) that all your bots share, and it keeps working
+when your laptop is off. The rules files no longer name a Mac folder: each agent works
+in whichever copy of this project its rules file is in.
+
+**One live copy.** After the switch, the cloud copy is the only one you use. Nothing
+syncs the two. If the Mac also ran Research or the swing commands, the watermarks and
+trade records would split.
+
+Move when no trade is open, no order is waiting, and no agent is running.
+
+### Step 1: make two files on the Mac
+
+Run these in `workspace-code/trading-agent-v2`, on an up-to-date `main`:
+
+```bash
+mkdir -p outputs/cloud-move && git -C ../.. archive --format=tar.gz -o "$PWD/outputs/cloud-move/trading-code.tar.gz" main workspace-code/trading-agent-v2 hermes/bot/x-scrape.mjs
+```
+
+```bash
+COPYFILE_DISABLE=1 tar --no-xattrs -czf outputs/cloud-move/trading-data.tar.gz -C ../.. workspace-code/trading-agent-v2/state workspace-code/trading-agent-v2/config/accounts.json workspace-code/trading-agent-v2/outputs/runs workspace-code/trading-agent-v2/outputs/analysis-runs
+```
+
+- `trading-code.tar.gz` is the code and rules. It leaves out the wiki and your other
+  projects, and no bot needs access to your GitHub.
+- `trading-data.tar.gz` is what GitHub doesn't have: the X account list, watermarks,
+  reviewed posts, proposals, and past runs. It has no keys (`.env` is left out) and no
+  saved Robinhood replies.
+
+### Step 2: unpack them in the cloud
+
+In Grok Bot, go to Settings → Computer → Your computer → **Execution on this computer**
+and choose **Never allow**. Now no bot can run anything on the Mac by mistake.
+
+Attach both files to Research Agent with this message:
+
+> Work only on your cloud computer, never on my Mac. Make the folder /workspace/sabubot
+> and unpack trading-code.tar.gz into it, then trading-data.tar.gz. Then go to
+> /workspace/sabubot/workspace-code/trading-agent-v2, run `node -v` and `npm test`, and
+> send me both results. Change no files. If Node is missing or older than version 22,
+> stop and tell me before you install anything.
+
+All tests should pass. Grok's docs don't list `.tar.gz` among the file types they
+accept or say whether Node is installed, so this step is also the test of both.
+
+### Step 3: settings and the Jev key
+
+Ask Research Agent to create `.env` in that folder with two lines, copied from the
+Mac's `.env`: `TYPESAFE_MODEL=...` and `SWING_MAX_DEBIT_USD=...`. Neither is secret.
+
+The Jev key is secret, and every bot on the shared computer can read a file there.
+Grok's docs say never to put an API key in chat, a shell command, or a file.
+
+1. Make a separate TypeSafe key for the cloud, so you can cancel it without touching
+   the Mac's.
+2. Ask Jev Label: "I want to save a secret named TYPESAFE_API_KEY. Open the secure card
+   for it." Enter the key in the card yourself, never in the chat.
+3. Ask Jev Label: "Run `test -n "$TYPESAFE_API_KEY" && echo set || echo missing` and
+   tell me the result. Do not print the key."
+
+If it says `missing`, stop there: Grok's docs don't say how a saved secret reaches a
+command. Putting the key in the cloud `.env` would work, but goes against Grok's
+advice, so that's your call.
+
+### Step 4: point each agent at the cloud copy
+
+Send each agent this message, with its own file name from the table in section 2:
+
+> Your rules file is now
+> /workspace/sabubot/workspace-code/trading-agent-v2/grok-bot/<file>.md on your cloud
+> computer. Read it now and replace any saved memory of a folder on my Mac. Never run
+> anything on my Mac. Tell me the folder you will work in.
+
+### Step 5: test with the laptop off
+
+Shut the laptop and send these from your phone. None of them can place a trade:
+
+| Agent | Message | Good result |
+| --- | --- | --- |
+| Research Agent | `Test run: News only, and use --dry-run on finalize. Tell me any website or X account that failed.` | It finishes. A few blocked websites may show up here for the first time. |
+| TA Agent | `Read-only test: get the latest NVDA quote from Robinhood and tell me its time.` | A quote with a current time. |
+| Jev Label | `Setup check only: are TYPESAFE_API_KEY and TYPESAFE_MODEL set? Do not print the key.` | Both set. |
+
+If a test fails, you can go back: set **Execution on this computer** to **Ask every
+time** and point the agents at the Mac's rules files again. A dry run doesn't move the
+watermarks, so nothing is lost.
+
+### Step 6: switch
+
+Send Research Agent a live run from section 4. From then on the cloud copy is the real
+one, so don't run Research, Analysis, or swing commands on the Mac, including through
+Claude. Change the status line at the top of this section.
+
+### After the move
+
+- **Orders work the same way.** Trade approvals stay on, and every order still needs
+  your `place <ticket-id>` and your confirmation in the Robinhood app. Grok Bot's own
+  approval cards expire after about 30 minutes, so watch your phone during a run.
+- **Rules and code changes don't reach the cloud by themselves.** After a change is
+  merged, make a new `trading-code.tar.gz` (step 1) and ask one agent to unpack it over
+  `/workspace/sabubot` and run `npm test`. **Never send `trading-data.tar.gz` again:**
+  it would overwrite newer trade records with old ones.
+- **Back up weekly.** Ask one agent to pack `state/`, `outputs/runs/`, and
+  `outputs/analysis-runs/` into one file and send it to you.
+- **Node may disappear.** A Grok computer update removes installed apps but keeps files
+  in `/workspace`. If `npm` stops working, Node needs installing again.
+
+Grok's docs: [computer and apps](https://docs.grok.com/grok-bot/computer-and-apps),
+[bot computers](https://docs.grok.com/grok-bot/security/bot-computers),
+[secrets](https://docs.grok.com/grok-bot/vault),
+[files](https://docs.grok.com/grok-bot/files-and-results).
