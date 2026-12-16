@@ -51,7 +51,7 @@ export function snapshotOf(market) {
 /** A broker that reads the market as it is at each call, the way a fresh snapshot would. */
 export function marketBroker(market) {
   const current = () => createSnapshotBroker(snapshotOf(market), market.now);
-  const broker = { venue: 'robinhood' };
+  const broker = { venue: 'robinhood', get capturedAt() { return current().capturedAt; } };
   for (const key of ['clock', 'quotes', 'history', 'expirations', 'chain', 'optionBuyingPower', 'positions', 'orders', 'order']) {
     broker[key] = (...args) => current()[key](...args);
   }

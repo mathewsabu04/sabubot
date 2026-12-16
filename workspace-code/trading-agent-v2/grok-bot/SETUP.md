@@ -21,9 +21,8 @@ another. Every agent can reach every connector you have connected, including
 Robinhood.
 
 So the Robinhood limits for each agent are set **only by its rules file** in this
-folder. An agent with no rules file here (such as **Orchestra**) has no written
-limits at all: give it a read-only rules file or delete it. Trade approvals still
-stop any order it sends until you confirm it.
+folder. An agent with no rules file here has no written limits at all: give it one or
+delete it. With Trade approvals off, nothing else stops an order it sends.
 
 | Agent | Rules file | X | Robinhood tools its rules allow |
 | --- | --- | --- | --- |
@@ -33,6 +32,7 @@ stop any order it sends until you confirm it.
 | JEV Label | `jev.md` | no | none |
 | Action Agent | `action.md` | no | read tools, `review_option_order`, `place_option_order`, `cancel_option_order` |
 | Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
+| Orchestra | `orchestra.md` | no | none |
 
 Add Robinhood as a connector with the URL
 `https://agent.robinhood.com/mcp/trading`, then complete Robinhood's sign-in and
@@ -42,10 +42,28 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 `place_crypto_order`, `exercise_option`, `cancel_option_exercise`,
 `decline_trade_approval`).
 
-**The hard backstop is Robinhood's Trade approvals.** In the Robinhood app, turn
-**Trade approvals ON** for the agent (MCP account tab → agent → Agent Settings →
-Safety Controls). Every order then waits for your confirmation in the Robinhood app,
-whichever agent sent it. Keep it on.
+**Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
+whether you also confirm each order in the app. With it **off**, Action's order goes in
+as soon as you type `place <TICKER>` or `close <TICKER>`. Only you can change it; no
+agent can, and no agent can approve a waiting order for you.
+
+Know what you give up: with it on, Robinhood holds every order, whichever bot sent it.
+With it off, the 15-minute tickets, the $900 daily limit, the $300 cap, and your `place`
+message are only our own code and rules. A bot that makes a mistake or ignores its rules
+could still place an order with any money in the Agentic account.
+
+Do these in order:
+
+1. Tell every agent to re-read its rules file (section 3).
+2. Delete **Orchestra**, or send it: "Read grok-bot/orchestra.md in the trading-agent-v2
+   folder. Those are your rules from now on. Tell me what you may not do."
+3. Keep only money you can afford to lose in the Agentic account.
+4. In the Robinhood app: MCP account tab → your agent → Safety Controls → turn **Trade
+   approvals** off. Robinhood may still ask you to approve some trades.
+5. Place one small trade first, and check it in the Robinhood app.
+
+To go back, turn Trade approvals on again. Everything works the same, except that each
+order also waits for you in the app.
 
 ## 3. Agent instructions
 
@@ -168,6 +186,16 @@ Change history:
   its own `place <ticket-id>`. `labels.json` now lists `topPicks` instead of `topPick`.
   Analysis, Jev Label and Action: re-read your rules file before the next run.
 
+- **2026-12-16: one approval, in chat** (Mathew's call). Typing `place NVDA`,
+  `place NVDA and SNPS`, `place all`, or `close NVDA` to Action is now the only approval
+  an order needs; the Robinhood app confirmation is gone once Trade approvals is off
+  (section 2). Action passes the words to a new command, `npm run swing -- approve`,
+  which finds the matching tickets and is the only source of the fields for
+  `place_option_order`. A ticket works once and for 15 minutes. New trades are limited to
+  $900 a day. A step-up, a step-down, and a new price each need a new message. Action
+  shows all its tickets in one message and reports each order right after placing it.
+  `orchestra.md` gives Orchestra written limits. Every agent: re-read your rules file.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -191,7 +219,7 @@ Research finalizes live, so watermarks move forward and the next run starts wher
 this one ended (`research.md`). Use a dry run only when you ask for a test run.
 
 Trading Action never runs on a schedule. It acts only on proposals from Trading
-Analysis, closes from the Tracker Agent, and your `place <ticket-id>` messages.
+Analysis, closes from the Tracker Agent, and your `place <TICKER>` and `close <TICKER>` messages.
 
 ## 5. Jev key
 
@@ -301,8 +329,8 @@ Claude. Change the status line at the top of this section.
 
 ### After the move
 
-- **Orders work the same way.** Trade approvals stay on, and every order still needs
-  your `place <ticket-id>` and your confirmation in the Robinhood app. Grok Bot's own
+- **Orders work the same way.** Nothing is placed until you type `place <TICKER>` or
+  `close <TICKER>` to Action. Grok Bot's own
   approval cards expire after about 30 minutes, so watch your phone during a run.
 - **Rules and code changes don't reach the cloud by themselves.** After a change is
   merged, make a new `trading-code.tar.gz` (step 1) and ask one agent to unpack it over

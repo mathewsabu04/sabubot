@@ -124,16 +124,18 @@ without Mathew asking.
   connector instead and can move to Grok Bot's cloud computer; check the status line in
   `grok-bot/SETUP.md` section 6. Once moved, that copy is the only live one: don't run
   the pipelines on the Mac.
-- **Options swing workflow trades through Robinhood, confirmed by Mathew.**
+- **Options swing workflow trades through Robinhood, approved by Mathew in chat.**
   Switched on 2026-12-09 (Mathew's go-ahead): `npm run swing -- screen` takes
   a bull call spread for a Jev BUY and a bear put spread for a Jev SELL from the
   saved `jev/labels.json` (debit spreads only since 2026-12-13), and refuses
   NO_ACTION, a missing label, or one under the 0.6 gate. The Grok Bot Trading
   Action agent places two-leg spread orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
-  `place <ticket-id>` and then confirms the order in the Robinhood app (Trade
-  approvals on). The CLI only validates Robinhood snapshots and builds tickets;
-  it cannot place orders. Claude never places, confirms, or approves an order,
+  `place <TICKER>` (or `close <TICKER>` to sell). Since 2026-12-16 that message is the
+  only approval (Mathew's call: Robinhood's Trade approvals off, his to switch).
+  `npm run swing -- approve` matches it to one ticket under 15 minutes old and caps new
+  trades at $900 a day. The CLI only validates Robinhood snapshots, builds tickets, and
+  checks approvals; it cannot place orders. Claude never places, confirms, or approves an order,
   and never connects a broker to itself. Agent instructions live in
   `workspace-code/trading-agent-v2/grok-bot/`.
 - **Roster and sources are human-curated.** Don't add or drop X accounts in
