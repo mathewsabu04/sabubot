@@ -13,6 +13,8 @@ import { LABEL_QUESTION } from './tracker.mjs';
 
 const DAY = 86_400_000;
 export const NEWS_WINDOW_DAYS = 14;
+/** How many of Jev's strongest BUY or SELL labels get a spread. */
+export const TOP_PICKS = 3;
 const LABELS = ['BUY', 'SELL', 'NO_ACTION'];
 
 async function list(path) {
@@ -131,21 +133,22 @@ export async function buildJevLabels({ root, runId }) {
   }
   const result = { analysisRunId: runId, model, closeCallLine: JEV_GATE, holdingPeriod: HOLDING_PERIOD,
     newsWindowDays: NEWS_WINDOW_DAYS, labels };
-  result.topPick = topPicks(result);
+  result.topPicks = topPicks(result);
   await writeJsonAtomic(join(runDir, 'jev/labels.json'), result);
   return result;
 }
 
 /**
- * Jev's top pick for a run: the BUY or SELL ticker (past the close-call line) with the
- * highest probability for its label. Ties are all returned; Mathew picks between them.
+ * Jev's top picks for a run, best first: the three BUY or SELL tickers (past the close-call
+ * line) with the highest probability for their label. Fewer than three are returned as they
+ * are, never filled with a NO_ACTION; a tie for third place is kept, so Mathew picks.
  */
 export function topPicks(labels) {
   const eligible = (labels?.labels ?? [])
     .filter(entry => (entry.finalLabel === 'BUY' || entry.finalLabel === 'SELL') && entry.closeCall !== true)
     .map(entry => ({ ticker: entry.ticker, label: entry.finalLabel, probability: Number(entry.probabilities?.[entry.finalLabel]) }))
-    .filter(entry => Number.isFinite(entry.probability));
-  if (!eligible.length) return [];
-  const best = Math.max(...eligible.map(entry => entry.probability));
-  return eligible.filter(entry => entry.probability === best);
+    .filter(entry => Number.isFinite(entry.probability))
+    .sort((a, b) => b.probability - a.probability);
+  const cutoff = eligible[TOP_PICKS - 1]?.probability ?? -Infinity;
+  return eligible.filter(entry => entry.probability >= cutoff);
 }

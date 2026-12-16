@@ -64,10 +64,7 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
   assert.equal(call.feed, `Robinhood, quote as of ${asOf}`);
   assert.equal(call.strategy, 'bull_call_spread');
   assert.deepEqual([call.candidates[0].long.contract.slice(-9), call.candidates[0].short.contract.slice(-9)], ['C00100000', 'C00105000']);
-  await assert.rejects(run('screen', RUN, 'SELLX', '--snapshot', snapshotPath), /only Jev's top pick is screened \(BUYX BUY 0.75\)/);
-  const sellOnTop = { ...labels, labels: labels.labels.map(item => item.ticker === 'SELLX'
-    ? entry('SELLX', 'SELL', { BUY: 0, SELL: 0.8, NO_ACTION: 0.2 }) : item) };
-  await writeFile(join(runDir, 'jev/labels.json'), JSON.stringify(sellOnTop));
+  // SELLX has a lower probability than BUYX but is still a top-three pick, so it gets its own spread.
   const put = JSON.parse((await run('screen', RUN, 'SELLX', '--snapshot', snapshotPath)).stdout);
   assert.equal(put.type, 'put');
   assert.equal(put.strategy, 'bear_put_spread');

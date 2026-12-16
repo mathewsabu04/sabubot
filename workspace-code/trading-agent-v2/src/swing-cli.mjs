@@ -4,7 +4,7 @@ import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
 import { jevDirection } from './swing/jev.mjs';
-import { buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
+import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
@@ -91,8 +91,8 @@ async function main() {
       const top = labels ? topPicks(labels) : [];
       return {
         analysisRunId: id,
-        topPick: top.length ? top : null,
-        note: top.length ? `Screen only the top pick: ${top.map(item => `${item.ticker} ${item.label} ${item.probability}`).join(', ')}`
+        topPicks: top,
+        note: top.length ? `Screen every top pick, and only these: ${top.map(item => `${item.ticker} ${item.label} ${item.probability}`).join(', ')}`
           : labels ? 'No BUY or SELL past the close-call line; nothing to screen' : 'No Jev labels yet; do not screen',
         tickers: (report.summaries ?? []).map(item => ({
           ticker: item.ticker,
@@ -130,7 +130,7 @@ async function main() {
       if (!direction) throw new Error(`No screen for ${ticker}: Jev label is NO_ACTION`);
       const top = topPicks(labels);
       if (!top.some(pick => pick.ticker === ticker)) {
-        throw new Error(`No screen for ${ticker}: only Jev's top pick is screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
+        throw new Error(`No screen for ${ticker}: only Jev's top ${TOP_PICKS} picks are screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
       }
       const result = await screenSpreads({ broker: await broker(), report, summary, type: direction });
       await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);

@@ -22,7 +22,7 @@ needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
 
 > Research → Analysis (Signal, Summary; **no label**) → chart read for **every
 > ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
-> agent sends Mathew and Analysis the labels → Analysis screens the top pick (a BUY as a
+> agent sends Mathew and Analysis the labels → Analysis screens the top three picks (a BUY as a
 > bull call spread, a SELL as a bear put spread) from a Robinhood snapshot (`--snapshot outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`),
 > saves proposals whose `feed` names Robinhood and the quote time, and sends them to **Action** for review and
 > ticket prep only. NO_ACTION tickers get no proposal. Snapshots are built by code from raw Robinhood replies.

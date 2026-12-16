@@ -85,11 +85,11 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 > reads `jev/labels.json` for that run: BUY screens **bull call spreads**, SELL screens
 > **bear put spreads** (debit spreads only since 2026-12-13; no single calls or puts),
 > and it refuses NO_ACTION, a missing label, one under the 0.6 gate, or any ticker that
-> is not Jev's **top pick** (the BUY or SELL ticker with the highest probability for its
-> label; ties are all allowed). Every command that reads market data needs a
+> is not one of Jev's **top three picks** (the BUY or SELL tickers with the highest
+> probability for their label; a tie for third keeps both). Every command that reads market data needs a
 > `--snapshot` built by code from raw Robinhood replies; there is no other data source.
 > `npm run swing -- directions <analysis-run-id>` is read-only and lists each
-> ticker's signals, the direction Jev's label gives, and the top pick. Proposals go to Action for
+> ticker's signals, the direction Jev's label gives, and the top picks. Proposals go to Action for
 > review and ticket prep only; no order is placed without Mathew's `place <ticket-id>`
 > message and his confirmation in the Robinhood app.
 
@@ -161,13 +161,14 @@ place orders.
    ```sh
    npm run swing -- jev-request <analysis-run-id>   # one request per ticker: 14-day news, chart read, fixed question
    # Jev Label sends each jev/<TICKER>-request.json and saves jev/<TICKER>-response.json
-   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call rule, labels.json, top pick
+   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call rule, labels.json, top picks
    ```
 
-   Jev Label sends you and Analysis the labels and the top pick. Analysis captures
-   a Robinhood snapshot for the **top pick only**, quoting only strikes within 10%
-   of the stock price, and screens it (the direction comes from the label; other
-   tickers are not screened).
+   Jev Label sends you and Analysis the labels and the top picks. Analysis captures
+   a Robinhood snapshot for **each of the top three picks**, quoting only strikes
+   within 10% of the stock price, and finds a spread for each (the direction comes
+   from the label; other tickers are not screened). There can be fewer than three,
+   because only BUY and SELL labels past the 0.6 line count.
    Both commands require that snapshot. The CLI prices each leg's bid, ask, open
    interest, volume, Greeks, and `asOf` from the file. A missing file, or a missing
    or stale quote, is a `BLOCKED` error.
