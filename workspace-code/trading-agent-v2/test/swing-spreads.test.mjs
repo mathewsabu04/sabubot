@@ -144,7 +144,7 @@ test('an entry ticket is one two-leg debit order at the midpoint, in Robinhood\'
         ],
         direction: 'debit', type: 'limit', quantity: '1', price: '2.00', time_in_force: 'gfd', market_hours: 'regular_hours'
       });
-      assert.deepEqual(entry.robinhoodPlace, { ...entry.robinhoodOrder, ref_id: entry.id });
+      assert.equal(entry.robinhoodPlace, undefined, 'the fields for placing come only from approve');
       assert.deepEqual([entry.limit, entry.maxLimit, entry.estimatedAmount, entry.strategy], [2, 2.2, 200, plan.strategy]);
       assert.deepEqual(entry.contracts, { long: market.long, short: market.short });
       assert.equal((await orderStatus({ dir, broker: marketBroker(market), ticket: entry })).status, 'NOT_RECORDED');
@@ -228,7 +228,7 @@ test('an unfilled entry gets one step-up, halfway to the natural ask, only after
     market.orders[0].status = 'cancelled';
     const second = await ticket(dir, market, plan, 'buy_to_open', { retry: true });
     assert.deepEqual([second.limit, second.retryOf, second.robinhoodOrder.price], [2.1, first.id, '2.10']);
-    assert.equal(second.robinhoodPlace.ref_id, second.id, 'the step-up is a new order with its own ref_id');
+    assert.notEqual(second.id, first.id, 'the step-up is a new ticket that needs its own approval');
     assert.deepEqual(await recordRobinhoodOrder({ dir, ticket: second, orderId: 'o2' }),
       { ticketId: second.id, orderId: 'o2', recorded: true, replaced: 'o1' });
     const attempt = JSON.parse(await readFile(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'utf8'));
@@ -269,7 +269,7 @@ test('an unfilled close steps down once to the natural bid, and a new close can 
     assert.match(position.quoteNote, /last close order c1 ended canceled with nothing filled/);
     const second = await close(true);
     assert.deepEqual([second.limit, second.robinhoodOrder.price, second.retryOf], [2.9, '2.90', first.id]);
-    assert.equal(second.robinhoodPlace.ref_id, second.id);
+    assert.notEqual(second.id, first.id);
     assert.deepEqual(await recordRobinhoodOrder({ dir, ticket: second, orderId: 'c2' }),
       { ticketId: second.id, orderId: 'c2', recorded: true, replaced: 'c1' });
 

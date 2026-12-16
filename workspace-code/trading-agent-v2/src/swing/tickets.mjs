@@ -2,14 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
+import { TICKET_LIFE_MINUTES, clockTime } from './approvals.mjs';
 import {
   CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, isSpreadPlan, legContracts,
   midLimit, spreadQuote, underlyingPrice
 } from './plans.mjs';
 
 /**
- * Order tickets for debit spreads. A ticket holds the exact arguments for the Action agent's
- * Robinhood MCP calls; this code never places, confirms, or cancels an order.
+ * Order tickets for debit spreads. A ticket holds the exact arguments for Robinhood's order
+ * review and expires after 15 minutes; the arguments for placing it come only from approvals.mjs,
+ * after Mathew's "place" or "close" message. This code never places, confirms, or cancels an order.
  */
 
 const ACTIVE = new Set(['pending', 'open', 'partially_filled', 'pending_cancel', 'pending_replace']);
@@ -166,8 +168,8 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
   }
   const id = randomUUID().replaceAll('-', '');
   // Exact arguments for the Action agent's Robinhood MCP calls, in the tools' own field names.
-  // review_option_order takes robinhoodOrder. place_option_order takes robinhoodPlace: the same
-  // fields plus ref_id (the ticket ID), so Robinhood never places the same ticket twice.
+  // review_option_order takes robinhoodOrder. The fields for place_option_order come from the
+  // approve command (approvals.mjs), once Mathew approves this ticket.
   const robinhoodOrder = {
     legs: [
       { option_id: String(plan.legs.long.instrumentId), side: opening ? 'buy' : 'sell',
@@ -178,12 +180,15 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
     direction: opening ? 'debit' : 'credit',
     type: 'limit', quantity: '1', price: limit.toFixed(2), time_in_force: 'gfd', market_hours: 'regular_hours'
   };
+  const expiresAt = now + TICKET_LIFE_MINUTES * 60_000;
   const ticket = {
     id, proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, side, quantity: 1,
     contracts: { long: plan.legs.long.contract, short: plan.legs.short.contract },
     limit, ...extra, quote, estimatedAmount: Math.round(limit * 100),
-    exitDate: plan.exitDate, invalidation: plan.invalidation, createdAt: new Date(now).toISOString(),
-    environment: 'robinhood-live', robinhoodOrder, robinhoodPlace: { ...robinhoodOrder, ref_id: id }
+    exitDate: plan.exitDate, invalidation: plan.invalidation, snapshotAt: new Date(broker.capturedAt).toISOString(),
+    createdAt: new Date(now).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
+    approval: { mathewTypes: `${opening ? 'place' : 'close'} ${plan.ticker}`, before: clockTime(expiresAt) },
+    environment: 'robinhood-live', robinhoodOrder
   };
   await writeJsonAtomic(join(dir, `ticket-${ticket.id}.json`), ticket);
   return ticket;

@@ -16,7 +16,8 @@ the chart read from the existing **technical analysis agent** in Grok Bot.
 
 The label stays decision-support. Jev never picks the contract, exit date,
 invalidation price, size or timing, and never touches Robinhood. Every order still
-needs Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
+needs Mathew's typed `place <TICKER>` to Trading Action (the only approval since
+2026-12-16; before that he also confirmed each order in the Robinhood app).
 
 ## Today (updated 2026-12-03)
 
@@ -33,7 +34,7 @@ BUY screens a bull call spread, a final SELL a bear put spread, and NO_ACTION, a
 another run, or one under the 0.6 gate is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
 It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
-Orders still need Mathew's `place <ticket-id>` and his confirmation in the Robinhood app.
+Orders still need Mathew's typed `place <TICKER>`.
 
 The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept
 for comparison. Reports carry no BUY / SELL / NO ACTION label, nothing
@@ -79,8 +80,8 @@ longer applies; shadow mode would compare Jev against later price moves only.
     screen needs; then proposal and hand-off to Action, unchanged.
 
 ### Trading Action (no change)
-12. Ticket → Robinhood review → Mathew types `place <ticket-id>` → Mathew confirms
-    in the Robinhood app → exit checks → weekly journal.
+12. Ticket → Robinhood review → Mathew types `place <TICKER>` → the order goes in →
+    exit checks → weekly journal.
 13. **Not built:** the weekly journal adds Jev's label, all three probabilities, whether
     the close-call rule applied, and the chart lean, so it shows over time whether
     Jev's calls hold up.

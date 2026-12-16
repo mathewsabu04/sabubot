@@ -81,7 +81,7 @@ export function validateSnapshot(snapshot, now = Date.now()) {
 }
 
 export function createSnapshotBroker(snapshot, now = Date.now()) {
-  validateSnapshot(snapshot, now);
+  const capturedAt = validateSnapshot(snapshot, now);
   const quotes = (snapshot.quotes ?? []).map(quote => ({
     symbol: String(quote.symbol).toUpperCase(), last: number(quote.last, 'stock last price'), trade_date: time(quote.asOf)
   }));
@@ -109,6 +109,7 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
 
   return {
     venue: 'robinhood',
+    capturedAt,
     clock: async () => ({ state: snapshot.marketOpen === true ? 'open' : 'closed' }),
     quotes: async symbols => {
       const wanted = new Set(String(symbols).split(','));

@@ -6,6 +6,7 @@ import { legContracts, planSpread, repriceSpread, screenSpreads } from './swing/
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
+import { approveTickets } from './swing/approvals.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
@@ -154,6 +155,9 @@ async function main() {
       return buildTicket({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
         side: kind.startsWith('close') ? 'sell_to_close' : 'buy_to_open', retry: kind.endsWith('-retry') });
     }
+    case 'approve':
+      // Mathew's typed "place NVDA" or "close NVDA": finds the one ticket it means and returns its order fields.
+      return approveTickets({ dir, action: id, names: args });
     case 'order-status':
       return orderStatus({ dir, broker: await broker(), ticket: await loadTicket(id) });
     case 'record-order':
@@ -272,7 +276,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
   }
 }
 
