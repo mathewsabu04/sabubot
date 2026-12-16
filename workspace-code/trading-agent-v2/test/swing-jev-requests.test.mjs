@@ -71,7 +71,7 @@ test('jev-request builds each ticker request from the 14-day window, exactly as 
   }
 });
 
-test('jev-labels applies the 0.6 close-call rule, names the top pick, and refuses a missing response', async () => {
+test('jev-labels applies the 0.6 close-call rule, names the top picks, and refuses a missing response', async () => {
   const { root, runDir } = await workspace();
   try {
     await buildJevRequests({ root, runId: NOW, model: 'jev-1.14.0' });
@@ -83,7 +83,7 @@ test('jev-labels applies the 0.6 close-call rule, names the top pick, and refuse
     assert.deepEqual(labels.labels.map(item => [item.ticker, item.jevChoice, item.closeCall, item.finalLabel, item.postsUsed]),
       [['NVDA', 'BUY', false, 'BUY', 2], ['AMD', 'SELL', true, 'NO_ACTION', 1]]);
     assert.equal(labels.labels[0].oldestPostAt, '2026-11-30T12:00:00Z');
-    assert.deepEqual(labels.topPick, [{ ticker: 'NVDA', label: 'BUY', probability: 0.72 }]);
+    assert.deepEqual(labels.topPicks, [{ ticker: 'NVDA', label: 'BUY', probability: 0.72 }]);
     assert.deepEqual(await readJson(join(runDir, 'jev/labels.json')), labels);
     await assert.rejects(buildJevRequests({ root, runId: NOW, model: 'jev-1.14.0' }), /already has Jev labels/);
   } finally {
@@ -91,30 +91,38 @@ test('jev-labels applies the 0.6 close-call rule, names the top pick, and refuse
   }
 });
 
-test('top pick is the highest BUY or SELL probability; ties are all kept; close calls never count', () => {
+test('top picks are the three highest BUY or SELL probabilities; a tie for third is kept; close calls never count', () => {
   const entry = (ticker, finalLabel, probabilities, closeCall = false) => ({ ticker, finalLabel, probabilities, closeCall });
-  assert.deepEqual(topPicks({ labels: [
-    entry('NVDA', 'BUY', { BUY: 0.7 }), entry('AMD', 'SELL', { SELL: 0.81 }), entry('TSM', 'NO_ACTION', { NO_ACTION: 0.95 })
-  ] }), [{ ticker: 'AMD', label: 'SELL', probability: 0.81 }]);
-  assert.deepEqual(topPicks({ labels: [entry('NVDA', 'BUY', { BUY: 0.7 }), entry('AMD', 'BUY', { BUY: 0.7 })] }).map(item => item.ticker), ['NVDA', 'AMD']);
+  const tickers = (...labels) => topPicks({ labels }).map(item => item.ticker);
+  const four = [entry('ORCL', 'SELL', { SELL: 0.62 }), entry('NVDA', 'BUY', { BUY: 0.7 }), entry('AMD', 'SELL', { SELL: 0.81 }), entry('SNPS', 'BUY', { BUY: 0.68 })];
+  assert.deepEqual(topPicks({ labels: [...four, entry('TSM', 'NO_ACTION', { NO_ACTION: 0.95 })] }), [
+    { ticker: 'AMD', label: 'SELL', probability: 0.81 },
+    { ticker: 'NVDA', label: 'BUY', probability: 0.7 },
+    { ticker: 'SNPS', label: 'BUY', probability: 0.68 }
+  ], 'best first, and the fourth is left out');
+  assert.deepEqual(tickers(...four, entry('AVGO', 'BUY', { BUY: 0.68 })), ['AMD', 'NVDA', 'SNPS', 'AVGO'], 'a tie for third keeps both');
+  assert.deepEqual(tickers(four[1], entry('TSM', 'NO_ACTION', { NO_ACTION: 0.95 })), ['NVDA'], 'fewer than three are never filled in');
   assert.deepEqual(topPicks({ labels: [entry('AMD', 'NO_ACTION', { SELL: 0.55 }, true)] }), []);
 });
 
-test('the swing screen refuses any ticker that is not Jev\'s top pick', async () => {
+test('the swing screen takes each of Jev\'s top three picks and refuses the fourth', async () => {
   const root = await mkdtemp(join(tmpdir(), 'jev-top-'));
   try {
     const runDir = join(root, 'outputs/analysis-runs', NOW);
     await writeJsonAtomic(join(runDir, 'analysis-report.json'), { run_id: NOW, source: { run_id: 'r' },
-      summaries: [{ ticker: 'NVDA' }, { ticker: 'AMD' }] });
+      summaries: ['NVDA', 'AMD', 'SNPS', 'ORCL'].map(ticker => ({ ticker })) });
     const label = (ticker, finalLabel, probability) => ({ ticker, jevChoice: finalLabel, finalLabel, closeCall: false,
       probabilities: { BUY: 0, SELL: 0, NO_ACTION: 1 - probability, [finalLabel]: probability } });
     await writeJsonAtomic(join(runDir, 'jev/labels.json'), { analysisRunId: NOW, closeCallLine: 0.6,
-      labels: [label('NVDA', 'BUY', 0.72), label('AMD', 'SELL', 0.65)] });
-    const refused = await run(process.execPath, [cli, 'screen', NOW, 'AMD'], { cwd: root }).catch(error => error);
-    assert.match(refused.stderr, /only Jev's top pick is screened \(NVDA BUY 0.72\)/);
+      labels: [label('NVDA', 'BUY', 0.72), label('AMD', 'SELL', 0.65), label('SNPS', 'BUY', 0.7), label('ORCL', 'SELL', 0.61)] });
+    const screen = async ticker => (await run(process.execPath, [cli, 'screen', NOW, ticker], { cwd: root }).catch(error => error)).stderr;
+    assert.match(await screen('ORCL'), /only Jev's top 3 picks are screened \(NVDA BUY 0.72, SNPS BUY 0.7, AMD SELL 0.65\)/);
+    for (const ticker of ['NVDA', 'SNPS', 'AMD']) {
+      assert.match(await screen(ticker), /^BLOCKED: Robinhood quote data is missing/, `${ticker} passes the top-three check and only needs a snapshot`);
+    }
     const directions = JSON.parse((await run(process.execPath, [cli, 'directions', NOW], { cwd: root })).stdout);
-    assert.deepEqual(directions.topPick, [{ ticker: 'NVDA', label: 'BUY', probability: 0.72 }]);
-    assert.deepEqual(directions.tickers.map(item => [item.ticker, item.top]), [['NVDA', true], ['AMD', false]]);
+    assert.deepEqual(directions.topPicks.map(pick => pick.ticker), ['NVDA', 'SNPS', 'AMD']);
+    assert.deepEqual(directions.tickers.map(item => [item.ticker, item.top]), [['NVDA', true], ['AMD', true], ['SNPS', true], ['ORCL', false]]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

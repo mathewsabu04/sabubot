@@ -160,6 +160,14 @@ Change history:
   one is set, otherwise from `.env` as before. The move itself is section 6; it hasn't
   been done yet.
 
+- **2026-12-16: the top three picks, not just one** (Mathew's call). Analysis now finds a
+  spread for each of Jev's three highest BUY or SELL probabilities and sends Action up to
+  three proposals (more only after a tie for third). The 0.6 line still applies, so a run
+  can have fewer than three. A pick with no spread that passes is reported with its
+  reason, never replaced by a fourth ticker. Each order still costs at most $300 and needs
+  its own `place <ticket-id>`. `labels.json` now lists `topPicks` instead of `topPick`.
+  Analysis, Jev Label and Action: re-read your rules file before the next run.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
