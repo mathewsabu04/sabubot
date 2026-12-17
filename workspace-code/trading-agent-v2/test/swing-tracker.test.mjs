@@ -23,7 +23,8 @@ function jevFiles(plan, now, { probabilities = { BUY: 0.72, SELL: 0.05, NO_ACTIO
 }
 
 // A code-built chart read (numbers checked against Robinhood before the review): support 95 under a 100 close.
-const goodChart = now => ({ asOf: new Date(now).toISOString(), lean: 'bullish', price: 99, priorClose: 100, support: [95, 90], resistance: [110] });
+const goodChart = now => ({ asOf: new Date(now).toISOString(), capturedAt: new Date(now).toISOString(), lean: 'bullish',
+  price: 99, priorClose: 100, support: [95, 90], resistance: [110] });
 
 test('spread math: model value, implied volatility round trip, and recovery depends on time left', () => {
   const value = optionValue({ type: 'call', spot: 100, strike: 100, years: 1, vol: 0.2, rate: 0.04 });
@@ -131,8 +132,16 @@ test('stop review holds only when recovery, Jev, news, and chart all pass, then 
     assert.equal(decide(jevFiles(plan, market.now, { badNews: 0.5 })).decision, 'SELL', 'unsettled bad news sells');
     assert.deepEqual(['swingLean', 'keyLevel', 'keyLevelHolds'].map(key => decide().checks.chart[key]), ['bullish', 95, true]);
     assert.equal(decide({ chart: { ...goodChart(market.now), lean: 'neutral' } }).decision, 'SELL');
-    assert.equal(decide({ chart: { ...goodChart(market.now), price: 94 } }).decision, 'SELL', 'support 95 broken by more than 0.5%');
-    assert.equal(decide({ chart: { ...goodChart(market.now), price: 94.6 } }).decision, 'HOLD', 'within 0.5% of support still holds');
+    // The key level is checked against today's fresh stock price, not the price when the chart was made.
+    assert.equal(position.spot, 97);
+    const dropped = decide({ position: { ...position, spot: 94 } });
+    assert.deepEqual([dropped.decision, dropped.checks.chart.price], ['SELL', 94], 'chart made at 99, stock now 94: support 95 broken');
+    assert.match(dropped.checks.chart.reason, /today's price 94 is more than 0.5% through the key support level 95/);
+    assert.equal(decide({ position: { ...position, spot: 94.6 } }).decision, 'HOLD', 'within 0.5% of support still holds');
+    assert.equal(decide({ chart: { ...goodChart(market.now), price: 94 } }).decision, 'HOLD', "the chart's own price doesn't decide");
+    const noSpot = decide({ position: { ...position, spot: null } });
+    assert.deepEqual([noSpot.decision, noSpot.checks.chart.keyLevelHolds], ['SELL', false]);
+    assert.match(noSpot.checks.chart.reason, /no fresh stock price/);
     assert.equal(decide({ chart: { ...goodChart(market.now), support: [] } }).decision, 'SELL', 'no support line to hold');
     const rejected = decide({ chart: { rejected: 'numbers differ' } });
     assert.deepEqual([rejected.decision, rejected.checks.chart.reason], ['SELL', "Chart read failed its check against Robinhood's data: numbers differ"]);
@@ -145,6 +154,9 @@ test('stop review holds only when recovery, Jev, news, and chart all pass, then 
     const stale = jevFiles(plan, market.now - 2 * 86_400_000);
     assert.equal(decide(stale).decision, 'SELL');
     assert.equal(decide({ chart: { ...goodChart(market.now - 2 * 86_400_000) } }).decision, 'SELL');
+    // Age is when the chart was made: a Monday-morning read of Friday's close (asOf 3 days back) is fresh.
+    assert.equal(decide({ chart: { ...goodChart(market.now), asOf: new Date(market.now - 3 * 86_400_000).toISOString() } }).decision, 'HOLD');
+    assert.match(decide({ chart: { ...goodChart(market.now), capturedAt: undefined } }).checks.chart.reason, /made more than a day ago/);
 
     const hold = decide();
     await writeJsonAtomic(join(stopReviewDir(dir, plan.id), 'decision.json'), hold);

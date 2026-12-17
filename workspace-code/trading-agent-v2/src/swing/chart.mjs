@@ -12,9 +12,21 @@
  * highs and lows. TA Agent adds only words: the pattern, the swing lean and why, and a short-term
  * note. Every reader rebuilds the numbers from the same replies and refuses a read whose numbers
  * differ (verifiedChartRead), so no number in a chart read is ever typed by an agent.
+ *
+ * Every read carries the CHART_VERSION of the code that built it. A read from older chart code is
+ * refused as outdated (not as edited), so a reader can ask for a fresh read instead of treating
+ * it as tampered with.
  */
 import { capturePath, easternDate, marketOpenAt, readRawCapture, records } from './robinhood-raw.mjs';
 import { emaSeries, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
+
+/**
+ * Bump this whenever a change here, in chart-math.mjs, or in the NYSE calendar can change any
+ * number or note of a chart read. Reads with no version (the first code-built ones) are version 1.
+ * test/swing-chart.test.mjs pins the numbers for each version and fails until it is bumped.
+ */
+export const CHART_VERSION = 2;
+export const OUTDATED = 'CHART_OUTDATED';
 
 export const LEANS = Object.freeze(['bullish', 'bearish', 'neutral']);
 export const TINY_GAP_PCT = 0.5;
@@ -26,7 +38,7 @@ const TICKER = /^[A-Z][A-Z0-9]{0,9}$/;
 
 /** The fields code computes. Verification compares exactly these against a fresh rebuild. */
 export const NUMBER_FIELDS = Object.freeze([
-  'ticker', 'asOf', 'rawCapture', 'computedBy', 'price', 'priorClose', 'changePct',
+  'ticker', 'asOf', 'capturedAt', 'rawCapture', 'computedBy', 'chartVersion', 'price', 'priorClose', 'changePct',
   'ema9vs20', 'rsi', 'volume', 'support', 'resistance', 'swings', 'history', 'dataNotes'
 ]);
 
@@ -86,9 +98,17 @@ function seriesOf(files, ticker) {
   return { daily: sorted(series.day), hourly: sorted(series.hour) };
 }
 
-/** The regular-session last trade (not after-hours), so the chart uses the same prices as the bars. */
+/** Times in a Robinhood quote that move while the market is quiet too (bid, ask, after-hours trades). */
+const QUOTE_TIMES = ['venue_last_trade_time', 'venue_last_non_reg_trade_time', 'venue_bid_time', 'venue_ask_time', 'updated_at'];
+
+/**
+ * The regular-session last trade (not after-hours), so the chart uses the same prices as the
+ * bars, and `capturedAt`: the latest time anywhere in the quote, which is about when TA saved the
+ * replies. A quote saved at 9 AM Monday has `asOf` Friday 4 PM but `capturedAt` Monday morning.
+ */
 function quoteOf(files, ticker) {
   let found = null;
+  let latest = -Infinity;
   for (const { name, data } of files.filter(file => file.tool === 'get_equity_quotes')) {
     for (const raw of records(data)) {
       const q = raw?.quote && typeof raw.quote === 'object' ? { ...raw, ...raw.quote } : raw;
@@ -99,10 +119,14 @@ function quoteOf(files, ticker) {
         throw new Error(`${name}: ${ticker} quote has no last_trade_price with a time`);
       }
       if (!found || Date.parse(at) > Date.parse(found.asOf)) found = { price, asOf: String(at) };
+      for (const field of QUOTE_TIMES) {
+        const time = blank(q[field]) ? NaN : Date.parse(q[field]);
+        if (Number.isFinite(time)) latest = Math.max(latest, time);
+      }
     }
   }
   if (!found) throw new Error(`No get_equity_quotes reply for ${ticker} in the capture; save it with the bars`);
-  return found;
+  return { ...found, capturedAt: new Date(latest).toISOString() };
 }
 
 // ---- The numbers ----
@@ -202,7 +226,7 @@ function volumeOf({ prior, daily, hourly, today, asOf }) {
 export function chartNumbers({ files, ticker, captureId }) {
   const { daily, hourly } = seriesOf(files, ticker);
   if (!daily.length) throw new Error(`No daily get_equity_historicals bars for ${ticker} in the capture (interval day, about 400 days back)`);
-  const { price, asOf } = quoteOf(files, ticker);
+  const { price, asOf, capturedAt } = quoteOf(files, ticker);
   const today = easternDate(Date.parse(asOf));
   const prior = daily.filter(bar => bar.date < today);
   if (!prior.length) throw new Error(`The daily bars for ${ticker} have no session before ${today}`);
@@ -234,7 +258,7 @@ export function chartNumbers({ files, ticker, captureId }) {
   if (volume.session !== today) dataNotes.push(`No volume for ${today} yet; volume is for ${volume.session}`);
 
   return {
-    ticker, asOf, rawCapture: captureId, computedBy: 'code',
+    ticker, asOf, capturedAt, rawCapture: captureId, computedBy: 'code', chartVersion: CHART_VERSION,
     price, priorClose, changePct: round((price / priorClose - 1) * 100),
     ema9vs20,
     rsi: {
@@ -284,16 +308,47 @@ const numbersOf = read => JSON.stringify(NUMBER_FIELDS.map(key => read?.[key] ??
 /**
  * Every chart read must come from code: rebuild its numbers from the capture it names and
  * refuse it if any number differs, if it is for another ticker, or if its lean is not valid.
+ * A read from older chart code is refused with `error.code` OUTDATED before any rebuild.
  */
 export async function verifiedChartRead({ root, read, ticker = read?.ticker }) {
   if (!read || typeof read !== 'object' || read.computedBy !== 'code' || !SAFE_ID.test(read.rawCapture ?? '')) {
     throw new Error('This chart read was not built by code from saved Robinhood replies. Rebuild it with npm run swing -- chart <capture-id> <TICKER> --for ...');
   }
   if (read.ticker !== ticker) throw new Error(`This chart read is for ${read.ticker}, not ${ticker}`);
+  const version = read.chartVersion ?? 1;
+  if (version !== CHART_VERSION) {
+    const error = new Error(`The ${read.ticker} chart read was built by older chart code (version ${version}, now ${CHART_VERSION}); ask TA Agent to save it again with npm run swing -- chart ${read.rawCapture} ${read.ticker} --for ...`);
+    error.code = OUTDATED;
+    throw error;
+  }
   const rebuilt = await chartFromCapture({ root, captureId: read.rawCapture, ticker: read.ticker });
   if (numbersOf(rebuilt) !== numbersOf(read)) {
     throw new Error(`The ${read.ticker} chart read's numbers don't match the Robinhood replies in outputs/robinhood-raw/${read.rawCapture}; rebuild it with npm run swing -- chart ${read.rawCapture} ${read.ticker} --for ...`);
   }
   if (!LEANS.includes(read.lean)) throw new Error(`The ${read.ticker} chart read has no valid swing lean`);
+  return read;
+}
+
+/**
+ * The chart read a stop review decides with. It must be the same read that Jev's stop-review
+ * request carries, so Jev and the decision see the same chart. Returns null when no read is
+ * saved, and `{ rejected }` when its numbers fail the check (the review then sells). Throws, so
+ * no decision is written, when the read is from older chart code or differs from the one in
+ * Jev's request (a read saved after the request, or one Jev never saw).
+ */
+export async function stopReviewChart({ root, saved, request, ticker }) {
+  if (!saved) return null;
+  let read;
+  try {
+    read = await verifiedChartRead({ root, read: saved, ticker });
+  } catch (error) {
+    if (error.code === OUTDATED) {
+      throw new Error(`${error.message}; then run stop-request again and have Jev Label resend it. No decision was written.`);
+    }
+    return { rejected: error.message };
+  }
+  if (request && JSON.stringify(request.state?.chartRead) !== JSON.stringify(read)) {
+    throw new Error("The chart read is not the one in Jev's stop-review request (it was saved after the request, or Jev never saw it). Run stop-request again and have Jev Label resend it, then run stop-review. No decision was written.");
+  }
   return read;
 }
