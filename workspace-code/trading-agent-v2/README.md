@@ -189,7 +189,7 @@ place orders.
    midpoint. One spread is worth at most the strike width times 100, and its cost,
    paid up front, is the most it can lose.
 
-   Screening keeps standard contracts 45–80 days to expiration with a bid–ask gap
+   Screening keeps standard contracts 35–60 days to expiration with a bid–ask gap
    at most **10%** of each leg's midpoint and open interest ≥ 100 or volume ≥ 10, and
    requires quotes under 30 minutes old. It pairs a long leg among the three strikes
    nearest the stock price with every short leg further out (higher for calls, lower
@@ -432,7 +432,7 @@ holidays and 1:00 PM early closes for 2026 and 2027), not from the agent.
 How code reads the replies (`src/swing/robinhood-raw.mjs`):
 
 - `get_option_chains`: `expiration_dates` gives `expirations` (the screen keeps
-  45–80 days).
+  35–60 days).
 - `get_option_instruments`: `id`, `chain_symbol`, `expiration_date`, `type`,
   `strike_price` give each option's contract and `instrumentId`.
 - `get_option_quotes`: `bid_price`, `ask_price`, `updated_at` (`asOf`),

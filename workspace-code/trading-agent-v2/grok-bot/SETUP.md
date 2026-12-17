@@ -196,6 +196,11 @@ Change history:
   shows all its tickets in one message and reports each order right after placing it.
   `orchestra.md` gives Orchestra written limits. Every agent: re-read your rules file.
 
+- **2026-12-17: nearer expirations** (Mathew's call). The screen keeps expirations 35 to 60
+  days out (was 45 to 80), so a spread reacts faster to the stock, up or down. Analysis
+  captures quotes for those dates only. Holds are still 2 to 4 weeks, and the Tracker
+  still sells at 7 days left. Analysis: re-read your rules file before the next run.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
