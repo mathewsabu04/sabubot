@@ -201,6 +201,13 @@ Change history:
   captures quotes for those dates only. Holds are still 2 to 4 weeks, and the Tracker
   still sells at 7 days left. Analysis: re-read your rules file before the next run.
 
+- **2026-12-17: "am I late to this news?"** (Mathew's call). Every pick now comes with one
+  line saying how far the stock has moved since the news behind its label, and how far it
+  still has to go to be up 50% by the exit date. Code writes it (`priceMove.line`) on each
+  screen, proposal, and entry ticket; Analysis and Action copy it. It is information for
+  Mathew only and never blocks or reorders a pick. Analysis and Action: re-read your rules
+  file before the next run.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

@@ -7,6 +7,7 @@ import {
   CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, isSpreadPlan, legContracts,
   midLimit, spreadQuote, underlyingPrice
 } from './plans.mjs';
+import { priceMoveFor } from './price-move.mjs';
 
 /**
  * Order tickets for debit spreads. A ticket holds the exact arguments for Robinhood's order
@@ -56,8 +57,9 @@ async function conditions(broker, plan, side, now = Date.now()) {
     }
     legs[role] = { bid: described.bid, ask: described.ask, asOf: described.asOf, gap: described.gap };
   }
+  let stock = null;
   if (opening) {
-    const stock = underlyingPrice(quotes.find(item => item.symbol === plan.ticker), now);
+    stock = underlyingPrice(quotes.find(item => item.symbol === plan.ticker), now);
     if (stock === null) throw new Error(`BLOCKED: the Robinhood stock quote for ${plan.ticker} is missing or stale`);
     if (plan.type === 'call' ? stock <= plan.invalidation : stock >= plan.invalidation) {
       throw new Error('The stock has crossed the invalidation price; the thesis is invalidated');
@@ -72,7 +74,7 @@ async function conditions(broker, plan, side, now = Date.now()) {
   if (!opening && !(heldQuantity(positions, longContract) >= 1 && heldQuantity(positions, shortContract) <= -1)) {
     throw new Error('Both legs of the spread must be held to close it (long leg +1, short leg -1). Never close one leg alone; tell Mathew');
   }
-  return { ...legs, ...spreadQuote(legs.long, legs.short) };
+  return { quote: { ...legs, ...spreadQuote(legs.long, legs.short) }, stock };
 }
 
 /**
@@ -136,7 +138,7 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
   const prior = opening
     ? (retry ? await priorEntry({ dir, broker, plan }) : null)
     : await priorClose({ dir, broker, plan, retry });
-  const quote = await conditions(broker, plan, side, now);
+  const { quote, stock } = await conditions(broker, plan, side, now);
   const extra = {};
   let limit;
   if (opening) {
@@ -157,6 +159,10 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
     if (cost > maxDebit || !Number.isFinite(buyingPower) || cost > buyingPower) {
       throw new Error('The spread costs more than SWING_MAX_DEBIT_USD or the available option buying power');
     }
+    // How far the stock moved since the news, at this ticket's price. Shown to Mathew; never a check.
+    const mid = leg => (leg.bid + leg.ask) / 2;
+    extra.priceMove = priceMoveFor({ priceMove: plan.priceMove, plan, limit, spot: stock,
+      mids: { long: mid(quote.long), short: mid(quote.short) }, now });
   } else {
     if (!(quote.bid >= 0.01)) {
       throw new Error(`The spread has no bid to sell into right now (long bid minus short ask is $${quote.bid}). Capture again later; never close one leg alone`);
