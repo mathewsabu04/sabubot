@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { chartFromCapture, chartWords, verifiedChartRead } from '../src/swing/chart.mjs';
+import {
+  CHART_VERSION, NUMBER_FIELDS, OUTDATED, chartFromCapture, chartWords, stopReviewChart, verifiedChartRead
+} from '../src/swing/chart.mjs';
 import { chartCheck, healthDir, latestChartRead } from '../src/swing/health.mjs';
 import { buildJevRequests } from '../src/swing/jev-requests.mjs';
 import { readJson, writeJsonAtomic } from '../src/storage/json-files.mjs';
@@ -24,6 +27,15 @@ const hourly = [...weekdaysBefore(TODAY, 7), TODAY].flatMap((date, day) =>
     close: 120 + day + hour * 0.1, volume: date === TODAY ? 400_000 : 150_000
   })));
 const words = { lean: 'bullish', why: 'Daily and weekly 9 EMA above the 20.', pattern: 'none clear' };
+
+/** Runs the swing CLI in `root`: its parsed output, or its error text. */
+const swingIn = root => async (...args) => {
+  try {
+    return { out: JSON.parse((await run(process.execPath, [cli, ...args], { cwd: root })).stdout) };
+  } catch (error) {
+    return { error: error.stderr };
+  }
+};
 
 async function workspace() {
   const root = await mkdtemp(join(tmpdir(), 'swing-chart-read-'));
@@ -163,6 +175,97 @@ test('the chart command prints the numbers, saves them with TA words, and Jev on
     const requests = await buildJevRequests({ root, runId: RUN, model: 'jev-1.14.0' });
     assert.equal(requests.requests[0].chartRead, 'present');
     assert.match((await swing('chart', 'XYZ-cap', 'XYZ', ...save)).error, /already holds this run's chart read/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// The chart numbers each CHART_VERSION gives for the two captures above. If a change to the chart
+// code moves any number or note, this fails: bump CHART_VERSION in src/swing/chart.mjs (so saved
+// reads are refused as outdated, never as edited) and pin the new fingerprint here.
+const PINNED = { 2: '5528fe95a2eb406a-e7041d1aebf3adf8' };
+const fingerprint = numbers => createHash('sha256').update(JSON.stringify(NUMBER_FIELDS.map(key => numbers[key] ?? null))).digest('hex').slice(0, 16);
+
+test('the chart numbers are pinned for this CHART_VERSION', async () => {
+  const root = await workspace();
+  try {
+    await writeChartCapture(root, { captureId: 'flat', ticker: 'XYZ', today: TODAY, closes: Array(40).fill(100), price: 100.2,
+      asOf: '2026-12-10T21:30:00Z', volume: i => (i === 39 ? 500_000 : 1_000_000) });
+    const prints = [];
+    for (const captureId of ['XYZ-cap', 'flat']) prints.push(fingerprint(await chartFromCapture({ root, captureId, ticker: 'XYZ' })));
+    assert.equal(prints.join('-'), PINNED[CHART_VERSION],
+      'Chart numbers changed: bump CHART_VERSION in src/swing/chart.mjs and pin the new fingerprint in this test');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a chart read records when it was made and which chart code built it; older code is refused as outdated', async () => {
+  const root = await workspace();
+  try {
+    const numbers = await chartFromCapture({ root, captureId: 'XYZ-cap', ticker: 'XYZ' });
+    assert.equal(numbers.asOf, OPEN, 'asOf is the last regular-session trade');
+    assert.equal(numbers.capturedAt, '2026-12-10T18:00:00.000Z', 'capturedAt is the latest time in the quote, here its after-hours trade');
+    assert.equal(numbers.chartVersion, CHART_VERSION);
+    const read = { ...numbers, ...chartWords(words) };
+    for (const old of [{ ...read, chartVersion: 1 }, { ...read, chartVersion: undefined }]) {
+      await assert.rejects(verifiedChartRead({ root, read: old }),
+        error => error.code === OUTDATED && error.message.includes(`older chart code (version 1, now ${CHART_VERSION})`));
+    }
+    await assert.rejects(verifiedChartRead({ root, read: { ...read, capturedAt: '2026-12-11T15:00:00.000Z' } }), /numbers don't match/,
+      'capturedAt is checked like every other number');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a stop review decides only with the chart read Jev saw, and stops without a decision for older chart code', async () => {
+  const root = await workspace();
+  try {
+    const read = JSON.parse(JSON.stringify({ ...await chartFromCapture({ root, captureId: 'XYZ-cap', ticker: 'XYZ' }), ...chartWords(words) }));
+    const request = chartRead => ({ state: { ticker: 'XYZ', asOf: OPEN, chartRead } });
+    const review = (saved, sent) => stopReviewChart({ root, saved, request: sent, ticker: 'XYZ' });
+
+    assert.equal(await review(null, request('no chart data')), null, 'no read: the chart check fails as missing');
+    assert.deepEqual(await review(read, request(structuredClone(read))), read);
+    assert.deepEqual(await review(read, null), read, 'no Jev request: the Jev check fails on its own');
+    const edited = structuredClone(read);
+    edited.support = [129];
+    assert.match((await review(edited, request(read))).rejected, /don't match/, 'an edited number still fails the chart check (SELL)');
+
+    await assert.rejects(review(read, request('no chart data')), /not the one in Jev's stop-review request.*No decision was written/,
+      'a read saved after Jev was asked');
+    await assert.rejects(review({ ...read, lean: 'bearish' }, request(read)), /not the one in Jev's/, 'a read swapped after Jev saw another');
+    await assert.rejects(review({ ...read, chartVersion: 1 }, request({ ...read, chartVersion: 1 })),
+      /older chart code.*run stop-request again.*No decision was written/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a stop-review chart read is locked once Jev's current request holds it", async () => {
+  const root = await workspace();
+  const swing = swingIn(root);
+  const folder = join(root, 'state/swing-paper/stop-reviews/p2');
+  const save = ['chart', 'XYZ-cap', 'XYZ', '--for', 'stop-review:p2', '--lean', 'bullish', '--why', words.why, '--pattern', 'none clear'];
+  const requestWith = (chartRead, asOf = new Date().toISOString()) =>
+    writeJsonAtomic(join(folder, 'jev-request.json'), { state: { ticker: 'XYZ', asOf, chartRead } });
+  try {
+    await writeJsonAtomic(join(root, 'state/swing-paper/proposal-p2.json'), { id: 'p2', ticker: 'XYZ' });
+    assert.equal((await swing(...save)).out.written, 'state/swing-paper/stop-reviews/p2/chart-read.json');
+    const current = await readJson(join(folder, 'chart-read.json'));
+    assert.equal(current.for, 'stop-review:p2');
+
+    await requestWith('no chart data');
+    assert.ok((await swing(...save)).out, 'Jev saw no chart yet: a read can still be saved');
+    await requestWith(current);
+    assert.match((await swing(...save)).error, /already holds this trade's chart read/);
+    await requestWith(current, new Date(Date.now() - 2 * 86_400_000).toISOString());
+    assert.ok((await swing(...save)).out, 'a request over a day old can be redone');
+    await requestWith({ ...current, chartVersion: 1 });
+    assert.ok((await swing(...save)).out, 'a read from older chart code can be replaced');
+    await writeJsonAtomic(join(folder, 'decision.json'), { decision: 'SELL' });
+    assert.match((await swing(...save)).error, /already had its one stop review/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

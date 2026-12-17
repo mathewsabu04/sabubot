@@ -216,6 +216,12 @@ Change history:
   numbers and refuses a read that doesn't match. TA Agent, Analysis and Tracker: re-read
   your rules file before the next run. Old chart reads (before today) are not used.
 
+- **2026-12-17: stop-review chart fixes** (Mathew's call). The stop review checks the key
+  level against today's price from the snapshot, judges a chart read's age by when it was
+  made (`capturedAt`), uses only the chart read Jev saw (locked once `stop-request` puts it
+  in Jev's request), and stops without a decision, instead of selling, when a chart read
+  was built by older chart code. Tracker: re-read `tracker.md` before the next stop review.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

@@ -14,7 +14,7 @@ import { keyLevel } from './chart-math.mjs';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000;
-const REVIEW_AGE = 24 * 3_600_000;
+export const REVIEW_AGE = 24 * 3_600_000;
 const RISK_FREE_RATE = 0.04;
 
 export const STOP_LOSS_PCT = -40;
@@ -213,28 +213,35 @@ function jevCheck({ plan, request, response, now }) {
 
 /**
  * The chart part of a stop review, from a chart read whose numbers code built and checked. The
- * key level is the nearest support below the last close for a bull call spread (resistance above
- * it for a bear put spread); it holds unless the price is through it by more than 0.5%, the same
- * rule as the health check.
+ * read must have been made in the last day (`capturedAt`, the latest time in its Robinhood quote,
+ * not `asOf`, which is the last regular-session trade and is Friday's close all weekend). The key
+ * level is the nearest support below the read's last close for a bull call spread (resistance
+ * above it for a bear put spread), checked against today's fresh stock price (`spot`, from the
+ * review's snapshot): it holds unless that price is through it by more than 0.5%, the same rule
+ * as the health check.
  */
-function chartCheck({ plan, chart, now }) {
+function chartCheck({ plan, chart, spot, now }) {
   if (!chart) return { passes: false, reason: 'Chart read file is missing' };
   if (chart.rejected) return { passes: false, reason: `Chart read failed its check against Robinhood's data: ${chart.rejected}` };
-  const asOf = Date.parse(chart.asOf);
-  if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
-    return { passes: false, reason: 'Chart read is more than a day old' };
+  const madeAt = Date.parse(chart.capturedAt);
+  if (!Number.isFinite(madeAt) || now - madeAt > REVIEW_AGE || madeAt > now + 60_000) {
+    return { passes: false, reason: 'Chart read was made more than a day ago' };
   }
   const wanted = plan.type === 'call' ? 'bullish' : 'bearish';
+  const kind = plan.type === 'call' ? 'support' : 'resistance';
+  const price = Number.isFinite(spot) ? spot : null;
   const key = keyLevel({ type: plan.type, support: chart.support ?? [], resistance: chart.resistance ?? [],
-    reference: chart.priorClose, spot: chart.price });
+    reference: chart.priorClose, spot: price ?? NaN });
   const leanPasses = chart.lean === wanted;
   const levelPasses = key.level !== null && key.broken === false;
+  const levelReason = levelPasses ? `the key ${kind} level ${key.level} holds at today's price ${price}`
+    : price === null ? `no fresh stock price to check the key ${kind} level against`
+      : key.level === null ? `the chart read has no ${kind} level to hold`
+        : `today's price ${price} is more than 0.5% through the key ${kind} level ${key.level}`;
   return {
     passes: leanPasses && levelPasses, swingLean: chart.lean ?? null, keyLevel: key.level, keyLevelHolds: levelPasses,
-    reason: [
-      leanPasses ? `TA swing lean is ${wanted}` : `TA swing lean is ${chart.lean ?? 'missing'}, not ${wanted}`,
-      levelPasses ? `the key ${plan.type === 'call' ? 'support' : 'resistance'} level holds` : `the key ${plan.type === 'call' ? 'support' : 'resistance'} level does not hold or is missing`
-    ].join('; ')
+    price, capturedAt: chart.capturedAt ?? null,
+    reason: [leanPasses ? `TA swing lean is ${wanted}` : `TA swing lean is ${chart.lean ?? 'missing'}, not ${wanted}`, levelReason].join('; ')
   };
 }
 
@@ -247,7 +254,7 @@ export function decideStopReview({ plan, position, recovery, request, response, 
   const checks = {
     recovery,
     jev: jevCheck({ plan, request, response, now }),
-    chart: chartCheck({ plan, chart, now })
+    chart: chartCheck({ plan, chart, spot: position.spot, now })
   };
   const hold = Object.values(checks).every(check => check.passes === true);
   return {

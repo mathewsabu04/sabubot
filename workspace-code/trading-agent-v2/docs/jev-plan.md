@@ -151,8 +151,10 @@ every number; the agent adds only the words. README.md "Chart reads" lists every
 {
   "ticker": "NVDA",
   "asOf": "2026-12-15T20:59:59Z",
+  "capturedAt": "2026-12-15T21:04:58.000Z",
   "rawCapture": "chart-NVDA-2026-12-15T21-05-00Z",
   "computedBy": "code",
+  "chartVersion": 2,
   "price": 119.13, "priorClose": 123.62, "changePct": -3.63,
   "ema9vs20": {
     "weekly": { "state": "below", "ema9": 150.2, "ema20": 168.4, "gapPct": -15.28, "lastCross": "2026-11-02", "barsSinceCross": 6, "narrowing": false, "tinyCross": false },

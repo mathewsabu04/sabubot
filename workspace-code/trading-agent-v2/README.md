@@ -389,10 +389,16 @@ place orders.
    only if the recovery move is within a typical move, Jev's label still matches the
    trade at 0.6 or higher, Jev's new-bad-news answer is under 0.3, and the chart read's
    swing lean matches with the key level holding (code finds the nearest support below
-   the last close for a bull call spread, resistance above it for a bear put spread, and
-   it holds unless the price is more than 0.5% through it). A chart read whose numbers
-   don't match its raw replies fails. Anything missing, failing, or more than a day old
-   is SELL. After a hold, the 40% stop no longer applies to that trade;
+   the read's last close for a bull call spread, resistance above it for a bear put
+   spread, and it holds unless **today's price from the snapshot** is more than 0.5%
+   through it). A chart read whose numbers don't match its raw replies fails. Anything
+   missing, failing, or more than a day old is SELL; a chart read's age is its
+   `capturedAt` (when it was made), not its `asOf`. Two things stop the review without a
+   decision, so it can be redone: a chart read from older chart code (ask TA Agent to
+   save it again), or a chart read that isn't the one in `jev-request.json` (run
+   `stop-request` again and have Jev Label resend it). Once Jev's request (under a day
+   old) holds the chart read, `chart --for stop-review:<id>` refuses to replace it.
+   After a hold, the 40% stop no longer applies to that trade;
    the hard floor and the other rules do. The checks are read-only. The Tracker sends
    each close to Action, which uses `ticket <proposal-id> close --snapshot <file>` and
    the same review, `close <TICKER>`, place, and `record-order` path.
@@ -503,6 +509,15 @@ Code (`src/swing/chart.mjs`, math in `src/swing/chart-math.mjs`, the same functi
 health check uses) computes, from the replies only:
 
 - `price` (the regular-session last trade, never after-hours), `priorClose`, `changePct`.
+- `asOf` (the time of that last regular-session trade) and `capturedAt` (the latest time
+  anywhere in the quote: its bid, ask, or after-hours trade, which is about when TA saved
+  the replies). A read saved Monday before the open has `asOf` Friday 4 PM and
+  `capturedAt` Monday morning.
+- `chartVersion`: the version of the chart code that built it (`CHART_VERSION` in
+  `src/swing/chart.mjs`; reads without one are version 1). Bump it whenever a change can
+  move any number or note; `test/swing-chart.test.mjs` pins the numbers per version and
+  fails until you do. A read from older chart code is refused as outdated, never as
+  edited.
 - `ema9vs20` for `weekly` (built from daily bars), `daily`, `2h` (hourly bars paired from
   the open) and `1h`: `state` (`above`/`below`), `ema9`, `ema20`, `gapPct`, `lastCross`,
   `barsSinceCross`, `narrowing`; daily and weekly also `tinyCross` (a cross in the last

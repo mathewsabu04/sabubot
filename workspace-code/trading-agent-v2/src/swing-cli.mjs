@@ -10,9 +10,9 @@ import { approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
-import { chartFromCapture, chartWords, verifiedChartRead } from './swing/chart.mjs';
+import { CHART_VERSION, chartFromCapture, chartWords, stopReviewChart, verifiedChartRead } from './swing/chart.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
-import { decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
+import { REVIEW_AGE, decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
   HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, healthDir, healthRecovery, healthRequest,
   lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
@@ -108,6 +108,14 @@ async function chartTarget(spec, ticker) {
     if (kind === 'health') return join(healthDir(dir, plan.id), `${dateOnly(Date.now())}-chart-read.json`);
     const folder = stopReviewDir(dir, plan.id);
     if (await readJson(join(folder, 'decision.json'))) throw new Error("This trade already had its one stop review; its chart read can't change");
+    // Locked once Jev's stop-review request carries it, so Jev and the decision see the same
+    // chart. A request over a day old, or holding a read from older chart code, can be redone.
+    const request = await readJson(join(folder, 'jev-request.json'));
+    const sent = request?.state?.chartRead;
+    if (sent && typeof sent === 'object' && (sent.chartVersion ?? 1) === CHART_VERSION &&
+        Date.now() - Date.parse(request.state.asOf) <= REVIEW_AGE) {
+      throw new Error("Jev's stop-review request already holds this trade's chart read; it can't be replaced");
+    }
     return join(folder, 'chart-read.json');
   }
   throw new Error('Use --for analysis:<run-id>, --for health:<proposal-id>, or --for stop-review:<proposal-id>');
@@ -179,7 +187,7 @@ async function main() {
         shortTerm: options['short-term'], notes: options.note ?? [] });
       const path = await chartTarget(options.for, ticker);
       await writeJsonAtomic(path, { ...numbers, ...words, for: options.for, writtenAt: new Date().toISOString() });
-      return { written: path.slice(root.length + 1), ticker, asOf: numbers.asOf, lean: words.lean,
+      return { written: path.slice(root.length + 1), ticker, asOf: numbers.asOf, capturedAt: numbers.capturedAt, lean: words.lean,
         daily: numbers.ema9vs20.daily.state, weekly: numbers.ema9vs20.weekly.state, rsiDaily: numbers.rsi.daily,
         volume: numbers.volume.vsAverage, support: numbers.support, resistance: numbers.resistance, dataNotes: numbers.dataNotes };
     }
@@ -273,13 +281,14 @@ async function main() {
       if (position?.action !== 'STOP_REVIEW') {
         throw new Error(`No stop review: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}`);
       }
-      // A chart read whose numbers don't match their Robinhood replies fails the chart check.
-      const savedChart = await readJson(join(folder, 'chart-read.json'));
-      const chart = savedChart && await checkedChart(savedChart, plan.ticker).catch(error => ({ rejected: error.message }));
+      // A chart read whose numbers don't match their Robinhood replies fails the chart check. One
+      // from older chart code, or not the one Jev saw, stops here without a decision.
+      const request = await readJson(join(folder, 'jev-request.json'));
+      const chart = await stopReviewChart({ root, saved: await readJson(join(folder, 'chart-read.json')), request, ticker: plan.ticker });
       const decision = decideStopReview({
         plan, position, now,
         recovery: position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' },
-        request: await readJson(join(folder, 'jev-request.json')),
+        request,
         response: await readJson(join(folder, 'jev-response.json')),
         chart
       });
