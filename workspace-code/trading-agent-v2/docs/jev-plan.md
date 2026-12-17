@@ -106,6 +106,10 @@ the exit-date cap (28 days, was 60) all use it. The screen now keeps expirations
 days out (was 60–120), so a spread's price responds sooner within the shorter hold. The
 14-day news window and the daily-and-weekly chart rule did not change.
 
+**Nearer expirations (2026-12-17, Mathew's decision):** the screen now keeps expirations
+35–60 days out (was 45–80), so a spread reacts faster to the stock, in both directions.
+35 is the floor because a trade can be held 28 days and the Tracker sells at 7 days left.
+
 Jev decides the label. These details follow TypeSafe's guidance for Choice
 questions; adjust the exact wording once the live docs are available.
 

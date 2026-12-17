@@ -26,10 +26,10 @@ export const MAX_CANDIDATES = 8;
 // Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away.
 export const HOLDING_PERIOD = '2 to 4 weeks';
 export const MAX_HOLD_DAYS = 28;
-// Days to expiration the screen keeps (Mathew's decision, 2026-12-15; it was 60 to 120). The
-// nearest still has 17 days left after the latest exit date.
-export const MIN_EXPIRATION_DAYS = 45;
-export const MAX_EXPIRATION_DAYS = 80;
+// Days to expiration the screen keeps (Mathew's decision, 2026-12-17; it was 45 to 80). 35 is the
+// latest exit date (28 days) plus the 7 days at which the Tracker sells for being near expiration.
+export const MIN_EXPIRATION_DAYS = 35;
+export const MAX_EXPIRATION_DAYS = 60;
 export const STRATEGIES = Object.freeze({ call: 'bull_call_spread', put: 'bear_put_spread' });
 export const STRATEGY_NAMES = Object.freeze({ call: 'bull call spread', put: 'bear put spread' });
 

@@ -16,8 +16,8 @@ const now = Date.parse('2026-12-01T16:00:00Z');
 const asOf = '2026-12-01T15:59:00.123456789Z';
 const URL_C100 = 'https://api.robinhood.com/options/instruments/inst-c100/';
 const URL_C105 = 'https://api.robinhood.com/options/instruments/inst-c105/';
-const C100 = 'XYZ270219C00100000';
-const C105 = 'XYZ270219C00105000';
+const C100 = 'XYZ270122C00100000';
+const C105 = 'XYZ270122C00105000';
 
 async function writeCapture(root, captureId, files) {
   const folder = join(root, 'outputs/robinhood-raw', captureId);
@@ -33,11 +33,11 @@ const replies = () => ({
   'get_equity_quotes.json': { content: [{ type: 'text', text: JSON.stringify({ results: [{ symbol: 'XYZ', quote: {
     last_trade_price: '100.1000', venue_last_trade_time: '2026-12-01T15:58:00Z',
     last_non_reg_trade_price: '100.5000', venue_last_non_reg_trade_time: asOf, updated_at: asOf } }] }) }] },
-  'get_option_chains.json': { results: [{ id: 'chain-1', symbol: 'XYZ', expiration_dates: ['2027-02-19', '2027-01-15'] }] },
+  'get_option_chains.json': { results: [{ id: 'chain-1', symbol: 'XYZ', expiration_dates: ['2027-01-22', '2027-01-15'] }] },
   'get_option_instruments-1.json': { results: [
-    { id: 'inst-c100', chain_id: 'chain-1', chain_symbol: 'XYZ', expiration_date: '2027-02-19', type: 'call', strike_price: '100.0000', state: 'active' },
-    { id: 'inst-c105', chain_id: 'chain-1', expiration_date: '2027-02-19', type: 'call', strike_price: '105.0000', state: 'active' },
-    { id: 'inst-c110', chain_id: 'chain-1', expiration_date: '2027-02-19', type: 'call', strike_price: '110.0000', state: 'active' }
+    { id: 'inst-c100', chain_id: 'chain-1', chain_symbol: 'XYZ', expiration_date: '2027-01-22', type: 'call', strike_price: '100.0000', state: 'active' },
+    { id: 'inst-c105', chain_id: 'chain-1', expiration_date: '2027-01-22', type: 'call', strike_price: '105.0000', state: 'active' },
+    { id: 'inst-c110', chain_id: 'chain-1', expiration_date: '2027-01-22', type: 'call', strike_price: '110.0000', state: 'active' }
   ], next: null },
   'get_option_quotes-1.json': { results: [
     { instrument_id: 'inst-c100', quote: { bid_price: '1.9500', ask_price: '2.0500', updated_at: asOf,
@@ -80,10 +80,10 @@ test('builds the snapshot from raw Robinhood replies without retyping a number',
   assert.equal(snapshot.buyingPower, 500);
   // The later of the two venue times wins.
   assert.deepEqual(snapshot.quotes, [{ symbol: 'XYZ', last: 100.5, asOf }]);
-  assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-02-19'] });
-  assert.deepEqual(snapshot.options, [{ underlying: 'XYZ', expiration: '2027-02-19', type: 'call', strike: 100,
+  assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-01-22'] });
+  assert.deepEqual(snapshot.options, [{ underlying: 'XYZ', expiration: '2027-01-22', type: 'call', strike: 100,
     bid: 1.95, ask: 2.05, asOf, openInterest: 400, volume: 20, instrumentId: 'inst-c100',
-    greeks: { delta: 0.52, impliedVolatility: 0.41 } }, { underlying: 'XYZ', expiration: '2027-02-19', type: 'call', strike: 105,
+    greeks: { delta: 0.52, impliedVolatility: 0.41 } }, { underlying: 'XYZ', expiration: '2027-01-22', type: 'call', strike: 105,
     bid: 0.96, ask: 1.04, asOf, openInterest: 300, volume: null, instrumentId: 'inst-c105' }]);
   assert.deepEqual(snapshot.history, { XYZ: [{ date: '2026-11-27', close: 98 }, { date: '2026-11-30', close: 99 }] });
   assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 1 }, { contract: C105, quantity: -1 }]);
@@ -93,7 +93,7 @@ test('builds the snapshot from raw Robinhood replies without retyping a number',
     { id: 'ord-2', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'filled', filledPrice: 2.05, filledQuantity: 1 },
     { id: 'ord-3', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'cancelled', filledPrice: null, filledQuantity: 0 }
   ]);
-  assert.match(snapshot.warnings.join('\n'), /XYZ270219C00110000: Robinhood returned no bid or ask/);
+  assert.match(snapshot.warnings.join('\n'), /XYZ270122C00110000: Robinhood returned no bid or ask/);
   assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), snapshot);
 
   // The built snapshot runs through the spread screen: long 100, short 105.
@@ -150,7 +150,7 @@ test('reads the connector\'s { data, guide } replies, including its nested buyin
   const { snapshot } = await buildSnapshot({ root, captureId: 'cap-connector', capturedAt: new Date(now).toISOString(), write: false });
   // The smaller, unleveraged figure: options can't be bought on margin.
   assert.equal(snapshot.buyingPower, 900);
-  assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-02-19'] });
+  assert.deepEqual(snapshot.expirations, { XYZ: ['2027-01-15', '2027-01-22'] });
   assert.equal(snapshot.options.length, 2);
   assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 1 }, { contract: C105, quantity: -1 }]);
   assert.deepEqual(snapshot.orders.map(order => order.id), ['ord-1', 'ord-2', 'ord-3']);
@@ -172,10 +172,10 @@ test('held legs quoted by instrument ID alone are matched through their saved pr
   const root = await mkdtemp(join(tmpdir(), 'rh-raw-hint-'));
   await mkdir(join(root, 'state/swing-paper'), { recursive: true });
   await writeFile(join(root, 'state/swing-paper/proposal-p1.json'), JSON.stringify({ id: 'p1', strategy: 'bear_put_spread', legs: {
-    long: { contract: 'XYZ270219P00100000', instrumentId: 'inst-p100' }, short: { contract: 'XYZ270219P00095000', instrumentId: 'inst-p95' } } }));
+    long: { contract: 'XYZ270122P00100000', instrumentId: 'inst-p100' }, short: { contract: 'XYZ270122P00095000', instrumentId: 'inst-p95' } } }));
   // An older single-option proposal still names its one contract.
   await writeFile(join(root, 'state/swing-paper/proposal-p0.json'),
-    JSON.stringify({ id: 'p0', contract: 'XYZ270219P00090000', instrumentId: 'inst-p90' }));
+    JSON.stringify({ id: 'p0', contract: 'XYZ270122P00090000', instrumentId: 'inst-p90' }));
   await writeCapture(root, 'tracker-1', { 'get_option_quotes.json': { results: [
     { instrument_id: 'inst-p100', bid_price: '5.10', ask_price: '5.30', updated_at: asOf },
     { instrument_id: 'inst-p95', bid_price: '3.10', ask_price: '3.30', updated_at: asOf },

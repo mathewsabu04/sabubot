@@ -84,18 +84,18 @@ test('each leg needs a fresh quote, a bid-ask gap of 10% or less, and open inter
   assert.ok(!((await screen(thin)).candidates ?? []).some(item => item.short.contract === thin.short), 'a thin leg is dropped');
 });
 
-test('the screen keeps only expirations 45 to 80 days out', async () => {
+test('the screen keeps only expirations 35 to 60 days out', async () => {
   const market = spreadMarket();
   const screenWith = expirations => {
     const snapshot = snapshotOf(market);
     snapshot.options = expirations.flatMap(expiration => snapshot.options.map(option => ({ ...option, expiration })));
     return screenSpreads({ broker: createSnapshotBroker(snapshot, market.now), report, summary, type: 'call', now: market.now });
   };
-  // From 2026-11-30: 44, 45, 80, and 81 days out.
-  const kept = await screenWith(['2027-01-13', '2027-01-14', '2027-02-18', '2027-02-19']);
+  // From 2026-11-30: 34, 35, 60, and 61 days out.
+  const kept = await screenWith(['2027-01-03', '2027-01-04', '2027-01-29', '2027-01-30']);
   assert.equal(kept.status, 'CANDIDATES');
-  assert.deepEqual([...new Set(kept.candidates.map(item => item.expiration))].sort(), ['2027-01-14', '2027-02-18']);
-  const none = await screenWith(['2027-01-13', '2027-02-19']);
+  assert.deepEqual([...new Set(kept.candidates.map(item => item.expiration))].sort(), ['2027-01-04', '2027-01-29']);
+  const none = await screenWith(['2027-01-03', '2027-01-30']);
   assert.deepEqual([none.status, none.reason], ['PASS', NO_CONTRACTS]);
 });
 
