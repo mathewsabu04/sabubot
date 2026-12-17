@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
 import { badNewsQuestion, recoveryCheck } from './tracker.mjs';
+import { ema, keyLevel, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
 
 const DAY = 86_400_000;
 const REVIEW_AGE = 24 * 3_600_000;
@@ -22,7 +23,6 @@ export const MAX_POSTS = 30;
 export const HISTORY_DAYS = 200;
 const RUN_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/;
 const HEALTH_DAY = /^(\d{4}-\d{2}-\d{2})\.json$/;
-const round = (value, places = 2) => Number.isFinite(value) ? Number(value.toFixed(places)) : null;
 
 export const healthDir = (dir, proposalId) => join(dir, 'health', proposalId);
 
@@ -168,85 +168,12 @@ export async function latestLabel({ root, plan, enteredAt }) {
 // One chart shape whether it comes from TA Agent's saved read or from code: daily and weekly
 // 9/20 EMA trend, daily and weekly RSI, support and resistance lines, and the key level.
 
-export const LEVEL_BREAK = 0.005;
-export const LEVEL_NEAR = 0.015;
 export const RSI_WEAK = 40;
 export const RSI_STRONG = 60;
-
-function ema(values, period) {
-  if (values.length < period) return null;
-  const k = 2 / (period + 1);
-  let value = values.slice(0, period).reduce((sum, item) => sum + item, 0) / period;
-  for (const item of values.slice(period)) value = item * k + value * (1 - k);
-  return value;
-}
-
-/** Wilder's 14-period RSI of the closes. */
-export function rsi(values, period = 14) {
-  if (values.length < period + 1) return null;
-  let gain = 0;
-  let loss = 0;
-  for (let i = 1; i <= period; i += 1) {
-    const change = values[i] - values[i - 1];
-    gain += Math.max(change, 0);
-    loss += Math.max(-change, 0);
-  }
-  gain /= period;
-  loss /= period;
-  for (let i = period + 1; i < values.length; i += 1) {
-    const change = values[i] - values[i - 1];
-    gain = (gain * (period - 1) + Math.max(change, 0)) / period;
-    loss = (loss * (period - 1) + Math.max(-change, 0)) / period;
-  }
-  return loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
-}
-
-function rsiReading(values) {
-  const now = rsi(values);
-  const before = rsi(values.slice(0, -5));
-  if (now === null) return null;
-  const direction = before === null ? null : now - before > 1 ? 'up' : before - now > 1 ? 'down' : 'flat';
-  return { value: round(now), direction };
-}
-
-const weekKey = date => {
-  const time = Date.parse(`${date}T00:00:00Z`);
-  const weekday = (new Date(time).getUTCDay() + 6) % 7;
-  return dateOnly(time - weekday * DAY);
-};
-
-/** Support (pivot lows) and resistance (pivot highs) from the last 60 sessions: a close lower (higher) than the two on each side. */
-export function pivotLevels(closes) {
-  const recent = closes.slice(-60);
-  const lows = [];
-  const highs = [];
-  for (let i = 2; i < recent.length - 2; i += 1) {
-    const around = [recent[i - 2], recent[i - 1], recent[i + 1], recent[i + 2]];
-    if (around.every(value => recent[i] < value)) lows.push(recent[i]);
-    if (around.every(value => recent[i] > value)) highs.push(recent[i]);
-  }
-  return { lows, highs };
-}
+export { LEVEL_BREAK, LEVEL_NEAR, keyLevel, pivotLevels, rsi } from './chart-math.mjs';
 
 const trendFromState = (type, state) => state === 'above' || state === 'below'
   ? ((type === 'call') === (state === 'above') ? 'with' : 'against') : null;
-
-/**
- * The key level for the trade: the nearest support below the reference price for a call
- * (nearest resistance above it for a put). Broken when today's price is through it by more
- * than 0.5%; near when within 1.5% of it.
- */
-export function keyLevel({ type, support, resistance, reference, spot }) {
-  const kind = type === 'call' ? 'support' : 'resistance';
-  const candidates = type === 'call'
-    ? support.filter(level => level < reference).sort((a, b) => b - a)
-    : resistance.filter(level => level > reference).sort((a, b) => a - b);
-  const level = candidates[0] ?? null;
-  if (level === null || !Number.isFinite(spot)) return { kind, level: null, broken: null, near: null };
-  const broken = type === 'call' ? spot < level * (1 - LEVEL_BREAK) : spot > level * (1 + LEVEL_BREAK);
-  const near = !broken && Math.abs(spot / level - 1) <= LEVEL_NEAR;
-  return { kind, level: round(level), broken, near };
-}
 
 /** The chart check computed from daily closes before today plus today's live price. */
 export function chartCheck({ type, bars, spot, today }) {
@@ -264,14 +191,7 @@ export function chartCheck({ type, bars, spot, today }) {
     return { trend: trendFromState(type, fast > slow ? 'above' : 'below'), ema9: round(fast), ema20: round(slow) };
   };
   const reference = priorCloses.at(-1);
-  let { lows, highs } = pivotLevels(priorCloses);
-  if (priorCloses.length >= 20) {
-    // The 20-session low and high stay in the list as a floor and ceiling when pivots are sparse.
-    lows = [...lows, Math.min(...priorCloses.slice(-20))];
-    highs = [...highs, Math.max(...priorCloses.slice(-20))];
-  }
-  const support = [...new Set(lows.filter(level => level < reference))].sort((a, b) => b - a).slice(0, 3).map(level => round(level));
-  const resistance = [...new Set(highs.filter(level => level > reference))].sort((a, b) => a - b).slice(0, 3).map(level => round(level));
+  const { support, resistance } = priorCloses.length ? levelsFrom(priorCloses) : { support: [], resistance: [] };
   return {
     source: 'code', asOf: null,
     daily: trend(daily), weekly: trend(weekly),
@@ -294,10 +214,11 @@ export const recentRead = (read, today) => {
 };
 
 /**
- * The newest TA chart read for this ticker: from analysis runs (chart-reads/<TICKER>.json)
- * or from reads the Tracker saved for this trade (health/<id>/<date>-chart-read.json).
+ * The newest TA chart read for this ticker that `accept` passes: from analysis runs
+ * (chart-reads/<TICKER>.json) or from reads saved for this trade (health/<id>/<date>-chart-read.json).
+ * The health check's `accept` keeps only reads whose numbers match their Robinhood replies.
  */
-export async function latestChartRead({ root, dir, plan }) {
+export async function latestChartRead({ root, dir, plan, accept = async () => true }) {
   const found = [];
   const runsDir = join(root, 'outputs/analysis-runs');
   for (const runId of await list(runsDir)) {
@@ -309,8 +230,10 @@ export async function latestChartRead({ root, dir, plan }) {
     const read = await readJson(join(healthDir(dir, plan.id), name));
     if (read?.ticker === plan.ticker) found.push(read);
   }
-  return found.filter(read => Number.isFinite(Date.parse(read.asOf)))
-    .sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf))[0] ?? null;
+  const newestFirst = found.filter(read => Number.isFinite(Date.parse(read.asOf)))
+    .sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf));
+  for (const read of newestFirst) if (await accept(read)) return read;
+  return null;
 }
 
 const levelsOf = value => (Array.isArray(value) ? value : []).map(Number).filter(Number.isFinite);

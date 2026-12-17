@@ -39,6 +39,9 @@ function easternClock(milliseconds) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+/** The Eastern (New York) calendar date of a moment, as YYYY-MM-DD. */
+export const easternDate = milliseconds => easternClock(milliseconds).date;
+
 /** True when the NYSE has a regular session on this YYYY-MM-DD date. */
 function isSession(date) {
   const year = date.slice(0, 4);
@@ -89,7 +92,7 @@ function unwrap(value, file) {
 }
 
 /** The list of records in a reply: a bare array, or the array under results / data / items. */
-function records(value) {
+export function records(value) {
   if (Array.isArray(value)) return value;
   if (value && typeof value === 'object') {
     for (const key of ['results', 'data', 'items']) if (Array.isArray(value[key])) return value[key];

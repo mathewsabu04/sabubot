@@ -5,8 +5,8 @@ running.** The **Jev Label** agent (`grok-bot/jev.md`) asks Jev for each ticker'
 label with one `curl` call and saves the request, the response and `labels.json`
 in the analysis run folder. It runs once Mathew creates the agent in Grok Bot and
 adds a TypeSafe API key (waitlist) to `.env` (`grok-bot/SETUP.md`, steps 3 and 5).
-**No code is built:** the analysis CLI doesn't call Jev or validate chart reads,
-the report still carries no label. Update 2026-12-09: the options screen is **on** (Mathew's go-ahead): the swing CLI reads `jev/labels.json` (`src/swing/jev.mjs`), so BUY screens calls, SELL screens puts, and NO_ACTION gets nothing.
+The analysis CLI doesn't call Jev, and the report still carries no label. Update
+2026-12-17: code now writes and checks every chart read (`src/swing/chart.mjs`). Update 2026-12-09: the options screen is **on** (Mathew's go-ahead): the swing CLI reads `jev/labels.json` (`src/swing/jev.mjs`), so BUY screens calls, SELL screens puts, and NO_ACTION gets nothing.
 
 ## Goal
 
@@ -56,10 +56,10 @@ longer applies; shadow mode would compare Jev against later price moves only.
 4. Signal sub-agent scores each post (direction, strength, confirmed), as now.
 5. **Done in `grok-bot/analysis.md`:** send **every** candidate ticker to the
    technical analysis agent, not just BUY/SELL ones.
-6. **Done in `grok-bot/analysis.md`:** Trading Analysis saves each reply as a file
-   in a fixed format (below) under the analysis run folder. (The plan first had
-   the technical analysis agent save it; Trading Analysis does it instead, so
-   `technicals.md` is unchanged.)
+6. **Done in code (2026-12-17):** the technical analysis agent saves each read with
+   `npm run swing -- chart ... --for analysis:<run-id>`, which computes every number
+   from Robinhood's raw replies and writes the file (below) under the analysis run
+   folder. Until then Trading Analysis copied the numbers by hand.
 7. **Done in `grok-bot/jev.md`, by the Jev Label agent rather than code:** send Jev, per ticker, the posts and links, the Signal notes and
    the chart-read file, and asks one Choice question: "BUY, SELL, or NO_ACTION?",
    with each option described as a situation (see "The Jev question" below). Jev
@@ -140,29 +140,43 @@ questions; adjust the exact wording once the live docs are available.
   note of what data is sent (public posts and chart numbers only), and his
   `TYPESAFE_API_KEY`.
 
-## Chart-read file (proposed format)
+## Chart-read file (written by code)
+
+Since 2026-12-17 code writes every chart read: the technical analysis agent saves
+Robinhood's raw replies and runs `npm run swing -- chart <capture-id> <TICKER> --for
+analysis:<run-id> --lean ... --why ... --pattern ... --short-term ...`. Code computes
+every number; the agent adds only the words. README.md "Chart reads" lists every field.
 
 ```json
 {
   "ticker": "NVDA",
-  "asOf": "2026-11-30T21:00:00Z",
+  "asOf": "2026-12-15T20:59:59Z",
+  "rawCapture": "chart-NVDA-2026-12-15T21-05-00Z",
+  "computedBy": "code",
+  "price": 119.13, "priorClose": 123.62, "changePct": -3.63,
   "ema9vs20": {
-    "1h":    { "state": "above", "lastCross": "2026-11-30T15:00:00Z", "narrowing": false },
-    "2h":    { "state": "below", "lastCross": null, "narrowing": true },
-    "daily": { "state": "below", "lastCross": "2026-10-15", "narrowing": false }
+    "weekly": { "state": "below", "ema9": 150.2, "ema20": 168.4, "gapPct": -15.28, "lastCross": "2026-11-02", "barsSinceCross": 6, "narrowing": false, "tinyCross": false },
+    "daily":  { "state": "below", "ema9": 130.59, "ema20": 143.41, "gapPct": -10.76, "lastCross": "2026-10-15", "barsSinceCross": 43, "narrowing": false, "tinyCross": false },
+    "2h":     { "state": "below", "...": "..." },
+    "1h":     { "state": "below", "...": "..." }
   },
-  "rsi": { "daily": { "value": 39, "direction": "up" } },
-  "volume": { "vsAverage": 0.7, "confirmsMove": false },
-  "pattern": "none clear",
-  "support": [146.88],
-  "resistance": [153.47, 160],
-  "lean": "neutral",
-  "caveats": []
+  "rsi": { "weekly": { "value": 29.6, "direction": "down" }, "daily": { "value": 29.39, "direction": "down" }, "2h": null, "1h": null },
+  "volume": { "session": "2026-12-15", "volume": 296374692, "average20": 334775904, "vsAverage": 0.89, "aboveAverage": false, "partial": false, "from": "hourly bars" },
+  "support": [],
+  "resistance": [132.82, 156.67, 165.05],
+  "swings": { "highs": [{ "date": "2026-11-23", "price": 171.5 }], "lows": [{ "date": "2026-11-20", "price": 124.5 }] },
+  "history": { "dailyBars": 276, "firstDay": "2025-11-12", "hourlyBars": 147, "weeks": 58 },
+  "dataNotes": [],
+  "lean": "bearish",
+  "why": "Weekly and daily 9 EMA below the 20 with widening gaps.",
+  "pattern": "none clear; lower highs 171.5, 159.98, 134.39",
+  "shortTermNote": "1h and 2h below: timing detail only",
+  "notes": []
 }
 ```
 
-Code validates this file the way it validates judgment files today, and the
-numbers are copied from Robinhood, never estimated.
+(Numbers above are illustrative.) `jev-request` rebuilds the numbers from the raw
+replies and refuses a read whose numbers differ, so Jev never sees a retyped number.
 
 ## Rollout
 
@@ -181,20 +195,20 @@ numbers are copied from Robinhood, never estimated.
 | `grok-bot/jev.md` | Jev Label agent: Jev call, close-call rule, `labels.json` | written; agent created in Grok Bot as JEV Label |
 | `grok-bot/SETUP.md` | create Jev Label, connectors off, add the key | written |
 | `README.md`, `analysis-agent/SKILL.md`, repo `CLAUDE.md` | describe the Jev Label agent | updated 2026-12-03 |
-| `src/analysis/` | chart-read validation (today nothing checks the files) | not built |
+| `src/swing/chart.mjs`, `src/swing-cli.mjs` (`chart`) | chart reads computed from raw Robinhood replies and checked by every reader | built 2026-12-17 (`test/swing-chart.test.mjs`) |
 | Analysis CLI | optional: move the Jev call into a stage between `signals` and Summary | not built |
 | Summary sub-agent | show Jev's label and probabilities in the report | not built |
 | `src/swing/jev.mjs`, `src/swing-cli.mjs` | turn a Jev label into a call/put direction for the spread screen | built 2026-12-09; spreads 2026-12-13 (`test/swing-jev.test.mjs`) |
 | `src/swing/review.mjs` (journal) | Jev label, probabilities, close call, chart lean | not built |
-| `test/` | chart-read validation and any code-side Jev stage | not built |
+| `test/` | any code-side Jev stage | not built |
 
 ## Open questions
 
 - **Jev's API format.** Read TypeSafe's docs once access arrives
   (https://docs.typesafe.ai/llms.txt), especially the Choice question type and
   how option criteria and probabilities come back.
-- **Robinhood load.** A chart read on every ticker means more calls. The indicators
-  tool handles up to 10 tickers at once.
+- **Robinhood load.** A chart read on every ticker means three price calls per ticker
+  (daily bars, hourly bars, quote). Robinhood's indicator tool is no longer used.
 - **Hand-off timing.** Trading Analysis doesn't wait forever for a chart read; a
   missing one has no file, and Jev Label sends it as "no chart data".
   `analysis.md` sets no exact time limit yet.

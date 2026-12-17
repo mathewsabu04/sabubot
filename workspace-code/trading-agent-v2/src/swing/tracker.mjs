@@ -10,6 +10,7 @@
  */
 
 import { HOLDING_PERIOD, spreadQuote } from './plans.mjs';
+import { keyLevel } from './chart-math.mjs';
 
 const DAY = 86_400_000;
 const QUOTE_AGE = 30 * 60_000;
@@ -210,20 +211,28 @@ function jevCheck({ plan, request, response, now }) {
   };
 }
 
+/**
+ * The chart part of a stop review, from a chart read whose numbers code built and checked. The
+ * key level is the nearest support below the last close for a bull call spread (resistance above
+ * it for a bear put spread); it holds unless the price is through it by more than 0.5%, the same
+ * rule as the health check.
+ */
 function chartCheck({ plan, chart, now }) {
   if (!chart) return { passes: false, reason: 'Chart read file is missing' };
+  if (chart.rejected) return { passes: false, reason: `Chart read failed its check against Robinhood's data: ${chart.rejected}` };
   const asOf = Date.parse(chart.asOf);
   if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
     return { passes: false, reason: 'Chart read is more than a day old' };
   }
   const wanted = plan.type === 'call' ? 'bullish' : 'bearish';
-  const leanPasses = chart.swingLean === wanted;
-  const levelPasses = chart.keyLevelHolds === true;
+  const key = keyLevel({ type: plan.type, support: chart.support ?? [], resistance: chart.resistance ?? [],
+    reference: chart.priorClose, spot: chart.price });
+  const leanPasses = chart.lean === wanted;
+  const levelPasses = key.level !== null && key.broken === false;
   return {
-    passes: leanPasses && levelPasses, swingLean: chart.swingLean ?? null, keyLevel: chart.keyLevel ?? null,
-    keyLevelHolds: chart.keyLevelHolds ?? null,
+    passes: leanPasses && levelPasses, swingLean: chart.lean ?? null, keyLevel: key.level, keyLevelHolds: levelPasses,
     reason: [
-      leanPasses ? `TA swing lean is ${wanted}` : `TA swing lean is ${chart.swingLean ?? 'missing'}, not ${wanted}`,
+      leanPasses ? `TA swing lean is ${wanted}` : `TA swing lean is ${chart.lean ?? 'missing'}, not ${wanted}`,
       levelPasses ? `the key ${plan.type === 'call' ? 'support' : 'resistance'} level holds` : `the key ${plan.type === 'call' ? 'support' : 'resistance'} level does not hold or is missing`
     ].join('; ')
   };

@@ -42,11 +42,11 @@ The health check looks at four things: news since entry, the chart, the spread's
 
 1. `npm run swing -- health-request <proposal-id>`. It gathers every post that passed Research filtering about this stock since the trade was entered (not only the 70+ approved ones) and writes today's Jev request with fixed questions to `state/swing-paper/health/<proposal-id>/<date>-jev-request.json`. If it says there is no news since entry, skip step 2. You only see news Research has collected: the output's `researchLastRan` says when Research last ran. If it prints a `newsWarning` (Research didn't run today or on the last trading day), the trade will be YELLOW with `NEWS_STALE`; tell Mathew and suggest a news-only Research run. Never collect news yourself.
 2. Hand Jev Label: "Health check <proposal-id>, request <that file>". Jev Label sends it unchanged and saves `<date>-jev-response.json` beside it. Wait for its reply.
-3. `npm run swing -- health <proposal-id> --snapshot <file>` with the same snapshot. For the chart it uses TA Agent's newest saved read of the ticker if it is from today or the last trading day (from an analysis run's `chart-reads/` or one you saved for this trade); otherwise it works out the same things from the snapshot's price history: the daily and weekly 9/20 EMA trend, daily and weekly RSI, and support and resistance lines. The output's `chart.source` says which (`ta` or `code`). The code decides the color:
+3. `npm run swing -- health <proposal-id> --snapshot <file>` with the same snapshot. For the chart it uses TA Agent's newest saved read of the ticker if it is from today or the last trading day (from an analysis run's `chart-reads/` or one TA saved for this trade) and its numbers still match Robinhood's saved replies; otherwise it works out the same things from the snapshot's price history: the daily and weekly 9/20 EMA trend, daily and weekly RSI, and support and resistance lines. The output's `chart.source` says which (`ta` or `code`). The code decides the color:
    - **RED (sell):** Jev is confident confirmed news undercuts the reason for the trade; a newer Jev Label run gives the opposite label (SELL on a bull call spread, BUY on a bear put spread); the stock is more than 0.5% through its key level (the nearest support below the price for a bull call spread, the nearest resistance above it for a bear put spread); or the trade was yellow at the last check, is still yellow, is losing money, and the recovery math says it can't make it back by the exit date.
    - **YELLOW (watch, no order):** news Jev isn't sure about or bad news that doesn't break the reason; a newer Jev label of NO_ACTION; the daily or weekly 9/20 EMA trend turned against the trade; the price is within 1.5% of the key level; daily RSI is weak and falling for a bull call spread (under 40 and turning down) or strong and rising for a bear put spread (over 60 and turning up); down 20% or more; a losing trade whose recovery math fails; the news check couldn't run; or the news is stale (`NEWS_STALE`: Research didn't run today or on the last trading day, so nobody looked).
    - **GREEN:** none of these.
-4. RED: send Trading Action the close as in step 3 of the daily check, with the reason "health check red: <reasons>". YELLOW or RED: ask TA Agent for a full chart read of the ticker for the report, and save it as `state/swing-paper/health/<proposal-id>/<date>-chart-read.json` in the chart-read format in docs/jev-plan.md (copy the numbers exactly, including `support`, `resistance`, `ema9vs20`, and `rsi`). Today's read informs Mathew and does not change today's color; tomorrow's health check uses it as the recent TA read.
+4. RED: send Trading Action the close as in step 3 of the daily check, with the reason "health check red: <reasons>". YELLOW or RED: ask TA Agent for a full chart read of the ticker for the report, saved with `--for health:<proposal-id>` (code writes it as `state/swing-paper/health/<proposal-id>/<date>-chart-read.json`; never write or edit it yourself). Today's read informs Mathew and does not change today's color; tomorrow's health check uses it as the recent TA read.
 
 The result is saved as `state/swing-paper/health/<proposal-id>/<date>.json`. A red result stays a sell. Never edit or delete health files.
 
@@ -54,23 +54,11 @@ The result is saved as `state/swing-paper/health/<proposal-id>/<date>.json`. A r
 
 The exit-check output already includes `recovery`: how far the stock must move by the planned exit date for the spread (long leg minus short leg, each priced at its own implied volatility) to be worth its entry price again, against a typical move by then. Then:
 
-1. **Chart:** ask TA Agent for a fresh chart read of the ticker for a stop review. Save its answer to `state/swing-paper/stop-reviews/<proposal-id>/chart-read.json`:
-
-```json
-{
-  "asOf": "<the as-of time of TA's data>",
-  "swingLean": "bullish | bearish | neutral (copy TA's swing lean exactly)",
-  "keyLevel": 123.45,
-  "keyLevelHolds": true,
-  "read": "<TA's full reply for this ticker, copied exactly>"
-}
-```
-
-   `keyLevel` is the nearest support **below** the price for a bull call spread (the nearest resistance **above** for a bear put spread), as TA reported it. `keyLevelHolds` is true only when the latest price is still on the right side of that level (above support for a bull call spread, below resistance for a bear put spread). If TA gives no level, set `keyLevel` to null and `keyLevelHolds` to false.
+1. **Chart:** ask TA Agent for a fresh chart read of the ticker for a stop review, saved with `--for stop-review:<proposal-id>`. Code writes it as `state/swing-paper/stop-reviews/<proposal-id>/chart-read.json`, with every number computed from Robinhood's saved replies and TA's swing lean in words. Never write or edit that file yourself. Code works out the key level from it: the nearest support **below** the last close for a bull call spread (the nearest resistance **above** for a bear put spread), which holds unless the price is through it by more than 0.5%, the same rule as the health check.
 2. `npm run swing -- stop-request <proposal-id>`. Code writes `state/swing-paper/stop-reviews/<proposal-id>/jev-request.json` complete: the fixed questions, the last 14 days of approved posts and signal notes for the ticker, and the chart read you just saved.
 3. **News and Jev:** hand Jev Label the stop review: "Stop review <proposal-id>, ticker <TICKER>". Jev Label sends the request unchanged and saves `jev-response.json` in the same folder.
 4. Capture fresh replies and build a new snapshot (step 1 of the daily check), then run `npm run swing -- stop-review <proposal-id> --snapshot <file>`. The code decides from the saved files:
-   - **HOLD** only if all of these pass: the recovery move is no bigger than a typical move by the exit date; Jev still gives the trade's label (BUY for a bull call spread, SELL for a bear put spread) at 0.6 or higher; Jev's new-bad-news answer is under 0.3; TA's swing lean matches the trade; and the key level holds.
+   - **HOLD** only if all of these pass: the recovery move is no bigger than a typical move by the exit date; Jev still gives the trade's label (BUY for a bull call spread, SELL for a bear put spread) at 0.6 or higher; Jev's new-bad-news answer is under 0.3; TA's swing lean matches the trade; the key level holds; and the chart read's numbers match Robinhood's saved replies.
    - **SELL** otherwise, including when any file is missing or more than a day old.
 5. If SELL, send Trading Action the close as in step 3 of the daily check, with reason "stop loss, review said sell". If HOLD, send no order.
 6. Tell Mathew the result in plain words: the decision, each check's result and reason (from the `checks` in the output), and, for a HOLD, that the trade now sells only at the -60% floor or the other rules.

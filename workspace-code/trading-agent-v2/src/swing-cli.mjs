@@ -10,6 +10,7 @@ import { approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
+import { chartFromCapture, chartWords, verifiedChartRead } from './swing/chart.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
 import { decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
@@ -68,6 +69,53 @@ function tickerName(value) {
   return value;
 }
 
+/** Splits `--name value` options from plain arguments. Repeatable options collect into a list. */
+function parseOptions(list, names, repeatable = []) {
+  const options = { _: [] };
+  for (let i = 0; i < list.length; i += 1) {
+    if (!list[i].startsWith('--')) {
+      options._.push(list[i]);
+      continue;
+    }
+    const name = list[i].slice(2);
+    const value = list[i + 1];
+    if (!names.includes(name)) throw new Error(`Unknown option ${list[i]} (use ${names.map(item => `--${item}`).join(', ')})`);
+    if (value === undefined || value.startsWith('--')) throw new Error(`${list[i]} needs a value`);
+    if (repeatable.includes(name)) (options[name] ??= []).push(value);
+    else if (name in options) throw new Error(`Give ${list[i]} once`);
+    else options[name] = value;
+    i += 1;
+  }
+  return options;
+}
+
+/** Where a chart read is saved: an analysis run, today's health check, or a trade's one stop review. */
+async function chartTarget(spec, ticker) {
+  const [kind, target, extra] = String(spec).split(':');
+  if (extra === undefined && kind === 'analysis') {
+    const runDir = join(root, 'outputs/analysis-runs', safeId(target));
+    const report = await requireJson(join(runDir, 'analysis-report.json'), 'Analysis report not found');
+    if (report.run_id !== target) throw new Error('Analysis run ID mismatch');
+    if (!(report.summaries ?? []).some(item => item.ticker === ticker)) throw new Error('Ticker is absent from the analysis report');
+    if (await readJson(join(runDir, 'jev', `${ticker}-request.json`))) {
+      throw new Error(`Jev's request for ${ticker} already holds this run's chart read; it can't be replaced`);
+    }
+    return join(runDir, 'chart-reads', `${ticker}.json`);
+  }
+  if (extra === undefined && (kind === 'health' || kind === 'stop-review')) {
+    const plan = await loadPlan(target);
+    if (plan.ticker !== ticker) throw new Error(`Proposal ${plan.id} is for ${plan.ticker}, not ${ticker}`);
+    if (kind === 'health') return join(healthDir(dir, plan.id), `${dateOnly(Date.now())}-chart-read.json`);
+    const folder = stopReviewDir(dir, plan.id);
+    if (await readJson(join(folder, 'decision.json'))) throw new Error("This trade already had its one stop review; its chart read can't change");
+    return join(folder, 'chart-read.json');
+  }
+  throw new Error('Use --for analysis:<run-id>, --for health:<proposal-id>, or --for stop-review:<proposal-id>');
+}
+
+/** A saved chart read whose numbers still match their raw Robinhood replies, or an error saying why not. */
+const checkedChart = (read, ticker) => verifiedChartRead({ root, read, ticker });
+
 async function main() {
   switch (command) {
     case 'evidence': {
@@ -115,6 +163,25 @@ async function main() {
         positions: snapshot.positions.length, orders: snapshot.orders.length, warnings: snapshot.warnings,
         next: `Pass --snapshot ${path.slice(root.length + 1)} to the next swing command`
       };
+    }
+    case 'chart': {
+      // Code computes every number of TA Agent's chart read from raw Robinhood replies. Without
+      // --for it only prints them; with --for it saves them with TA Agent's words.
+      const options = parseOptions(args, ['for', 'lean', 'why', 'pattern', 'short-term', 'note'], ['note']);
+      const ticker = tickerName(options._[0]);
+      if (options._.length > 1) throw new Error('Give one ticker; put words in quotes after --why, --pattern, --short-term, or --note');
+      const numbers = await chartFromCapture({ root, captureId: safeId(id), ticker });
+      if (!options.for) {
+        if (Object.keys(options).length > 1) throw new Error('Add --for analysis:<run-id>, health:<proposal-id>, or stop-review:<proposal-id> to save the read');
+        return { ...numbers, next: `Read these numbers, then save the read: npm run swing -- chart ${id} ${ticker} --for <where> --lean bullish|bearish|neutral --why "<one sentence>" --pattern "<pattern or none clear>" --short-term "<1h and 2h timing note>"` };
+      }
+      const words = chartWords({ lean: options.lean, why: options.why, pattern: options.pattern,
+        shortTerm: options['short-term'], notes: options.note ?? [] });
+      const path = await chartTarget(options.for, ticker);
+      await writeJsonAtomic(path, { ...numbers, ...words, for: options.for, writtenAt: new Date().toISOString() });
+      return { written: path.slice(root.length + 1), ticker, asOf: numbers.asOf, lean: words.lean,
+        daily: numbers.ema9vs20.daily.state, weekly: numbers.ema9vs20.weekly.state, rsiDaily: numbers.rsi.daily,
+        volume: numbers.volume.vsAverage, support: numbers.support, resistance: numbers.resistance, dataNotes: numbers.dataNotes };
     }
     case 'jev-request':
       return buildJevRequests({ root, runId: safeId(id), model: process.env.TYPESAFE_MODEL });
@@ -186,7 +253,8 @@ async function main() {
         enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
       // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file.
       Object.assign(request.state, await tickerNews({ root, ticker: plan.ticker, asOf: request.state.asOf }));
-      request.state.chartRead = await readJson(join(folder, 'chart-read.json')) ?? 'no chart data';
+      const savedChart = await readJson(join(folder, 'chart-read.json'));
+      request.state.chartRead = savedChart ? await checkedChart(savedChart, plan.ticker) : 'no chart data';
       await writeJsonAtomic(join(folder, 'jev-request.json'), request);
       return { written: `state/swing-paper/stop-reviews/${plan.id}/jev-request.json`, ticker: plan.ticker,
         enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
@@ -205,12 +273,15 @@ async function main() {
       if (position?.action !== 'STOP_REVIEW') {
         throw new Error(`No stop review: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}`);
       }
+      // A chart read whose numbers don't match their Robinhood replies fails the chart check.
+      const savedChart = await readJson(join(folder, 'chart-read.json'));
+      const chart = savedChart && await checkedChart(savedChart, plan.ticker).catch(error => ({ rejected: error.message }));
       const decision = decideStopReview({
         plan, position, now,
         recovery: position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' },
         request: await readJson(join(folder, 'jev-request.json')),
         response: await readJson(join(folder, 'jev-response.json')),
-        chart: await readJson(join(folder, 'chart-read.json'))
+        chart
       });
       await writeJsonAtomic(join(folder, 'decision.json'), decision);
       return { ...decision, next: decision.decision === 'SELL'
@@ -253,13 +324,19 @@ async function main() {
         throw new Error(`No health check: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}. Handle that first.`);
       }
       const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
+      // Only a TA read whose numbers still match their Robinhood replies is used.
+      const rejectedReads = [];
+      const accept = candidate => checkedChart(candidate, plan.ticker).then(() => true, error => {
+        if (recentRead(candidate, today)) rejectedReads.push({ asOf: candidate.asOf, reason: error.message });
+        return false;
+      });
       const [posts, label, previous, history, quotes, read, lastRun] = await Promise.all([
         postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt }),
         latestLabel({ root, plan, enteredAt }),
         previousHealth(dir, plan.id, today),
         activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
         activeBroker.quotes(legContracts(plan).join(',')),
-        latestChartRead({ root, dir, plan }),
+        latestChartRead({ root, dir, plan, accept }),
         lastResearchRun(root)
       ]);
       const value = freshSpreadQuote(quotes, plan, now);
@@ -269,6 +346,7 @@ async function main() {
       const chart = code === null
         ? { source: 'none', daily: { trend: null }, weekly: { trend: null }, rsi: {}, levels: {}, key: { level: null, broken: null, near: null } }
         : recentRead(read, today) ? chartFromRead({ type: plan.type, read, code, bars, spot: position.spot, today }) : code;
+      if (rejectedReads.length) chart.rejectedReads = rejectedReads;
       const result = decideHealth({
         plan, position, now, label, previous, chart,
         news: { ...newsCheck({ plan, posts, now,
@@ -287,7 +365,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use snapshot, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
   }
 }
 

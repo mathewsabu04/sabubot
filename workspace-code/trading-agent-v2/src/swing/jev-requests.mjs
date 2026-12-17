@@ -10,6 +10,7 @@ import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { JEV_GATE } from './jev.mjs';
 import { HOLDING_PERIOD } from './plans.mjs';
 import { LABEL_QUESTION } from './tracker.mjs';
+import { verifiedChartRead } from './chart.mjs';
 
 const DAY = 86_400_000;
 export const NEWS_WINDOW_DAYS = 14;
@@ -80,7 +81,11 @@ export async function buildJevRequests({ root, runId, model }) {
   for (const summary of report.summaries ?? []) {
     const ticker = summary.ticker;
     const mine = forTicker(signals, ticker);
-    const chart = await readJson(join(runDir, 'chart-reads', `${ticker}.json`));
+    // A chart read goes to Jev only if its numbers still match their Robinhood replies.
+    const saved = await readJson(join(runDir, 'chart-reads', `${ticker}.json`));
+    const chart = saved && await verifiedChartRead({ root, read: saved, ticker }).catch(error => {
+      throw new Error(`${ticker}: ${error.message}. To send "no chart data" instead, delete chart-reads/${ticker}.json`);
+    });
     const request = {
       model,
       state: {
