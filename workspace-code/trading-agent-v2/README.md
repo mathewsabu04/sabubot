@@ -200,7 +200,23 @@ place orders.
    lists both legs, the net `bid`/`ask`/`mid`, `plannedLimit` (the **midpoint**,
    rounded up to the cent), `maxLimit` (the natural ask, the ceiling for every later
    entry ticket), `cost`, `maxCost`, `maxValue`, `maxGain`, `rewardToRisk`, and
-   `breakeven`. `propose` re-reads both legs from the snapshot and refuses a spread
+   `breakeven`.
+
+   **Has the stock already moved?** Each screen, proposal, and entry ticket carries
+   `priceMove` (`src/swing/price-move.mjs`), whose `line` answers that in a sentence:
+
+   > ANT is up 2.1% since its main news (Dec 14), and up 11.1% since the first good news in
+   > the last 14 days (Dec 2). From here it needs to rise 11.5%, to $138.36, by Jan 29 for
+   > the spread to be up 50%; a typical move by then is about 25.6% either way.
+
+   It reads the posts Jev judged and keeps those pointing the label's way. The main news is
+   the strongest of them (the earliest if tied). The move runs from the last market close
+   before that post to the current stock price, so news during market hours is measured
+   from the day before. If that close is missing, the line says the move is unknown. The
+   second sentence is on proposals and tickets only, and uses the same math as the stop
+   review. The line is information for Mathew: it never blocks, ranks, or changes a pick.
+
+   `propose` re-reads both legs from the snapshot and refuses a spread
    that no longer fits. The saved proposal holds `strategy`, `legs.long` and
    `legs.short` (each with its contract, strike, quote, and Robinhood `instrumentId`),
    the net prices, `plannedLimit`, `maxLimit`, `maxLossBeforeFees`, `maxValue`,

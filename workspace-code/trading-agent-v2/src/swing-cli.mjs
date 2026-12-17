@@ -7,6 +7,7 @@ import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
 import { approveTickets } from './swing/approvals.mjs';
+import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
@@ -133,7 +134,14 @@ async function main() {
       if (!top.some(pick => pick.ticker === ticker)) {
         throw new Error(`No screen for ${ticker}: only Jev's top ${TOP_PICKS} picks are screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
       }
-      const result = await screenSpreads({ broker: await broker(), report, summary, type: direction });
+      const market = await broker();
+      const result = await screenSpreads({ broker: market, report, summary, type: direction });
+      // How far the stock moved since the news. Information for Mathew only: it never blocks a pick.
+      const [quote] = await market.quotes(ticker);
+      result.priceMove = newsMove({ ticker,
+        request: await readJson(join(root, 'outputs/analysis-runs', id, 'jev', `${ticker}-request.json`)),
+        type: direction, spot: quote.last, history: await market.history(ticker, dateOnly(Date.now() - 45 * 86_400_000))
+      });
       await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
       return result;
     }
@@ -142,6 +150,9 @@ async function main() {
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run a spread screen first');
       const priced = await repriceSpread({ broker: await broker(), screen, long: contractName(long), short: contractName(short) });
       const plan = planSpread(priced, { long, short, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
+      const mid = leg => (leg.bid + leg.ask) / 2;
+      plan.priceMove = priceMoveFor({ priceMove: screen.priceMove, plan, limit: plan.plannedLimit, spot: plan.spot,
+        mids: { long: mid(plan.legs.long), short: mid(plan.legs.short) }, now: Date.now() });
       await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
       return plan;
     }

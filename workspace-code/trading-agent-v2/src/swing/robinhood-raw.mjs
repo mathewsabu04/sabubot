@@ -31,18 +31,38 @@ const HOLIDAYS = {
 const EARLY_CLOSES = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
 const eastern = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short'
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
+
+function easternClock(milliseconds) {
+  const parts = Object.fromEntries(eastern.formatToParts(new Date(milliseconds)).map(part => [part.type, part.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** True when the NYSE has a regular session on this YYYY-MM-DD date. */
+function isSession(date) {
+  const year = date.slice(0, 4);
+  const holidays = HOLIDAYS[Number(year)];
+  if (!holidays) throw new Error(`No NYSE holiday calendar for ${year}; add it to src/swing/robinhood-raw.mjs`);
+  return ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) && !holidays.includes(date);
+}
+
+const closeMinute = date => (EARLY_CLOSES.has(date) ? 13 * 60 : 16 * 60);
 
 /** True only during the NYSE regular session at this moment. */
 export function marketOpenAt(milliseconds) {
-  const parts = Object.fromEntries(eastern.formatToParts(new Date(milliseconds)).map(part => [part.type, part.value]));
-  const date = `${parts.year}-${parts.month}-${parts.day}`;
-  const holidays = HOLIDAYS[Number(parts.year)];
-  if (!holidays) throw new Error(`No NYSE holiday calendar for ${parts.year}; add it to src/swing/robinhood-raw.mjs`);
-  if (parts.weekday === 'Sat' || parts.weekday === 'Sun' || holidays.includes(date)) return false;
-  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  return minutes >= 9 * 60 + 30 && minutes < (EARLY_CLOSES.has(date) ? 13 * 60 : 16 * 60);
+  const { date, minutes } = easternClock(milliseconds);
+  return isSession(date) && minutes >= 9 * 60 + 30 && minutes < closeMinute(date);
+}
+
+/** The date (Eastern) of the last regular session that had already closed at this moment. */
+export function lastCloseBefore(milliseconds) {
+  let { date, minutes } = easternClock(milliseconds);
+  while (!isSession(date) || minutes < closeMinute(date)) {
+    date = new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    minutes = 24 * 60;
+  }
+  return date;
 }
 
 // ---- Reading the replies. ----

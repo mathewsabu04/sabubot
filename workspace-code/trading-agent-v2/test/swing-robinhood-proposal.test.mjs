@@ -29,6 +29,14 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
     labels: [{ ticker: 'BUYX', jevChoice: 'BUY', probabilities: { BUY: 0.8, SELL: 0, NO_ACTION: 0.2 },
       closeCall: false, finalLabel: 'BUY' }]
   }));
+  // Good news three days ago; the stock closed at $80 every day before today's $100.
+  const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
+  await writeFile(join(runDir, 'jev/BUYX-request.json'), JSON.stringify({ state: {
+    ticker: 'BUYX', approvedPosts: [{ url: 'https://x.com/a/status/1', publishedAt: daysAgo(3) }],
+    signalNotes: [{ url: 'https://x.com/a/status/1', impact: { ticker: 'BUYX', direction: 'bullish', strength: 4 } }]
+  } }));
+  const historicals = { results: [{ symbol: 'BUYX',
+    historicals: Array.from({ length: 14 }, (_, index) => ({ begins_at: daysAgo(14 - index), close_price: '80.0000' })) }] };
 
   const asOf = new Date(Date.now() - 60_000).toISOString();
   const expiration = new Date(Date.now() + 60 * DAY).toISOString().slice(0, 10);
@@ -39,7 +47,8 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
   delete env.SWING_BROKER;
   const run = args => execFileAsync(process.execPath, [cli, ...args], { cwd: workspace, env });
   const snapshot = async (captureId, at, prices) => {
-    await writeCapture(workspace, captureId, spreadReplies({ tickers: ['BUYX'], asOf: at, expiration, prices }));
+    await writeCapture(workspace, captureId, { ...spreadReplies({ tickers: ['BUYX'], asOf: at, expiration, prices }),
+      'get_equity_historicals.json': historicals });
     return JSON.parse((await run(['snapshot', captureId])).stdout).written;
   };
   const proposeArgs = ['propose', RUN, 'BUYX', long, short, exitDate, '96', 'none', 'https://example.com/ir'];
@@ -59,6 +68,7 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
   const screened = JSON.parse((await run(['screen', RUN, 'BUYX', '--snapshot', await snapshot('BUYX-screen', asOf)])).stdout);
   assert.deepEqual([screened.status, screened.strategy, screened.feed], ['CANDIDATES', 'bull_call_spread', `Robinhood, quote as of ${asOf}`]);
   assert.deepEqual([screened.candidates[0].long.contract, screened.candidates[0].short.contract], [long, short]);
+  assert.match(screened.priceMove.line, /^BUYX is up 25% since its main news \([A-Z][a-z]{2} \d+\)\.$/);
 
   await assert.rejects(run(proposeArgs), /BLOCKED: Robinhood quote data is missing/);
   await assert.rejects(run(['propose', RUN, 'BUYX', long, 'not-a-contract', exitDate, '96', 'none', 'https://example.com/ir',
@@ -74,6 +84,7 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
   assert.deepEqual([proposal.bid, proposal.ask, proposal.plannedLimit, proposal.maxLimit, proposal.maxLossBeforeFees, proposal.maxValue],
     [1.7, 2.1, 1.9, 2.1, 190, 500]);
   assert.deepEqual([proposal.spot, proposal.feed], [100, `Robinhood, quote as of ${asOf}`]);
+  assert.match(proposal.priceMove.line, /^BUYX is up 25% since its main news .+ From here it needs to rise [\d.]+%, to \$[\d.]+, by .+ for the spread to be up 50%/);
   const saved = JSON.parse(await readFile(join(workspace, 'state/swing-paper', `proposal-${proposal.id}.json`), 'utf8'));
   assert.deepEqual(saved, proposal);
 });
