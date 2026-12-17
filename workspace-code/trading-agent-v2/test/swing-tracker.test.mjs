@@ -22,7 +22,8 @@ function jevFiles(plan, now, { probabilities = { BUY: 0.72, SELL: 0.05, NO_ACTIO
   return { request, response };
 }
 
-const goodChart = now => ({ asOf: new Date(now).toISOString(), swingLean: 'bullish', keyLevel: 95, keyLevelHolds: true });
+// A code-built chart read (numbers checked against Robinhood before the review): support 95 under a 100 close.
+const goodChart = now => ({ asOf: new Date(now).toISOString(), lean: 'bullish', price: 99, priorClose: 100, support: [95, 90], resistance: [110] });
 
 test('spread math: model value, implied volatility round trip, and recovery depends on time left', () => {
   const value = optionValue({ type: 'call', spot: 100, strike: 100, years: 1, vol: 0.2, rate: 0.04 });
@@ -128,8 +129,13 @@ test('stop review holds only when recovery, Jev, news, and chart all pass, then 
     assert.equal(decide(jevFiles(plan, market.now, { probabilities: { BUY: 0.55, SELL: 0.1, NO_ACTION: 0.35 } })).decision, 'SELL',
       'a BUY under the 0.6 gate is a close call, so it sells');
     assert.equal(decide(jevFiles(plan, market.now, { badNews: 0.5 })).decision, 'SELL', 'unsettled bad news sells');
-    assert.equal(decide({ chart: { ...goodChart(market.now), swingLean: 'neutral' } }).decision, 'SELL');
-    assert.equal(decide({ chart: { ...goodChart(market.now), keyLevelHolds: false } }).decision, 'SELL');
+    assert.deepEqual(['swingLean', 'keyLevel', 'keyLevelHolds'].map(key => decide().checks.chart[key]), ['bullish', 95, true]);
+    assert.equal(decide({ chart: { ...goodChart(market.now), lean: 'neutral' } }).decision, 'SELL');
+    assert.equal(decide({ chart: { ...goodChart(market.now), price: 94 } }).decision, 'SELL', 'support 95 broken by more than 0.5%');
+    assert.equal(decide({ chart: { ...goodChart(market.now), price: 94.6 } }).decision, 'HOLD', 'within 0.5% of support still holds');
+    assert.equal(decide({ chart: { ...goodChart(market.now), support: [] } }).decision, 'SELL', 'no support line to hold');
+    const rejected = decide({ chart: { rejected: 'numbers differ' } });
+    assert.deepEqual([rejected.decision, rejected.checks.chart.reason], ['SELL', "Chart read failed its check against Robinhood's data: numbers differ"]);
     assert.equal(decide({ chart: null }).decision, 'SELL');
     assert.equal(decide({ response: null }).decision, 'SELL');
     const reworded = jevFiles(plan, market.now);

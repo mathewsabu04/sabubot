@@ -7,6 +7,8 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { buildJevLabels, buildJevRequests, jevQuestions, tickerNews, topPicks } from '../src/swing/jev-requests.mjs';
 import { readJson, writeJsonAtomic } from '../src/storage/json-files.mjs';
+import { chartFromCapture, chartWords } from '../src/swing/chart.mjs';
+import { writeChartCapture } from './helpers/chart-capture.mjs';
 
 const run = promisify(execFile);
 const cli = resolve('src/swing-cli.mjs');
@@ -35,7 +37,11 @@ async function workspace() {
   ] });
   await writeJsonAtomic(join(runs, NOW, 'analysis-report.json'), { run_id: NOW,
     summaries: [{ ticker: 'NVDA', company: 'NVIDIA' }, { ticker: 'AMD', company: 'AMD' }] });
-  await writeJsonAtomic(join(runs, NOW, 'chart-reads/NVDA.json'), { ticker: 'NVDA', asOf: '2026-12-10T09:00:00Z', lean: 'bullish' });
+  // NVDA's chart read is built by code from a saved Robinhood capture; AMD has none.
+  await writeChartCapture(root, { captureId: 'NVDA-cap', ticker: 'NVDA', today: '2026-12-10',
+    closes: Array.from({ length: 60 }, (_, i) => 100 + i), price: 160, asOf: '2026-12-09T21:00:00Z' });
+  await writeJsonAtomic(join(runs, NOW, 'chart-reads/NVDA.json'), { ...await chartFromCapture({ root, captureId: 'NVDA-cap', ticker: 'NVDA' }),
+    ...chartWords({ lean: 'bullish', why: 'Uptrend.', pattern: 'none clear' }) });
   return { root, runDir: join(runs, NOW) };
 }
 
@@ -58,6 +64,7 @@ test('jev-request builds each ticker request from the 14-day window, exactly as 
       'posts older than 14 days are dropped and the newest run wins a duplicate');
     assert.deepEqual(nvda.state.signalNotes[1], { url: 'https://fresh', whatHappened: 'what https://fresh', impact: impact('NVDA') });
     assert.equal(nvda.state.chartRead.lean, 'bullish');
+    assert.equal(nvda.state.chartRead.rawCapture, 'NVDA-cap');
 
     const news = await tickerNews({ root, ticker: 'NVDA', asOf: '2026-12-10T10:00:00Z' });
     assert.deepEqual(news.approvedPosts, nvda.state.approvedPosts, 'stop reviews get the same news window from code');

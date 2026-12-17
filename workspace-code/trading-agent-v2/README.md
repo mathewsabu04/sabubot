@@ -155,8 +155,10 @@ place orders.
 
 2. **Analysis** runs `npm run analysis -- collect --research-run <id>` and the
    sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
-   agent for a chart read on every ticker, saves each read as
-   `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json`, sends you the
+   agent for a chart read on every ticker, which it saves with
+   `npm run swing -- chart ... --for analysis:<run-id>` as
+   `outputs/analysis-runs/<run-id>/chart-reads/<TICKER>.json` (see "Chart reads"
+   below: code computes every number), sends you the
    report with the reads, and hands the run ID to **Jev Label**. Code builds Jev's
    requests and labels file, so Jev Label only sends the requests:
 
@@ -350,7 +352,9 @@ place orders.
    call spread (helps a bear put spread) (`badNews`). For the chart it uses TA Agent's newest saved read of the
    ticker (`outputs/analysis-runs/*/chart-reads/<TICKER>.json` or
    `state/swing-paper/health/<id>/<date>-chart-read.json`) when its `asOf` is today or
-   the last trading day, and fills anything the read leaves out from code. Otherwise
+   the last trading day and its numbers still match its raw Robinhood replies (an edited
+   read is skipped and listed in `chart.rejectedReads`), and fills anything the read
+   leaves out from code. Otherwise
    code works out the same from the snapshot's `history` (include 200 days): daily and
    weekly 9/20 EMA, daily and weekly 14-day RSI, support (pivot lows) and resistance
    (pivot highs) from the last 60 sessions plus the 20-session low and high, and the key
@@ -375,7 +379,7 @@ place orders.
    A stop review happens once per trade:
 
    ```sh
-   # Tracker saves TA's read as chart-read.json first
+   # TA Agent saves its read first: npm run swing -- chart <capture-id> <TICKER> --for stop-review:<proposal-id> ...
    npm run swing -- stop-request <proposal-id>     # writes the complete Jev request: questions, 14-day news, chart read
    # Jev Label sends it unchanged and saves jev-response.json
    npm run swing -- stop-review <proposal-id> --snapshot <snapshot.json>
@@ -384,8 +388,11 @@ place orders.
    The files live in `state/swing-paper/stop-reviews/<proposal-id>/`. `stop-review` holds
    only if the recovery move is within a typical move, Jev's label still matches the
    trade at 0.6 or higher, Jev's new-bad-news answer is under 0.3, and the chart read's
-   swing lean matches with the key level holding. Anything missing, failing, or more
-   than a day old is SELL. After a hold, the 40% stop no longer applies to that trade;
+   swing lean matches with the key level holding (code finds the nearest support below
+   the last close for a bull call spread, resistance above it for a bear put spread, and
+   it holds unless the price is more than 0.5% through it). A chart read whose numbers
+   don't match its raw replies fails. Anything missing, failing, or more than a day old
+   is SELL. After a hold, the 40% stop no longer applies to that trade;
    the hard floor and the other rules do. The checks are read-only. The Tracker sends
    each close to Action, which uses `ticket <proposal-id> close --snapshot <file>` and
    the same review, `close <TICKER>`, place, and `record-order` path.
@@ -437,6 +444,7 @@ What each step captures:
 | Analysis screen and propose | `get_equity_quotes`, `get_option_chains`, `get_option_instruments` (every page), `get_option_quotes` (near-the-money instrument IDs, 20 per call), `get_equity_historicals` (daily, 45 days) |
 | Action entry or close ticket, order status | `get_portfolio` (Agentic account only), `get_equity_quotes`, `get_option_quotes` for both legs, `get_option_positions`, `get_option_orders` |
 | Tracker daily check, health check, stop review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for both legs of each open spread |
+| TA chart read (`npm run swing -- chart`, no snapshot) | `get_equity_historicals` daily (`interval` `day`, 400 days) as `get_equity_historicals-1.json` and hourly (`interval` `hour`, `bounds` `regular`, 30 days) as `-2.json`, and `get_equity_quotes`, for one ticker |
 | Weekly journal | the Tracker set, plus `get_equity_historicals` for every journaled ticker and, if the Robinhood MCP has an option price-history tool, its replies for both legs of each spread saved as `get_option_historicals-<n>.json` |
 
 A quote that names only an instrument ID is matched to its contract through a
@@ -472,6 +480,48 @@ How code reads the replies (`src/swing/robinhood-raw.mjs`):
 
 Numbers may arrive as strings; code converts them and refuses anything that isn't
 a number.
+
+### Chart reads (numbers by code, words by TA Agent)
+
+The technical analysis agent never types a number. It saves its Robinhood replies (see
+the table above) under a capture ID, then:
+
+```sh
+npm run swing -- chart <capture-id> <TICKER>        # prints the numbers; writes nothing
+npm run swing -- chart <capture-id> <TICKER> --for analysis:<run-id> \
+  --lean bullish --why "<one sentence>" --pattern "<pattern or none clear>" \
+  --short-term "<1h/2h timing note>" [--note "<caveat>"]
+```
+
+`--for` is `analysis:<run-id>` (writes `chart-reads/<TICKER>.json`; refused once Jev's
+request for that ticker exists), `health:<proposal-id>` (writes
+`state/swing-paper/health/<id>/<date>-chart-read.json`), or `stop-review:<proposal-id>`
+(writes `state/swing-paper/stop-reviews/<id>/chart-read.json`; refused after the
+decision). The ticker must match the run or proposal.
+
+Code (`src/swing/chart.mjs`, math in `src/swing/chart-math.mjs`, the same functions the
+health check uses) computes, from the replies only:
+
+- `price` (the regular-session last trade, never after-hours), `priorClose`, `changePct`.
+- `ema9vs20` for `weekly` (built from daily bars), `daily`, `2h` (hourly bars paired from
+  the open) and `1h`: `state` (`above`/`below`), `ema9`, `ema20`, `gapPct`, `lastCross`,
+  `barsSinceCross`, `narrowing`; daily and weekly also `tinyCross` (a cross in the last
+  3 bars with a gap under 0.5% of the price on below-average volume).
+- `rsi` (Wilder's 14) for the same four timeframes, with `direction` (up, down or flat
+  against five bars back).
+- `volume`: the latest session (today's hourly bars when saved) against the 20 sessions
+  before it.
+- `support` and `resistance`: up to three pivot lows below and pivot highs above the last
+  close, from the last 60 sessions, plus the 20-session low and high.
+- `swings`: swing highs and lows (daily highs and lows) of the last 60 sessions, for
+  describing patterns.
+- `history` and `dataNotes`: bar counts and anything that weakens the read.
+
+TA Agent's words are `lean` (bullish, bearish, neutral), `why`, `pattern`,
+`shortTermNote`, and `notes`. Every reader (`jev-request`, `stop-request`,
+`stop-review`, `health`) rebuilds the numbers from `outputs/robinhood-raw/<rawCapture>/`
+and refuses a read whose numbers differ, that code didn't build, or that is for another
+ticker.
 
 ### Robinhood snapshot format (written by code)
 

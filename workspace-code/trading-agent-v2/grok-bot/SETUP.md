@@ -28,7 +28,7 @@ delete it. With Trade approvals off, nothing else stops an order it sends.
 | --- | --- | --- | --- |
 | Research Agent | `research.md` | yes | none |
 | Analysis Agent | `analysis.md` | no | read tools only |
-| TA Agent | `technicals.md` | no | read tools only (quotes, price history, technical indicators) |
+| TA Agent | `technicals.md` | no | read tools only (`get_equity_historicals`, `get_equity_quotes`) |
 | JEV Label | `jev.md` | no | none |
 | Action Agent | `action.md` | no | read tools, `review_option_order`, `place_option_order`, `cancel_option_order` |
 | Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
@@ -207,6 +207,14 @@ Change history:
   screen, proposal, and entry ticket; Analysis and Action copy it. It is information for
   Mathew only and never blocks or reorders a pick. Analysis and Action: re-read your rules
   file before the next run.
+
+- **2026-12-17: code calculates the chart numbers** (Mathew's call). TA Agent no longer
+  copies EMA, RSI, volume or support and resistance from Robinhood's indicator tool. It
+  saves Robinhood's price replies and runs `npm run swing -- chart`, which computes every
+  number and saves the read with TA's words (pattern, swing lean, short-term note).
+  Analysis and the Tracker no longer write chart-read files. Every reader rebuilds the
+  numbers and refuses a read that doesn't match. TA Agent, Analysis and Tracker: re-read
+  your rules file before the next run. Old chart reads (before today) are not used.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
