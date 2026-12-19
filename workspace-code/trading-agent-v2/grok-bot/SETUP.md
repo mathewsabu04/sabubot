@@ -226,6 +226,11 @@ Change history:
   market days in a row, and a day back on the right side restarts the count. While the
   market is open, today's price counts as today's close. The exit check shows the count in
   `invalidationLine`. Tracker: re-read `tracker.md` before the next daily check.
+- **2026-12-18: Analysis runs without asking** (Mathew's call). A run ID from Research is
+  Analysis's standing go-ahead: it no longer asks whether to run, and goes end to end
+  through sending proposals to Action. Research hands the run on without asking either.
+  Orders are unchanged: nothing is placed until you type `place <TICKER>` to Action.
+  Analysis and Research: re-read your rules files.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
