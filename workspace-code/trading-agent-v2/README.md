@@ -327,7 +327,14 @@ place orders.
    - `HOLD`
    - `CLOSE`, with reasons: `TAKE_PROFIT` (up 50% or more), `HARD_FLOOR` (down 60% or
      more), `THESIS_INVALIDATED`, `EXIT_DATE_REACHED`, `NEAR_EXPIRATION` (seven days or
-     fewer), or `STOP_REVIEW_SELL`
+     fewer), or `STOP_REVIEW_SELL`. `THESIS_INVALIDATED` needs the stock to finish past the
+     invalidation price (at or below it for a bull call spread, at or above it for a bear
+     put spread) three market days in a row; a day back on the right side restarts the
+     count. Finished days use the snapshot's daily closes; while the market is open,
+     today's price stands in for today's close. Every position shows the count in
+     `invalidationLine` (`closesPast`, `needed`, and the `days` checked). A missing daily
+     close stops the count with a note in `quoteNote`, so the snapshot needs
+     `get_equity_historicals` for each held ticker.
    - `STOP_REVIEW` (down 40% or more with nothing else wrong, and no review yet), with
      `recovery`: the stock move needed by the exit date to get the spread (long leg
      minus short leg, each at its own implied volatility) back to its entry price,

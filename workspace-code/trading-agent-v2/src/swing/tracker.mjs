@@ -247,8 +247,8 @@ function chartCheck({ plan, chart, spot, now }) {
 
 /**
  * The stop-review truth table. HOLD only when every check passes; any failure or missing
- * piece is SELL. The thesis check (invalidation price) is already enforced by the exit check,
- * which never offers a review once the thesis is invalidated.
+ * piece is SELL. The thesis check (three closes past the invalidation line) is already enforced
+ * by the exit check, which never offers a review once the thesis is invalidated.
  */
 export function decideStopReview({ plan, position, recovery, request, response, chart, now }) {
   const checks = {
@@ -263,7 +263,7 @@ export function decideStopReview({ plan, position, recovery, request, response, 
     pnlPct: position.pnlPct, entry: position.entry, mark: position.mark, spot: position.spot,
     checks,
     note: hold
-      ? `Held once. From now on this trade sells at ${HARD_FLOOR_PCT}%, the invalidation price, the exit date, or near expiration; the ${STOP_LOSS_PCT}% stop no longer applies.`
+      ? `Held once. From now on this trade sells at ${HARD_FLOOR_PCT}%, three closes past the invalidation line, the exit date, near expiration, or a red health check; the ${STOP_LOSS_PCT}% stop no longer applies.`
       : 'Sell: send the close to Action Agent.'
   };
 }

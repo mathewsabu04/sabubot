@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { buildJournal, exitCheck } from '../src/swing/review.mjs';
+import { INVALIDATION_CLOSES, buildJournal, exitCheck, invalidationLine } from '../src/swing/review.mjs';
+import { sessionBefore } from '../src/swing/robinhood-raw.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import { enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
 
@@ -21,6 +22,52 @@ function market() {
   return result;
 }
 
+test('invalidation line: three market days in a row past it, a day back on the right side restarts the count', () => {
+  assert.equal(INVALIDATION_CLOSES, 3);
+  assert.equal(sessionBefore('2026-11-30'), '2026-11-27', 'weekends are skipped');
+  assert.equal(sessionBefore('2026-11-27'), '2026-11-25', 'Thanksgiving is skipped');
+
+  // A bull call spread with the line at 96, checked Wednesday Dec 2 at noon Eastern (market open).
+  const call = { type: 'call', invalidation: 96 };
+  const wednesday = Date.parse('2026-12-02T17:00:00Z');
+  const poke = invalidationLine({ plan: call, spot: 95, now: wednesday, bars: [
+    { date: '2026-11-27', close: 95 }, { date: '2026-11-30', close: 97 }, { date: '2026-12-01', close: 95.9 }
+  ] });
+  assert.deepEqual([poke.closesPast, poke.crossed], [2, false], 'Monday closed back above the line, so the count restarted');
+  assert.deepEqual(poke.days.map(day => [day.date, day.past]), [['2026-12-02', true], ['2026-12-01', true], ['2026-11-30', false]]);
+
+  // A bear put spread with the line at 138.42 (it loses when the stock rises).
+  const put = { type: 'put', invalidation: 138.42 };
+  const bars = [{ date: '2026-12-15', close: 119.22 }, { date: '2026-12-16', close: 138.42 },
+    { date: '2026-12-17', close: 139.5 }, { date: '2026-12-18', close: 140.76 }];
+  // Friday Dec 18 after the close: finished closes only; an after-hours price is never used.
+  const afterClose = invalidationLine({ plan: put, spot: 135, now: Date.parse('2026-12-18T21:30:00Z'), bars });
+  assert.deepEqual([afterClose.closesPast, afterClose.crossed], [3, true]);
+  assert.ok(afterClose.days.every(day => day.from === 'close'));
+  const twoDays = invalidationLine({ plan: put, spot: 135, now: Date.parse('2026-12-18T21:30:00Z'),
+    bars: bars.map(bar => (bar.date === '2026-12-16' ? { ...bar, close: 138.4 } : bar)) });
+  assert.deepEqual([twoDays.closesPast, twoDays.crossed], [2, false], 'just under the line does not count for a bear put spread');
+  // Saturday: the last session is still Friday.
+  assert.equal(invalidationLine({ plan: put, spot: 135, now: Date.parse('2026-12-19T15:00:00Z'), bars }).closesPast, 3);
+
+  // Friday Dec 18 at 3 PM: today's price stands in for today's close; today's partial daily bar is ignored.
+  const atThree = Date.parse('2026-12-18T20:00:00Z');
+  const fellBack = invalidationLine({ plan: put, spot: 138, now: atThree, bars });
+  assert.deepEqual([fellBack.closesPast, fellBack.days], [0, [{ date: '2026-12-18', price: 138, from: 'price now', past: false }]]);
+  const stillAbove = invalidationLine({ plan: put, spot: 141, now: atThree, bars });
+  assert.deepEqual([stillAbove.closesPast, stillAbove.crossed], [3, true]);
+
+  // No fresh price today: finished closes still count, and the note says today was left out.
+  const noPrice = invalidationLine({ plan: put, spot: null, now: atThree, bars: bars.slice(0, 3).concat({ date: '2026-12-14', close: 140 }) });
+  assert.deepEqual([noPrice.closesPast, noPrice.crossed], [2, false]);
+  assert.match(noPrice.notes[0], /Today isn't counted/);
+
+  // A missing close stops the count with a note, never a guess.
+  const gap = invalidationLine({ plan: put, spot: 141, now: atThree, bars: bars.filter(bar => bar.date !== '2026-12-16') });
+  assert.deepEqual([gap.closesPast, gap.crossed], [2, false]);
+  assert.match(gap.notes[0], /No daily close for 2026-12-16/);
+});
+
 test('exit check holds, flags invalidation and exit dates, and drops closed spreads without placing orders', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-exit-'));
   try {
@@ -33,11 +80,31 @@ test('exit check holds, flags invalidation and exit dates, and drops closed spre
     assert.equal(position.action, 'HOLD');
     assert.equal(position.contracts.short, live.short);
 
+    // Monday Nov 30, market open. The sessions before it are Fri Nov 27 and Wed Nov 25
+    // (Thanksgiving, Nov 26, has no session). Today's price counts as today's close.
     live.spot = 95;
     [position] = await check();
-    assert.equal(position.action, 'CLOSE');
+    assert.equal(position.action, 'HOLD', 'one day past the line is not enough');
+    assert.equal(position.invalidationLine.closesPast, 1);
+    assert.match(position.quoteNote, /No daily close for 2026-11-27/, 'a missing close is reported, not guessed');
+
+    live.history.XYZ = [{ date: '2026-11-25', close: 99 }, { date: '2026-11-27', close: 95.5 }, ...live.history.XYZ];
+    [position] = await check();
+    assert.equal(position.action, 'HOLD', 'two closes past the line are not enough');
+    assert.deepEqual(position.invalidationLine, { price: 96, closesPast: 2, needed: 3, days: [
+      { date: '2026-11-30', price: 95, from: 'price now', past: true },
+      { date: '2026-11-27', price: 95.5, from: 'close', past: true },
+      { date: '2026-11-25', price: 99, from: 'close', past: false }
+    ] });
+    assert.equal(position.quoteNote, undefined);
+
+    live.history.XYZ[0].close = 96;
+    [position] = await check();
+    assert.equal(position.action, 'CLOSE', 'three closes past the line sell; at the line counts as past');
     assert.deepEqual(position.reasons, ['THESIS_INVALIDATED']);
+    assert.equal(position.invalidationLine.closesPast, 3);
     assert.equal(position.next, `npm run swing -- ticket ${plan.id} close --snapshot <file>`);
+    live.history.XYZ = live.history.XYZ.slice(2);
 
     live.spot = 104;
     live.now = Date.parse('2026-12-04T15:00:00Z');

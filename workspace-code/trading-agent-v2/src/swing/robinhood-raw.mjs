@@ -58,6 +58,15 @@ export function marketOpenAt(milliseconds) {
   return isSession(date) && minutes >= 9 * 60 + 30 && minutes < closeMinute(date);
 }
 
+/** The NYSE regular session before this YYYY-MM-DD date. */
+export function sessionBefore(date) {
+  let day = date;
+  do {
+    day = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  } while (!isSession(day));
+  return day;
+}
+
 /** The date (Eastern) of the last regular session that had already closed at this moment. */
 export function lastCloseBefore(milliseconds) {
   let { date, minutes } = easternClock(milliseconds);

@@ -76,12 +76,18 @@ test('tracker: +50% on the mark closes as take profit, -60% at the hard floor, -
     assert.equal(typeof position.recovery.passes, 'boolean');
 
     market.spot = 89;
+    market.history.XYZ = [{ date: '2026-11-25', close: 101 }, { date: '2026-11-27', close: 89.5 }];
     position = await check(dir, market);
-    assert.equal(position.action, 'CLOSE', 'a broken invalidation price sells without a review');
+    assert.equal(position.action, 'STOP_REVIEW', 'under three closes past the line, the stop still gets its review');
+    assert.equal(position.invalidationLine.closesPast, 2);
+
+    market.history.XYZ[0].close = 88;
+    position = await check(dir, market);
+    assert.equal(position.action, 'CLOSE', 'three closes past the invalidation line sell without a review');
     assert.deepEqual(position.reasons, ['THESIS_INVALIDATED', 'STOP_LOSS']);
     assert.equal(position.next, `npm run swing -- ticket ${position.proposalId} close --snapshot <file>`);
 
-    market.spot = 100; setMark(market, 2);
+    market.spot = 100; setMark(market, 2); market.history = {};
     const stale = await check(dir, market, market.now + 31 * 60_000);
     assert.equal(stale.pnlPct, null);
     assert.match(stale.quoteNote, /Fresh quotes for both legs unavailable; stop and take profit not checked/);

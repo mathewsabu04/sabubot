@@ -221,6 +221,11 @@ Change history:
   made (`capturedAt`), uses only the chart read Jev saw (locked once `stop-request` puts it
   in Jev's request), and stops without a decision, instead of selling, when a chart read
   was built by older chart code. Tracker: re-read `tracker.md` before the next stop review.
+- **2026-12-18: three closes past the invalidation line** (Mathew's call). One touch no
+  longer sells a trade: the stock must finish past the proposal's invalidation price three
+  market days in a row, and a day back on the right side restarts the count. While the
+  market is open, today's price counts as today's close. The exit check shows the count in
+  `invalidationLine`. Tracker: re-read `tracker.md` before the next daily check.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
