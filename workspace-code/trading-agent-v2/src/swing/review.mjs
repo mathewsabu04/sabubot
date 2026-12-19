@@ -2,6 +2,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
+import { easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
 import { endedUnfilled, heldQuantity } from './tickets.mjs';
 import {
   HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
@@ -61,10 +62,54 @@ async function redHealth(dir, proposalId) {
 
 const contractsOf = plan => ({ long: plan.legs.long.contract, short: plan.legs.short.contract });
 
+/** Market days in a row the stock must finish past the invalidation line before the trade sells. */
+export const INVALIDATION_CLOSES = 3;
+
+/**
+ * Counts the market days in a row, back from the latest, that the stock finished past the
+ * proposal's invalidation line: at or below it for a bull call spread, at or above it for a bear
+ * put spread. Finished sessions use their daily close from the price history. While the market is
+ * open, today's price stands in for today's close, because the daily check runs near 3:00 PM so a
+ * sale can go in before 4:00 PM. One day back on the right side of the line restarts the count. A
+ * missing close stops the count, with a note, so the line is never crossed on a guess.
+ */
+export function invalidationLine({ plan, bars, spot, now }) {
+  const past = price => (plan.type === 'call' ? price <= plan.invalidation : price >= plan.invalidation);
+  const lastClose = lastCloseBefore(now);
+  const closes = new Map(bars.filter(bar => bar.date <= lastClose && Number.isFinite(bar.close))
+    .map(bar => [bar.date, bar.close]));
+  const days = [];
+  const notes = [];
+  let closesPast = 0;
+  let restarted = false;
+  const count = (date, price, from) => {
+    const isPast = past(price);
+    days.push({ date, price, from, past: isPast });
+    if (isPast) closesPast += 1;
+    else restarted = true;
+  };
+  if (marketOpenAt(now)) {
+    if (spot === null) notes.push("Today isn't counted toward the invalidation line, only finished closes");
+    else count(easternDate(now), spot, 'price now');
+  }
+  for (let date = lastClose; !restarted && closesPast < INVALIDATION_CLOSES; date = sessionBefore(date)) {
+    const close = closes.get(date);
+    if (close === undefined) {
+      notes.push(`No daily close for ${date} in the price history, so closes past the invalidation line were counted only after it; capture get_equity_historicals again`);
+      break;
+    }
+    count(date, close, 'close');
+  }
+  return {
+    price: plan.invalidation, closesPast, needed: INVALIDATION_CLOSES,
+    crossed: closesPast >= INVALIDATION_CLOSES, days, notes
+  };
+}
+
 /**
  * Read-only check of every filled spread against its exit rules: the proposal's exit date,
- * invalidation price, and expiration, plus the Tracker's price rules on the spread's mark (50%
- * take profit, 40% stop with one stop review, -60% hard floor). A spread missing one leg (early
+ * invalidation line (three closes past it), and expiration, plus the Tracker's price rules on
+ * the spread's mark (50% take profit, 40% stop with one stop review, -60% hard floor). A spread missing one leg (early
  * assignment or a manual close) is flagged for Mathew. It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
@@ -86,6 +131,10 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
 
   const symbols = new Set(open.flatMap(item => [item.plan.ticker, ...legContracts(item.plan)]));
   const [positions, quotes] = await Promise.all([broker.positions(), broker.quotes([...symbols].join(','))]);
+  const historyStart = dateOnly(now - 14 * DAY);
+  const tickers = [...new Set(open.map(item => item.plan.ticker))];
+  const histories = new Map(await Promise.all(tickers.map(async ticker =>
+    [ticker, await safeHistory(broker, ticker, historyStart)])));
   return {
     checkedAt: new Date(now).toISOString(),
     rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT,
@@ -97,11 +146,10 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       const spot = underlyingPrice(quotes.find(quote => quote.symbol === plan.ticker), now);
       const value = freshSpreadQuote(quotes, plan, now);
       const pct = pnlPct(entryFill, value?.mid);
+      const line = invalidationLine({ plan, bars: histories.get(plan.ticker), spot, now });
       const reasons = [];
       if (plan.exitDate <= today) reasons.push('EXIT_DATE_REACHED');
-      if (spot !== null && (plan.type === 'call' ? spot <= plan.invalidation : spot >= plan.invalidation)) {
-        reasons.push('THESIS_INVALIDATED');
-      }
+      if (line.crossed) reasons.push('THESIS_INVALIDATED');
       if (daysBetween(today, plan.expiration) <= NEAR_EXPIRATION_DAYS) reasons.push('NEAR_EXPIRATION');
       reasons.push(...priceReasons(pct, { held: review?.decision === 'HOLD' }));
       if (review?.decision === 'SELL' && !reasons.includes('STOP_LOSS')) reasons.push('STOP_REVIEW_SELL');
@@ -118,7 +166,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
             : stopOnly && !review ? 'STOP_REVIEW'
               : reasons.length ? 'CLOSE' : 'HOLD';
       const notes = [];
-      if (spot === null) notes.push('Fresh stock quote unavailable; invalidation not checked');
+      if (spot === null) notes.push('Fresh stock quote unavailable');
+      notes.push(...line.notes);
       if (pct === null) {
         notes.push(entryFill === null ? 'Entry fill price unknown; stop and take profit not checked'
           : 'Fresh quotes for both legs unavailable; stop and take profit not checked');
@@ -128,6 +177,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       return {
         proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts, type: plan.type,
         exitDate: plan.exitDate, invalidation: plan.invalidation, expiration: plan.expiration,
+        invalidationLine: { price: line.price, closesPast: line.closesPast, needed: line.needed, days: line.days },
         spot, entry: entryFill, mark: value ? round(value.mid, 3) : null, bid: value?.bid ?? null,
         quoteAsOf: value?.asOf ?? null, pnlPct: pct,
         legsHeld: { long: heldQuantity(positions, contracts.long), short: heldQuantity(positions, contracts.short) },
