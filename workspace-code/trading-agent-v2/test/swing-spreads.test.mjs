@@ -84,19 +84,32 @@ test('each leg needs a fresh quote, a bid-ask gap of 10% or less, and open inter
   assert.ok(!((await screen(thin)).candidates ?? []).some(item => item.short.contract === thin.short), 'a thin leg is dropped');
 });
 
-test('the screen keeps only expirations 35 to 60 days out', async () => {
+test('the screen keeps only expirations 21 to 38 days out', async () => {
   const market = spreadMarket();
   const screenWith = expirations => {
     const snapshot = snapshotOf(market);
     snapshot.options = expirations.flatMap(expiration => snapshot.options.map(option => ({ ...option, expiration })));
     return screenSpreads({ broker: createSnapshotBroker(snapshot, market.now), report, summary, type: 'call', now: market.now });
   };
-  // From 2026-11-30: 34, 35, 60, and 61 days out.
-  const kept = await screenWith(['2027-01-03', '2027-01-04', '2027-01-29', '2027-01-30']);
+  // From 2026-11-30: 20, 21, 38, and 39 days out.
+  const kept = await screenWith(['2026-12-20', '2026-12-21', '2027-01-07', '2027-01-08']);
   assert.equal(kept.status, 'CANDIDATES');
-  assert.deepEqual([...new Set(kept.candidates.map(item => item.expiration))].sort(), ['2027-01-04', '2027-01-29']);
-  const none = await screenWith(['2027-01-03', '2027-01-30']);
+  assert.deepEqual([...new Set(kept.candidates.map(item => item.expiration))].sort(), ['2026-12-21', '2027-01-07']);
+  const none = await screenWith(['2026-12-20', '2027-01-08']);
   assert.deepEqual([none.status, none.reason], ['PASS', NO_CONTRACTS]);
+});
+
+test('the exit date must leave at least 7 days before expiration, even under the 28-day limit', async () => {
+  const market = spreadMarket();
+  const snapshot = snapshotOf(market);
+  // 24 days out from 2026-11-30, so the exit check would sell it at 7 days left, on 2026-12-17.
+  snapshot.options = snapshot.options.map(option => ({ ...option, expiration: '2026-12-24' }));
+  const saved = await screenSpreads({ broker: createSnapshotBroker(snapshot, market.now), report, summary, type: 'call', now: market.now });
+  const [{ long, short }] = saved.candidates;
+  const args = { ...planArgs(market), long: long.contract, short: short.contract };
+  assert.equal(planSpread(saved, { ...args, exitDate: '2026-12-17' }, market.now).exitDate, '2026-12-17');
+  assert.throws(() => planSpread(saved, { ...args, exitDate: '2026-12-18' }, market.now),
+    /by 2026-12-17: .*at least 7 days before the 2026-12-24 expiration/);
 });
 
 test('propose re-prices both legs from a fresh snapshot and saves the spread with its loss, gain, and breakeven', async () => {

@@ -191,7 +191,7 @@ place orders.
    midpoint. One spread is worth at most the strike width times 100, and its cost,
    paid up front, is the most it can lose.
 
-   Screening keeps standard contracts 35–60 days to expiration with a bid–ask gap
+   Screening keeps standard contracts 21–38 days to expiration with a bid–ask gap
    at most **10%** of each leg's midpoint and open interest ≥ 100 or volume ≥ 10, and
    requires quotes under 30 minutes old. It pairs a long leg among the three strikes
    nearest the stock price with every short leg further out (higher for calls, lower
@@ -226,8 +226,9 @@ place orders.
    `Robinhood, quote as of <ISO timestamp>`, using the older leg's quote time
    (`updated_at` on the Robinhood quote). It also records `spot` from
    the Robinhood stock quote used for the invalidation check. Trades are held about 2 to
-   4 weeks: `propose` refuses exits more than 28 days out, holds that span earnings, and
-   an invalidation on the wrong side of the stock quote. The ticket is one spread, capped by
+   4 weeks: `propose` refuses exits more than 28 days out or less than 7 days before
+   expiration (when the exit check would sell anyway), holds that span earnings, and an
+   invalidation on the wrong side of the stock quote. The ticket is one spread, capped by
    `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
    short summary) to Action for review and ticket prep only.
 
@@ -469,7 +470,7 @@ holidays and 1:00 PM early closes for 2026 and 2027), not from the agent.
 How code reads the replies (`src/swing/robinhood-raw.mjs`):
 
 - `get_option_chains`: `expiration_dates` gives `expirations` (the screen keeps
-  35–60 days).
+  21–38 days).
 - `get_option_instruments`: `id`, `chain_symbol`, `expiration_date`, `type`,
   `strike_price` give each option's contract and `instrumentId`.
 - `get_option_quotes`: `bid_price`, `ask_price`, `updated_at` (`asOf`),

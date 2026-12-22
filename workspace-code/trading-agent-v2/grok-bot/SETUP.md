@@ -231,6 +231,12 @@ Change history:
   through sending proposals to Action. Research hands the run on without asking either.
   Orders are unchanged: nothing is placed until you type `place <TICKER>` to Action.
   Analysis and Research: re-read your rules files.
+- **2026-12-22: shorter expirations** (Mathew's call). The screen keeps expirations 21 to 38
+  days out (was 35 to 60), so a spread reacts faster to the stock, up or down. Holds are
+  still 2 to 4 weeks and the Tracker still sells at 7 days left, so `propose` now refuses an
+  exit date less than 7 days before expiration. A stock with only monthly expirations may
+  have no date in the window; that pick is a PASS. Analysis: re-read your rules file before
+  the next run.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

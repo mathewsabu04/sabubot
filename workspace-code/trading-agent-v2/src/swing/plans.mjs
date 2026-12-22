@@ -26,10 +26,13 @@ export const MAX_CANDIDATES = 8;
 // Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away.
 export const HOLDING_PERIOD = '2 to 4 weeks';
 export const MAX_HOLD_DAYS = 28;
-// Days to expiration the screen keeps (Mathew's decision, 2026-12-17; it was 45 to 80). 35 is the
-// latest exit date (28 days) plus the 7 days at which the Tracker sells for being near expiration.
-export const MIN_EXPIRATION_DAYS = 35;
-export const MAX_EXPIRATION_DAYS = 60;
+// The exit check sells a spread with this many days or fewer to expiration, so a proposal's exit
+// date may be no later than this many days before expiration.
+export const NEAR_EXPIRATION_DAYS = 7;
+// Days to expiration the screen keeps (Mathew's decision, 2026-12-22; it was 35 to 60). 21 is the
+// shortest hold (2 weeks) plus the 7 days above. A spread under 35 days can't be held the full 28.
+export const MIN_EXPIRATION_DAYS = 21;
+export const MAX_EXPIRATION_DAYS = 38;
 export const STRATEGIES = Object.freeze({ call: 'bull_call_spread', put: 'bear_put_spread' });
 export const STRATEGY_NAMES = Object.freeze({ call: 'bull call spread', put: 'bear put spread' });
 
@@ -255,8 +258,11 @@ export function planSpread(screen, { long, short, exitDate, invalidation, earnin
   }
   const today = requireCalendarDate(dateOnly(now));
   const exit = requireCalendarDate(exitDate);
-  if (exit <= today || exit > today + MAX_HOLD_DAYS * DAY || exitDate >= selected.expiration) {
-    throw new Error(`Choose an exit date within ${MAX_HOLD_DAYS} calendar days and before expiration`);
+  const latestExit = Math.min(today + MAX_HOLD_DAYS * DAY,
+    requireCalendarDate(selected.expiration) - NEAR_EXPIRATION_DAYS * DAY);
+  if (exit <= today || exit > latestExit) {
+    throw new Error(`Choose an exit date after today and by ${dateOnly(latestExit)}: within ${MAX_HOLD_DAYS} calendar days ` +
+      `and at least ${NEAR_EXPIRATION_DAYS} days before the ${selected.expiration} expiration`);
   }
   if (!Number.isFinite(invalidation) || invalidation <= 0 ||
       (screen.type === 'call' ? invalidation >= screen.spot : invalidation <= screen.spot)) {
