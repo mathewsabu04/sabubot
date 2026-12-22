@@ -6,7 +6,7 @@ import { createSnapshotBroker, occSymbol } from '../../src/swing/snapshot.mjs';
 import { buildTicket, recordRobinhoodOrder } from '../../src/swing/tickets.mjs';
 
 export const START = Date.parse('2026-11-30T17:30:00Z');
-export const EXP = '2027-01-22';
+export const EXP = '2027-01-06';
 export const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
 export const summary = { ticker: 'XYZ', keyEvidence: [], evidenceAssessment: 'Confirmed new cloud order.' };
 

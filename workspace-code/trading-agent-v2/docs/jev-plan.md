@@ -110,6 +110,13 @@ days out (was 60–120), so a spread's price responds sooner within the shorter 
 35–60 days out (was 45–80), so a spread reacts faster to the stock, in both directions.
 35 is the floor because a trade can be held 28 days and the Tracker sells at 7 days left.
 
+**Shorter expirations (2026-12-22, Mathew's decision):** the screen now keeps expirations
+21–38 days out (was 35–60), so a spread reacts faster still, in both directions. 21 is the
+floor because the shortest hold is 2 weeks and the Tracker sells at 7 days left. `propose`
+now refuses an exit date less than 7 days before expiration, so a spread under 35 days out
+is held for less than the full 28 days. Stocks with only monthly expirations will more often
+have no date in the window, and the screen then returns PASS.
+
 Jev decides the label. These details follow TypeSafe's guidance for Choice
 questions; adjust the exact wording once the live docs are available.
 

@@ -1,7 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
-import { dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
+import { NEAR_EXPIRATION_DAYS, dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
 import { easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
 import { endedUnfilled, heldQuantity } from './tickets.mjs';
 import {
@@ -9,7 +9,6 @@ import {
 } from './tracker.mjs';
 
 const DAY = 86_400_000;
-const NEAR_EXPIRATION_DAYS = 7;
 const PASS_HORIZON_DAYS = 14;
 const ATTEMPT = /^attempt-(.+)-(buy_to_open|sell_to_close)\.json$/;
 const SCREEN = /^screen-.+\.json$/;
