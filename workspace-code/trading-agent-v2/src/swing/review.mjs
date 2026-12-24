@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { NEAR_EXPIRATION_DAYS, dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
 import { easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
-import { endedUnfilled, heldQuantity } from './tickets.mjs';
+import { endedUnfilled, entryFor, heldQuantity } from './tickets.mjs';
 import {
   HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
 } from './tracker.mjs';
@@ -70,9 +70,9 @@ export const INVALIDATION_CLOSES = 3;
  * history. While the market is open, today's price stands in for today's close, because the daily
  * check runs near 3:00 PM so a sale can go in before 4:00 PM. One day back on the right side of
  * the line restarts the count. A missing close stops the count, with a note, so the line is never
- * crossed on a guess. With `from` (YYYY-MM-DD), days before it are never counted.
+ * crossed on a guess. Days before `from` (YYYY-MM-DD, the day the trade was entered) never count.
  */
-export function closesPastLine({ past, name, needed, bars, spot, now, from = null }) {
+export function closesPastLine({ past, name, needed, bars, spot, now, from }) {
   const lastClose = lastCloseBefore(now);
   const closes = new Map(bars.filter(bar => bar.date <= lastClose && Number.isFinite(bar.close))
     .map(bar => [bar.date, bar.close]));
@@ -90,7 +90,7 @@ export function closesPastLine({ past, name, needed, bars, spot, now, from = nul
     if (spot === null) notes.push(`Today isn't counted toward the ${name}, only finished closes`);
     else count(easternDate(now), spot, 'price now');
   }
-  for (let date = lastClose; !restarted && closesPast < needed && (!from || date >= from); date = sessionBefore(date)) {
+  for (let date = lastClose; !restarted && closesPast < needed && date >= from; date = sessionBefore(date)) {
     const close = closes.get(date);
     if (close === undefined) {
       notes.push(`No daily close for ${date} in the price history, so closes past the ${name} were counted only after it; capture get_equity_historicals again`);
@@ -103,19 +103,22 @@ export function closesPastLine({ past, name, needed, bars, spot, now, from = nul
 
 /**
  * Closes in a row past the proposal's invalidation line: at or below it for a bull call spread,
- * at or above it for a bear put spread.
+ * at or above it for a bear put spread. Only days since the trade was entered count: a stock that
+ * jumped on news may have closed past the line just before.
  */
-export function invalidationLine({ plan, bars, spot, now }) {
+export function invalidationLine({ plan, bars, enteredAt, spot, now }) {
   const past = price => (plan.type === 'call' ? price <= plan.invalidation : price >= plan.invalidation);
   return { price: plan.invalidation,
-    ...closesPastLine({ past, name: 'invalidation line', needed: INVALIDATION_CLOSES, bars, spot, now }) };
+    ...closesPastLine({ past, name: 'invalidation line', needed: INVALIDATION_CLOSES, bars, spot, now,
+      from: easternDate(Date.parse(enteredAt)) }) };
 }
 
 /**
  * Read-only check of every filled spread against its exit rules: the proposal's exit date,
- * invalidation line (three closes past it), and expiration, plus the Tracker's price rules on
- * the spread's mark (50% take profit, 40% stop with one stop review, -60% hard floor). A spread missing one leg (early
- * assignment or a manual close) is flagged for Mathew. It never creates tickets or orders.
+ * invalidation line (three closes past it since the entry day), and expiration, plus the
+ * Tracker's price rules on the spread's mark (50% take profit, 40% stop with one stop review,
+ * -60% hard floor). A spread missing one leg (early assignment or a manual close) is flagged for
+ * Mathew. It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
   const today = dateOnly(now);
@@ -130,7 +133,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     if (!isSpreadPlan(plan)) continue;
     const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
     const health = await redHealth(dir, proposalId);
-    open.push({ plan, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health });
+    const { enteredAt } = await entryFor(dir, plan);
+    open.push({ plan, enteredAt, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health });
   }
   if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
 
@@ -144,14 +148,14 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     checkedAt: new Date(now).toISOString(),
     rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT,
       measuredOn: 'the spread mark (midpoint of its net bid and ask) against the net entry fill' },
-    positions: open.map(({ plan, entryFill, exit, exitAttempt, review, health }) => {
+    positions: open.map(({ plan, enteredAt, entryFill, exit, exitAttempt, review, health }) => {
       const contracts = contractsOf(plan);
       const longHeld = heldQuantity(positions, contracts.long) >= 1;
       const shortHeld = heldQuantity(positions, contracts.short) <= -1;
       const spot = underlyingPrice(quotes.find(quote => quote.symbol === plan.ticker), now);
       const value = freshSpreadQuote(quotes, plan, now);
       const pct = pnlPct(entryFill, value?.mid);
-      const line = invalidationLine({ plan, bars: histories.get(plan.ticker), spot, now });
+      const line = invalidationLine({ plan, bars: histories.get(plan.ticker), enteredAt, spot, now });
       const reasons = [];
       if (plan.exitDate <= today) reasons.push('EXIT_DATE_REACHED');
       if (line.crossed) reasons.push('THESIS_INVALIDATED');

@@ -76,7 +76,8 @@ test('tracker: +50% on the mark closes as take profit, -60% at the hard floor, -
     assert.equal(typeof position.recovery.passes, 'boolean');
 
     market.spot = 89;
-    market.history.XYZ = [{ date: '2026-11-25', close: 101 }, { date: '2026-11-27', close: 89.5 }];
+    market.now += 2 * 86_400_000; // Wednesday Dec 2, the third day held
+    market.history.XYZ = [{ date: '2026-11-30', close: 101 }, { date: '2026-12-01', close: 89.5 }];
     position = await check(dir, market);
     assert.equal(position.action, 'STOP_REVIEW', 'under three closes past the line, the stop still gets its review');
     assert.equal(position.invalidationLine.closesPast, 2);
