@@ -44,7 +44,9 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
-as soon as you type `place <TICKER>` or `close <TICKER>`. Only you can change it; no
+as soon as you type `place <TICKER>` or `close <TICKER>`, and a take-profit sale goes in
+without a message from you (since 2026-12-24). With it on, a take-profit sale waits for
+you in the app. Only you can change it; no
 agent can, and no agent can approve a waiting order for you.
 
 Know what you give up: with it on, Robinhood holds every order, whichever bot sent it.
@@ -288,14 +290,38 @@ Change history:
   ASML, BABA, BCS, NBIS and SSNLF have no SEC coverage. Website requests also no longer carry this
   project's name. Research: re-read your rules file and `research-agent/SKILL.md`.
 
+- **2026-12-24: take profit is automatic, and checked twice a day** (Mathew's call, after ANT
+  passed +50% and nothing sold). The Tracker now checks at 9:45 AM Eastern and an hour before
+  the close (3:00 PM, or 12:00 PM on a half day). At +50% with fewer than 7 days to the planned
+  exit date, it takes profit. With 7 days or more, it runs a take-profit review and holds only if
+  recent news (Jev) and the chart (TA) both still back the trade; anything missing means take
+  profit. A held trade is looked at again at the next check, and has no give-back line. Trading
+  Action places a take-profit sale without waiting for `close <TICKER>`, but only when the new
+  `approve-profit` command agrees and the price is above what the trade cost. Every buy and every
+  other sale still needs your message. News also now counts as fresh across a market holiday, not
+  only a weekend. Set up the three scheduled runs in section 4. Tracker, Action, TA Agent, Jev
+  Label and Orchestra: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
 
 ## 4. Schedule
 
-**No scheduled tasks for now (Mathew's call, 2026-12-12).** Every agent runs only
-when Mathew messages it. Remove any recurring tasks the agents have in Grok Bot.
+**The Tracker runs on a schedule (Mathew's call, 2026-12-24).** In Grok Bot, make these
+three weekday tasks for the **Tracker Agent**, in Eastern time, all with the same message:
+
+| Time (Eastern) | For |
+| --- | --- |
+| 9:45 AM, Monday to Friday | The open check: take profit only |
+| 12:00 PM, Monday to Friday | The close check on half days; it stops at once on any other day |
+| 3:00 PM, Monday to Friday | The close check |
+
+> Scheduled check: run `npm run swing -- check-time` first. If `due` is null, stop and send
+> nothing. Otherwise run that check from tracker.md, take profit first, and tell me what you did.
+
+The code knows the 2026 and 2027 holidays and half days. Mathew also has a 10 AM run for the
+Research chain. Every other agent runs only when he messages it or another agent hands it work.
 
 To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
 section 6):
@@ -303,15 +329,16 @@ section 6):
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
 | Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade; morning, before the open |
-| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Days you only check open trades, before the Tracker's daily check |
-| Tracker Agent | `Daily check: capture a Robinhood snapshot, run exit-check and the health checks, send any CLOSE to Trading Action, and tell Mathew.` | About 2:30 to 3:00 PM ET, when trades are open |
-| Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the daily check |
+| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Days you only check open trades, before the Tracker's close check |
+| Tracker Agent | `Close check: capture a Robinhood snapshot, run exit-check, take profit first, then the health checks, and tell me.` | Any time the market is open, if you want a check outside the schedule |
+| Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the close check |
 
 Research finalizes live, so watermarks move forward and the next run starts where
 this one ended (`research.md`). Use a dry run only when you ask for a test run.
 
 Trading Action never runs on a schedule. It acts only on proposals from Trading
-Analysis, closes from the Tracker Agent, and your `place <TICKER>` and `close <TICKER>` messages.
+Analysis, closes and take-profit messages from the Tracker Agent, and your `place <TICKER>` and
+`close <TICKER>` messages.
 
 ## 5. Jev key
 
@@ -424,7 +451,7 @@ Claude. Change the status line at the top of this section.
 ### After the move
 
 - **Orders work the same way.** Nothing is placed until you type `place <TICKER>` or
-  `close <TICKER>` to Action. Grok Bot's own
+  `close <TICKER>` to Action, except a take-profit sale. Grok Bot's own
   approval cards expire after about 30 minutes, so watch your phone during a run.
 - **Rules and code changes don't reach the cloud by themselves.** After a change is
   merged, make a new `trading-code.tar.gz` (step 1) and ask one agent to unpack it over

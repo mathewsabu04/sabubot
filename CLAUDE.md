@@ -132,7 +132,10 @@ without Mathew asking.
   Action agent places two-leg spread orders through the
   Robinhood Trading MCP in Mathew's Agentic account, only after he types
   `place <TICKER>` (or `close <TICKER>` to sell). Since 2026-12-16 that message is the
-  only approval (Mathew's call: Robinhood's Trade approvals off, his to switch).
+  only approval (Mathew's call: Robinhood's Trade approvals off, his to switch), with one
+  exception since 2026-12-24 (also his call): a take-profit sale at +50% goes in without a
+  message when `npm run swing -- approve-profit` agrees and the price is above the entry.
+  The Tracker checks at 9:45 AM ET and an hour before the close.
   `npm run swing -- approve` matches it to one ticket under 15 minutes old and caps new
   trades at $900 a day. The CLI only validates Robinhood snapshots, builds tickets, and
   checks approvals; it cannot place orders. Claude never places, confirms, or approves an order,

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
 import { closesPastLine } from './review.mjs';
-import { easternDate } from './robinhood-raw.mjs';
+import { easternDate, sessionBefore } from './robinhood-raw.mjs';
 import { badNewsQuestion, recoveryCheck } from './tracker.mjs';
 import { LEVEL_BREAK, ema, keyLevel, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
 
@@ -86,14 +86,14 @@ export async function lastResearchRun(root) {
 }
 
 /**
- * News is fresh when Research ran today or on the last weekday before today (the same window
+ * News is fresh when Research ran today or on the last trading day before today (the same window
  * as a recent TA read). Stale news turns the health check yellow (NEWS_STALE); it never sells.
  */
 export function newsFreshness(lastRun, today) {
   const at = lastRun ? Date.parse(lastRun.at) : NaN;
   return {
     researchLastRan: lastRun?.at ?? null,
-    fresh: Number.isFinite(at) && dateOnly(at) >= lastWeekdayBefore(today)
+    fresh: Number.isFinite(at) && dateOnly(at) >= sessionBefore(today)
   };
 }
 
@@ -205,16 +205,10 @@ export function chartCheck({ type, bars, spot, today }) {
   };
 }
 
-const lastWeekdayBefore = today => {
-  let time = Date.parse(`${today}T00:00:00Z`) - DAY;
-  while ([0, 6].includes(new Date(time).getUTCDay())) time -= DAY;
-  return dateOnly(time);
-};
-
 /** A TA chart read is recent when its data is from today or the last trading day before it. */
 export const recentRead = (read, today) => {
   const asOf = Date.parse(read?.asOf);
-  return Number.isFinite(asOf) && dateOnly(asOf) >= lastWeekdayBefore(today) && dateOnly(asOf) <= today;
+  return Number.isFinite(asOf) && dateOnly(asOf) >= sessionBefore(today) && dateOnly(asOf) <= today;
 };
 
 /**

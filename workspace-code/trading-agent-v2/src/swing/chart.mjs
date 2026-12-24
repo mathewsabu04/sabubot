@@ -330,25 +330,26 @@ export async function verifiedChartRead({ root, read, ticker = read?.ticker }) {
 }
 
 /**
- * The chart read a stop review decides with. It must be the same read that Jev's stop-review
- * request carries, so Jev and the decision see the same chart. Returns null when no read is
+ * The chart read a stop or take-profit review decides with (`names` are that review's two
+ * commands). It must be the same read that Jev's request for the review carries, so Jev and the
+ * decision see the same chart. Returns null when no read is
  * saved, and `{ rejected }` when its numbers fail the check (the review then sells). Throws, so
  * no decision is written, when the read is from older chart code or differs from the one in
  * Jev's request (a read saved after the request, or one Jev never saw).
  */
-export async function stopReviewChart({ root, saved, request, ticker }) {
+export async function reviewChart({ root, saved, request, ticker, names }) {
   if (!saved) return null;
   let read;
   try {
     read = await verifiedChartRead({ root, read: saved, ticker });
   } catch (error) {
     if (error.code === OUTDATED) {
-      throw new Error(`${error.message}; then run stop-request again and have Jev Label resend it. No decision was written.`);
+      throw new Error(`${error.message}; then run ${names.request} again and have Jev Label resend it. No decision was written.`);
     }
     return { rejected: error.message };
   }
   if (request && JSON.stringify(request.state?.chartRead) !== JSON.stringify(read)) {
-    throw new Error("The chart read is not the one in Jev's stop-review request (it was saved after the request, or Jev never saw it). Run stop-request again and have Jev Label resend it, then run stop-review. No decision was written.");
+    throw new Error(`The chart read is not the one in Jev's ${names.review} request (it was saved after the request, or Jev never saw it). Run ${names.request} again and have Jev Label resend it, then run ${names.review}. No decision was written.`);
   }
   return read;
 }

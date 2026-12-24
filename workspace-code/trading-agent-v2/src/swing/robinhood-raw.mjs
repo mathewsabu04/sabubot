@@ -58,6 +58,33 @@ export function marketOpenAt(milliseconds) {
   return isSession(date) && minutes >= 9 * 60 + 30 && minutes < closeMinute(date);
 }
 
+// The Tracker's two checks each market day (Mathew's decision, 2026-12-24): 15 minutes after the
+// open and an hour before the close, which is 12:00 PM on a 1:00 PM early close.
+const OPEN_CHECK_MINUTE = 9 * 60 + 45;
+const CLOSE_CHECK_LEAD = 60;
+// Before this, a take-profit review belongs to the open check; from here on, to the close check.
+const OPEN_CHECK_ENDS = 11 * 60;
+const CHECK_EARLY_MINUTES = 5;
+const clockText = minutes => `${(Math.floor(minutes / 60) + 11) % 12 + 1}:${String(minutes % 60).padStart(2, '0')} ${minutes < 720 ? 'AM' : 'PM'} ET`;
+
+/** Which check a take-profit review belongs to: the Eastern date plus `open` or `close`. */
+export function checkSlot(milliseconds) {
+  const { date, minutes } = easternClock(milliseconds);
+  return `${date}-${minutes < OPEN_CHECK_ENDS ? 'open' : 'close'}`;
+}
+
+/** Today's two check times, and which one (if any) a scheduled run at this moment is for. */
+export function checkTimes(milliseconds) {
+  const { date, minutes } = easternClock(milliseconds);
+  if (!isSession(date)) return { date, marketDay: false, due: null };
+  const close = closeMinute(date);
+  const closeCheck = close - CLOSE_CHECK_LEAD;
+  const due = minutes >= OPEN_CHECK_MINUTE - CHECK_EARLY_MINUTES && minutes < OPEN_CHECK_ENDS ? 'open'
+    : minutes >= closeCheck - CHECK_EARLY_MINUTES && minutes < close ? 'close' : null;
+  return { date, marketDay: true, halfDay: EARLY_CLOSES.has(date), openCheck: clockText(OPEN_CHECK_MINUTE),
+    closeCheck: clockText(closeCheck), marketCloses: clockText(close), due };
+}
+
 /** The NYSE regular session before this YYYY-MM-DD date. */
 export function sessionBefore(date) {
   let day = date;

@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { buildSnapshot, marketOpenAt, readRawCapture } from '../src/swing/robinhood-raw.mjs';
+import { buildSnapshot, checkSlot, checkTimes, marketOpenAt, readRawCapture } from '../src/swing/robinhood-raw.mjs';
 import { screenSpreads } from '../src/swing/plans.mjs';
 import { createSnapshotBroker } from '../src/swing/snapshot.mjs';
 
@@ -209,6 +209,24 @@ test('market hours follow the NYSE calendar in Eastern time', () => {
   assert.equal(open('2026-12-24T17:59:00Z'), true);
   assert.equal(open('2026-12-24T18:00:00Z'), false); // 1:00 PM early close
   assert.throws(() => open('2028-03-01T15:00:00Z'), /No NYSE holiday calendar for 2028/);
+});
+
+test('check times: 9:45 AM and an hour before the close, earlier on half days, and none when the market is closed', () => {
+  const at = value => checkTimes(Date.parse(value));
+  assert.deepEqual(at('2026-12-28T14:45:00Z'), { date: '2026-12-28', marketDay: true, halfDay: false,
+    openCheck: '9:45 AM ET', closeCheck: '3:00 PM ET', marketCloses: '4:00 PM ET', due: 'open' });
+  assert.equal(at('2026-12-28T14:35:00Z').due, null, '9:35 AM is too early');
+  assert.equal(at('2026-12-28T17:00:00Z').due, null, 'noon is no check on a full day');
+  assert.equal(at('2026-12-28T20:00:00Z').due, 'close');
+  assert.equal(at('2026-12-28T21:00:00Z').due, null, 'closed at 4:00 PM');
+  // Christmas Eve closes at 1:00 PM, so the close check is at noon and 3:00 PM is too late.
+  const eve = at('2026-12-24T17:00:00Z');
+  assert.deepEqual([eve.halfDay, eve.closeCheck, eve.marketCloses, eve.due], [true, '12:00 PM ET', '1:00 PM ET', 'close']);
+  assert.equal(at('2026-12-24T20:00:00Z').due, null);
+  assert.deepEqual(at('2026-12-25T15:00:00Z'), { date: '2026-12-25', marketDay: false, due: null });
+  assert.equal(at('2026-07-06T13:45:00Z').due, 'open', 'summer time');
+  assert.deepEqual(['2026-12-28T14:45:00Z', '2026-12-28T20:00:00Z', '2026-12-24T17:00:00Z'].map(value => checkSlot(Date.parse(value))),
+    ['2026-12-28-open', '2026-12-28-close', '2026-12-24-close']);
 });
 
 test('the CLI refuses hand-written or edited snapshots', async () => {

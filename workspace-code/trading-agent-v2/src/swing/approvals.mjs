@@ -2,13 +2,14 @@ import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
-import { marketOpenAt } from './robinhood-raw.mjs';
+import { easternDate, marketOpenAt } from './robinhood-raw.mjs';
 
 /**
- * Mathew's typed "place NVDA" or "close NVDA" is the only approval an order needs, so code decides
- * which ticket it means. It must match exactly one unexpired, unused ticket per stock; anything
- * else approves nothing. This is the only source of `robinhoodPlace`, the fields Trading Action
- * passes to place_option_order. This code never places an order itself.
+ * Mathew's typed "place NVDA" or "close NVDA" approves an order, so code decides which ticket it
+ * means. It must match exactly one unexpired, unused ticket per stock; anything else approves
+ * nothing. The one standing approval is a take-profit sale still in profit (his decision,
+ * 2026-12-24), and code decides that too. These two are the only sources of `robinhoodPlace`, the
+ * fields Trading Action passes to place_option_order. This code never places an order itself.
  */
 
 /** How long a ticket can be approved after it is made (Mathew's decision, 2026-12-16). */
@@ -53,6 +54,73 @@ function spentToday(approvals, now, except) {
   }
   for (const proposalId of except) trades.delete(proposalId);
   return [...trades.values()].reduce((sum, amount) => sum + amount, 0);
+}
+
+/** A snapshot from before this stock's last approved order can't show that order, so it could be sent twice. */
+function requireNewerSnapshot(ticket, approvals) {
+  const last = Math.max(...approvals.filter(item => item.ticker === ticket.ticker).map(item => Date.parse(item.approvedAt)));
+  if (!(Date.parse(ticket.snapshotAt) > last)) {
+    throw new Error(`The ${ticket.ticker} ticket uses a snapshot from before the last approved ${ticket.ticker} order. Capture again and make a new ticket`);
+  }
+}
+
+/** Saves one ticket's approval. "wx" makes each ticket usable once, even if two approvals run at the same moment. */
+async function saveApproval(dir, ticket, extra, now) {
+  const path = join(dir, `approval-${ticket.id}.json`);
+  const file = await open(path, 'wx').catch(error => {
+    if (error.code === 'EEXIST') throw new Error(`The ${ticket.ticker} ticket was already approved`);
+    throw error;
+  });
+  await file.close();
+  await writeJsonAtomic(path, {
+    ticketId: ticket.id, proposalId: ticket.proposalId, ticker: ticket.ticker, side: ticket.side, limit: ticket.limit,
+    amount: ticket.estimatedAmount, ...extra, approvedAt: new Date(now).toISOString()
+  });
+}
+
+const approvedOrder = ticket => ({
+  ticketId: ticket.id, proposalId: ticket.proposalId, ticker: ticket.ticker, strategy: ticket.strategy, side: ticket.side,
+  limit: ticket.limit, amount: ticket.estimatedAmount,
+  // The reviewed order plus ref_id (the ticket ID), so Robinhood never places the same ticket twice.
+  robinhoodPlace: { ...ticket.robinhoodOrder, ref_id: ticket.id }
+});
+
+const PROFIT_REASONS = ['TAKE_PROFIT', 'TAKE_PROFIT_REVIEW_SELL'];
+
+/**
+ * Mathew's standing approval for take-profit sales (2026-12-24): a close ticket may go in without
+ * his message when the exit check, run on the ticket's own snapshot, says to take profit, and the
+ * ticket's price is still above what the trade cost. The one step-down of a sale approved this way
+ * today counts as the same sale. Every other sale, and every buy, still needs his typed message.
+ */
+export async function approveTakeProfit({ dir, ticket, check, now = Date.now() }) {
+  const ask = `Show Mathew the ticket and wait for him to type close ${ticket.ticker}`;
+  if (ticket.side !== SIDES.close) throw new Error('Only a sale can take profit. A buy needs Mathew to type place <TICKER>');
+  const [tickets, approvals] = await Promise.all([readAll(dir, 'ticket-'), readAll(dir, 'approval-')]);
+  if (approvals.some(item => item.ticketId === ticket.id)) throw new Error(`The ${ticket.ticker} ticket was already approved`);
+  if (!newestTickets(tickets).some(item => item.id === ticket.id)) throw new Error(`A newer ${ticket.ticker} ticket replaced this one. Use the newest`);
+  if (!(Date.parse(ticket.expiresAt) > now)) throw new Error(`The ${ticket.ticker} ticket expired. Capture again and make a new one`);
+  if (new Date(check.snapshotAt).getTime() !== Date.parse(ticket.snapshotAt)) throw new Error('Pass the same snapshot the ticket was made from');
+  requireNewerSnapshot(ticket, approvals);
+  if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved. Make a new ticket when it is open');
+
+  const position = check.positions.find(item => item.proposalId === ticket.proposalId);
+  if (!position) throw new Error('This trade is not open');
+  const stepDownOf = approvals.find(item => item.ticketId === ticket.retryOf);
+  const sameSale = stepDownOf?.standing === 'TAKE_PROFIT' && easternDate(Date.parse(stepDownOf.approvedAt)) === easternDate(now);
+  const takesProfit = position.action === 'CLOSE' && position.reasons.some(reason => PROFIT_REASONS.includes(reason));
+  if (!takesProfit && !sameSale) {
+    throw new Error(`Not a take-profit sale: the exit check says ${position.action}${position.reasons.length ? ` (${position.reasons.join(', ')})` : ''}. ${ask}`);
+  }
+  if (!(Number.isFinite(position.entry) && ticket.limit > position.entry)) {
+    throw new Error(`The sale at $${ticket.limit} is not above the entry of $${position.entry}, so it is no longer in profit. ${ask}`);
+  }
+  await saveApproval(dir, ticket, { standing: 'TAKE_PROFIT', reasons: position.reasons, entry: position.entry }, now);
+  return {
+    approved: [approvedOrder(ticket)],
+    gainPct: Math.round((ticket.limit / position.entry - 1) * 1000) / 10,
+    next: 'Call place_option_order once with exactly robinhoodPlace, then record-order, then tell Mathew what sold and at what price.'
+  };
 }
 
 /**
@@ -101,13 +169,7 @@ export async function approveTickets({ dir, action, names, now = Date.now() }) {
   const repeated = tickers.find((ticker, index) => tickers.indexOf(ticker) !== index);
   if (repeated) throw new Error(`${repeated} has more than one ticket in this request. Ask Mathew which one`);
 
-  for (const ticket of chosen) {
-    // A snapshot from before this stock's last approved order can't show that order, so it could be sent twice.
-    const last = Math.max(...approvals.filter(item => item.ticker === ticket.ticker).map(item => Date.parse(item.approvedAt)));
-    if (!(Date.parse(ticket.snapshotAt) > last)) {
-      throw new Error(`The ${ticket.ticker} ticket uses a snapshot from before the last approved ${ticket.ticker} order. Capture again and make a new ticket`);
-    }
-  }
+  for (const ticket of chosen) requireNewerSnapshot(ticket, approvals);
   if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved. Make new tickets when it is open');
 
   const opening = action === 'place';
@@ -117,26 +179,9 @@ export async function approveTickets({ dir, action, names, now = Date.now() }) {
     throw new Error(`That would be $${spent + cost} of new trades today, over the $${MAX_DAILY_ENTRIES} daily limit ($${spent} already approved, $${cost} asked for). Ask Mathew which to place`);
   }
 
-  for (const ticket of chosen) {
-    const path = join(dir, `approval-${ticket.id}.json`);
-    // "wx" makes each ticket usable once, even if two approvals run at the same moment.
-    const file = await open(path, 'wx').catch(error => {
-      if (error.code === 'EEXIST') throw new Error(`The ${ticket.ticker} ticket was already approved`);
-      throw error;
-    });
-    await file.close();
-    await writeJsonAtomic(path, {
-      ticketId: ticket.id, proposalId: ticket.proposalId, ticker: ticket.ticker, side, limit: ticket.limit,
-      amount: ticket.estimatedAmount, request: [action, ...names].join(' '), approvedAt: new Date(now).toISOString()
-    });
-  }
+  for (const ticket of chosen) await saveApproval(dir, ticket, { request: [action, ...names].join(' ') }, now);
   return {
-    approved: chosen.map(ticket => ({
-      ticketId: ticket.id, proposalId: ticket.proposalId, ticker: ticket.ticker, strategy: ticket.strategy, side,
-      limit: ticket.limit, amount: ticket.estimatedAmount,
-      // The reviewed order plus ref_id (the ticket ID), so Robinhood never places the same ticket twice.
-      robinhoodPlace: { ...ticket.robinhoodOrder, ref_id: ticket.id }
-    })),
+    approved: chosen.map(approvedOrder),
     newTradesToday: { approved: spent + cost, limit: MAX_DAILY_ENTRIES },
     next: 'Call place_option_order once per ticket with exactly its robinhoodPlace, then record-order.'
   };

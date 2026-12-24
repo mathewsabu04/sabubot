@@ -1,6 +1,7 @@
 /**
  * Tracker rules for open debit spreads: the 40% stop, the 50% take profit, the -60% hard
- * floor, the one-hold-per-trade stop review, and the recovery math behind it. Gains and losses
+ * floor, the one-hold-per-trade stop review and the recovery math behind it, and the review that
+ * may hold a trade past +50% when there is a lot of time left. Gains and losses
  * are measured from the net entry fill to the spread's mark (the midpoint of its net bid and
  * ask, as Robinhood shows it), because a spread's natural bid sits well below its value.
  *
@@ -9,7 +10,7 @@
  * TA Agent supplies the chart read, and this code holds the truth table that combines them.
  */
 
-import { HOLDING_PERIOD, spreadQuote } from './plans.mjs';
+import { HOLDING_PERIOD, dateOnly, spreadQuote } from './plans.mjs';
 import { keyLevel } from './chart-math.mjs';
 
 const DAY = 86_400_000;
@@ -20,6 +21,9 @@ const RISK_FREE_RATE = 0.04;
 export const STOP_LOSS_PCT = -40;
 export const TAKE_PROFIT_PCT = 50;
 export const HARD_FLOOR_PCT = -60;
+// "A lot of time left" at +50%: at least this many days to the planned exit date, which is itself
+// at least 7 days before expiration (Mathew's decision, 2026-12-24). With less, it takes profit.
+export const TAKE_PROFIT_REVIEW_DAYS = 7;
 export const JEV_GATE = 0.6;
 export const BAD_NEWS_MAX = 0.3;
 
@@ -127,10 +131,10 @@ export function recoveryCheck({ plan, entry, spot, mids, today }) {
   };
 }
 
-// ---- Jev questions for a stop review. All wording lives here; stop-review refuses a request that differs. ----
+// ---- Jev questions for a stop review and a take-profit review. All wording lives here; both refuse a request that differs. ----
 
-// The same label question Jev Label asks for new trades (grok-bot/jev.md). A stop review asks
-// it again on today's news and chart: would this still be a new trade in the same direction?
+// The same label question Jev Label asks for new trades (grok-bot/jev.md). A review asks it
+// again on today's news and chart: would this still be a new trade in the same direction?
 export const LABEL_QUESTION = {
   type: 'choice',
   instructions: `Based on \`approvedPosts\`, \`signalNotes\` and \`chartRead\`, which label fits this stock for a new swing trade held about ${HOLDING_PERIOD} (\`holdingPeriod\`)? Posts can be up to 14 days old; compare \`publishedAt\` with \`asOf\`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.`,
@@ -155,10 +159,10 @@ export function badNewsQuestion(type, field = 'approvedPosts') {
   };
 }
 
-export const stopReviewQuestions = type => ({ label: LABEL_QUESTION, newBadNews: badNewsQuestion(type) });
+export const reviewQuestions = type => ({ label: LABEL_QUESTION, newBadNews: badNewsQuestion(type) });
 
-/** The Jev request shell for a stop review. Jev Label fills approvedPosts, signalNotes, and chartRead. */
-export function stopReviewRequest({ plan, model, enteredAt, now }) {
+/** The Jev request shell for a stop or take-profit review. The CLI fills approvedPosts, signalNotes, and chartRead. */
+export function reviewRequest({ plan, model, enteredAt, now }) {
   if (!model || /-latest$/.test(model)) throw new Error('Set TYPESAFE_MODEL in .env to a pinned Jev model, never -latest');
   return {
     model,
@@ -171,7 +175,7 @@ export function stopReviewRequest({ plan, model, enteredAt, now }) {
       signalNotes: [],
       chartRead: 'no chart data'
     },
-    questions: stopReviewQuestions(plan.type)
+    questions: reviewQuestions(plan.type)
   };
 }
 
@@ -180,8 +184,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function jevCheck({ plan, request, response, now }) {
   if (!request || !response) return { passes: false, reason: 'Jev request or response file is missing' };
   if (request.state?.ticker !== plan.ticker) return { passes: false, reason: 'Jev request is for a different ticker' };
-  if (!same(request.questions, stopReviewQuestions(plan.type))) {
-    return { passes: false, reason: 'Jev request questions differ from the stop-review wording' };
+  if (!same(request.questions, reviewQuestions(plan.type))) {
+    return { passes: false, reason: 'Jev request questions differ from the fixed review wording' };
   }
   const asOf = Date.parse(request.state?.asOf);
   if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
@@ -212,7 +216,7 @@ function jevCheck({ plan, request, response, now }) {
 }
 
 /**
- * The chart part of a stop review, from a chart read whose numbers code built and checked. The
+ * The chart part of a review, from a chart read whose numbers code built and checked. The
  * read must have been made in the last day (`capturedAt`, the latest time in its Robinhood quote,
  * not `asOf`, which is the last regular-session trade and is Friday's close all weekend). The key
  * level is the nearest support below the read's last close for a bull call spread (resistance
@@ -265,5 +269,36 @@ export function decideStopReview({ plan, position, recovery, request, response, 
     note: hold
       ? `Held once. From now on this trade sells at ${HARD_FLOOR_PCT}%, three closes past the invalidation line, the exit date, near expiration, or a red health check; the ${STOP_LOSS_PCT}% stop no longer applies.`
       : 'Sell: send the close to Action Agent.'
+  };
+}
+
+/**
+ * The take-profit truth table, for a trade up 50% or more with a lot of time left. The rule is to
+ * take profit, so HOLD needs every check to pass: news was looked at recently, Jev still gives the
+ * trade's label with no new bad news, and the chart still leans the trade's way with its key level
+ * holding. Any failure or missing piece is SELL. A HOLD covers this check only: the next check at
+ * +50% or more reviews again, and under +50% the trade keeps going on its other exits.
+ */
+export function decideTakeProfitReview({ plan, position, news, request, response, chart, now }) {
+  const checks = {
+    news: news?.fresh === true
+      ? { passes: true, reason: `Research last ran ${news.researchLastRan}` }
+      : { passes: false, reason: news?.researchLastRan
+        ? `Research last ran ${news.researchLastRan}, before the last trading day, so newer news was not looked at`
+        : 'Research has never run, so news was not looked at' },
+    jev: jevCheck({ plan, request, response, now }),
+    chart: chartCheck({ plan, chart, spot: position.spot, now })
+  };
+  const hold = Object.values(checks).every(check => check.passes === true);
+  return {
+    proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts: position.contracts, type: plan.type,
+    decision: hold ? 'HOLD' : 'SELL', decidedAt: new Date(now).toISOString(),
+    pnlPct: position.pnlPct, entry: position.entry, mark: position.mark, spot: position.spot,
+    // In dollars, before fees: a spread can never be worth more than its strike width.
+    mostItCanStillGain: round(plan.maxValue - position.mark * 100, 0),
+    daysToExit: days(dateOnly(now), plan.exitDate), checks,
+    note: hold
+      ? `Held for more. The next check at +${TAKE_PROFIT_PCT}% or higher reviews it again. Under +${TAKE_PROFIT_PCT}% it keeps going, and every other exit still applies.`
+      : 'Take profit: send it to Action Agent now.'
   };
 }

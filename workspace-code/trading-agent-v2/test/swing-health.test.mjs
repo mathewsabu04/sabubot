@@ -291,7 +291,7 @@ test('a red health check closes the spread, and the journal scores the early exi
   }
 });
 
-test('news counts as checked only when Research ran today or on the last weekday; stale news is yellow, never red', async () => {
+test('news counts as checked only when Research ran today or on the last trading day; stale news is yellow, never red', async () => {
   const root = await mkdtemp(join(tmpdir(), 'health-news-age-'));
   try {
     const monday = '2026-12-14';
@@ -304,10 +304,13 @@ test('news counts as checked only when Research ran today or on the last weekday
     assert.deepEqual(thursday, { runId: '2026-12-10T21-31-14-974Z-aaaa', at: '2026-12-10T21:31:14.974Z' });
     assert.deepEqual(newsFreshness(thursday, monday), { researchLastRan: '2026-12-10T21:31:14.974Z', fresh: false });
 
-    // Friday's run covers Monday: the last weekday before it.
+    // Friday's run covers Monday: the last trading day before it.
     await writeJsonAtomic(join(root, 'outputs/runs/2026-12-11T19-30-00-000Z-cccc/final-result.json'), { ranked: [] });
     assert.equal(newsFreshness(await lastResearchRun(root), monday).fresh, true);
     assert.equal(newsFreshness(await lastResearchRun(root), '2026-12-15').fresh, false, 'Friday is too old on Tuesday');
+    // The market is closed on Friday, December 25, so Thursday's run still covers Monday.
+    assert.equal(newsFreshness({ at: '2026-12-24T15:00:00.000Z' }, '2026-12-28').fresh, true);
+    assert.equal(newsFreshness({ at: '2026-12-23T15:00:00.000Z' }, '2026-12-28').fresh, false);
 
     const now = Date.parse('2026-12-14T19:30:00Z');
     const decide = news => decideHealth({ plan, position: position(5), chart: green, entryLine, now, news, label: null, recovery: null, previous: null });

@@ -283,7 +283,8 @@ place orders.
    `market_hours: "regular_hours"`. Action sends you every ticket with Robinhood's
    review, what to type, and by when (the ticket's `approval` field).
 
-   **Your message is the only approval.** Type one of these to Action:
+   **Your message approves the order.** Only a take-profit sale goes in without one (step 4).
+   Type one of these to Action:
 
    | You type | What happens |
    | --- | --- |
@@ -299,7 +300,7 @@ place orders.
    counts; closes are never blocked). The market must be open. If any check fails,
    nothing is approved. The result's `robinhoodPlace` is the reviewed order plus
    `ref_id` (the ticket ID), so Robinhood refuses a second order from the same ticket.
-   It is the only source of those fields. Each approval is saved as
+   Only `approve` and `approve-profit` return those fields. Each approval is saved as
    `state/swing-paper/approval-<ticket-id>.json`. These limits are in our code and the
    agents' rules, not at Robinhood.
 
@@ -349,7 +350,8 @@ place orders.
    the midpoint. `record-order` replaces the unfilled close order and keeps the
    earlier ones under `previous`.
 
-4. **Tracker (exit monitor).** Each market day at about 3:00 PM Eastern the Tracker
+4. **Tracker (exit monitor).** Twice each market day, at 9:45 AM Eastern (take profit only)
+   and an hour before the close (3:00 PM, or 12:00 PM on a half day), the Tracker
    Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
    net fill prices), stock quotes, and option quotes for both legs of each open
    spread, and runs `npm run swing -- exit-check --snapshot <file>`. Gains and losses
@@ -357,7 +359,8 @@ place orders.
    net bid and ask, as Robinhood shows the position); the natural bid would count
    both legs' bid–ask gaps against a trade on day one. Each filled entry comes back as:
    - `HOLD`
-   - `CLOSE`, with reasons: `TAKE_PROFIT` (up 50% or more), `HARD_FLOOR` (down 60% or
+   - `CLOSE`, with reasons: `TAKE_PROFIT` (up 50% or more), `TAKE_PROFIT_REVIEW_SELL` (a
+     take-profit review said sell earlier today), `HARD_FLOOR` (down 60% or
      more), `THESIS_INVALIDATED`, `EXIT_DATE_REACHED`, `NEAR_EXPIRATION` (seven days or
      fewer), or `STOP_REVIEW_SELL`. `THESIS_INVALIDATED` needs the stock to finish past the
      invalidation price (at or below it for a bull call spread, at or above it for a bear
@@ -367,6 +370,8 @@ place orders.
      position shows the count in `invalidationLine` (`closesPast`, `needed`, and the `days`
      checked). A missing daily close stops the count with a note in `quoteNote`, so the
      snapshot needs `get_equity_historicals` for each held ticker.
+   - `TAKE_PROFIT_REVIEW` (up 50% or more with nothing else wrong and 7 days or more to the
+     exit date, not yet reviewed at this check)
    - `STOP_REVIEW` (down 40% or more with nothing else wrong, and no review yet), with
      `recovery`: the stock move needed by the exit date to get the spread (long leg
      minus short leg, each at its own implied volatility) back to its entry price,
@@ -411,7 +416,7 @@ place orders.
      `RSI_AGAINST` (daily RSI under 40 and falling for a bull call spread, over 60 and
      rising for a bear put spread), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
      `NEWS_NOT_CHECKED`, or `NEWS_STALE` (Research didn't run today or on the last
-     weekday, so news since then wasn't looked at; the result's `news.researchLastRan`
+     trading day, so news since then wasn't looked at; the result's `news.researchLastRan`
      says when it last ran)
    - `GREEN`
 
@@ -443,6 +448,37 @@ place orders.
    move is the last close before the report day to the first close after it. The tally says
    "too few to judge" until 50 up-or-down calls are scored. Over the year to 2026-12-23, 22
    followed stocks rose after 30 of 63 profit beats, so a good report alone predicts little.
+
+   **Take profit at +50%** (2026-12-24). With fewer than 7 days to the planned exit date,
+   `exit-check` says `CLOSE`. With 7 or more, the trade gets a review at that check:
+
+   ```sh
+   npm run swing -- check-time                     # which check is due now: open, close, or null (holidays, half days)
+   # TA Agent saves its read first: npm run swing -- chart <capture-id> <TICKER> --for take-profit:<proposal-id> ...
+   npm run swing -- profit-request <proposal-id>   # the same Jev questions, news and chart read as a stop review
+   # Jev Label sends it unchanged and saves jev-response.json
+   npm run swing -- profit-review <proposal-id> --snapshot <snapshot.json>
+   ```
+
+   It holds only if Research ran today or on the last trading day, Jev's label still matches
+   the trade at 0.6 or higher, Jev's new-bad-news answer is under 0.3, and the chart read's
+   swing lean matches with the key level holding. Anything else, or anything missing, is SELL.
+   A hold lasts for that check (before 11:00 AM Eastern is the open check, after it the close
+   check); a sell stands for the rest of the day. A held trade that slips under +50% keeps
+   going on its other exits: there is no give-back line. Files live in
+   `state/swing-paper/take-profit/<proposal-id>/<date>-<open|close>/`.
+
+   Action sells a take-profit trade without a message from you:
+
+   ```sh
+   npm run swing -- ticket <proposal-id> close --snapshot <snapshot.json>
+   npm run swing -- approve-profit <ticket-id> --snapshot <same snapshot.json>
+   ```
+
+   `approve-profit` runs the exit check again on the ticket's own snapshot. It approves only a
+   close whose reasons include `TAKE_PROFIT` or `TAKE_PROFIT_REVIEW_SELL`, or that sale's one
+   step-down the same day, and only at a price above the entry fill. It refuses everything
+   else, and then the sale needs your `close <TICKER>`.
 
    A stop review happens once per trade:
 
@@ -476,7 +512,8 @@ place orders.
    order. Proposals are scored at their planned exit date (stock move, whether
    the thesis held, spread P&L from net fills, an open-position mark, or a
    hypothetical fill at the planned limit), with any stop-review decision and whether
-   a hold ended better than the loss at the review, and for trades the health check sold,
+   a hold ended better than the loss at the review, whether holding past +50% ended better
+   than the gain at the first hold, and for trades the health check sold,
    the spread's value at the planned exit date and whether selling early beat holding.
    A spread is marked as long close minus short close on the latest day both legs
    have a close. Screens, including PASS results, are scored by the stock's move over
@@ -527,7 +564,7 @@ What each step captures:
 | --- | --- |
 | Analysis screen and propose | `get_equity_quotes`, `get_option_chains`, `get_option_instruments` (every page), `get_option_quotes` (near-the-money instrument IDs, 20 per call), `get_equity_historicals` (daily, 45 days) |
 | Action entry or close ticket, order status | `get_portfolio` (Agentic account only), `get_equity_quotes`, `get_option_quotes` for both legs, `get_option_positions`, `get_option_orders` |
-| Tracker daily check, health check, stop review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for both legs of each open spread |
+| Tracker checks, health check, stop review, take-profit review | `get_option_positions`, `get_option_orders`, `get_equity_quotes` and `get_equity_historicals` (daily, 200 days) for each held ticker, `get_option_quotes` for both legs of each open spread |
 | TA chart read (`npm run swing -- chart`, no snapshot) | `get_equity_historicals` daily (`interval` `day`, 400 days) as `get_equity_historicals-1.json` and hourly (`interval` `hour`, `bounds` `regular`, 30 days) as `-2.json`, and `get_equity_quotes`, for one ticker |
 | Weekly journal | the Tracker set, plus `get_equity_historicals` for every journaled ticker and, if the Robinhood MCP has an option price-history tool, its replies for both legs of each spread saved as `get_option_historicals-<n>.json` |
 
@@ -579,8 +616,10 @@ npm run swing -- chart <capture-id> <TICKER> --for analysis:<run-id> \
 
 `--for` is `analysis:<run-id>` (writes `chart-reads/<TICKER>.json`; refused once Jev's
 request for that ticker exists), `health:<proposal-id>` (writes
-`state/swing-paper/health/<id>/<date>-chart-read.json`), or `stop-review:<proposal-id>`
+`state/swing-paper/health/<id>/<date>-chart-read.json`), `stop-review:<proposal-id>`
 (writes `state/swing-paper/stop-reviews/<id>/chart-read.json`; refused after the
+decision), or `take-profit:<proposal-id>` (writes
+`state/swing-paper/take-profit/<id>/<check>/chart-read.json`; refused after that check's
 decision). The ticker must match the run or proposal.
 
 Code (`src/swing/chart.mjs`, math in `src/swing/chart-math.mjs`, the same functions the
@@ -612,7 +651,7 @@ health check uses) computes, from the replies only:
 
 TA Agent's words are `lean` (bullish, bearish, neutral), `why`, `pattern`,
 `shortTermNote`, and `notes`. Every reader (`jev-request`, `stop-request`,
-`stop-review`, `health`) rebuilds the numbers from `outputs/robinhood-raw/<rawCapture>/`
+`stop-review`, `profit-request`, `profit-review`, `health`) rebuilds the numbers from `outputs/robinhood-raw/<rawCapture>/`
 and refuses a read whose numbers differ, that code didn't build, or that is for another
 ticker.
 

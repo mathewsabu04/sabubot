@@ -9,13 +9,13 @@ import { scoreLabels } from './swing/label-scores.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
-import { approveTickets } from './swing/approvals.mjs';
+import { approveTakeProfit, approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
-import { buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
-import { CHART_VERSION, chartFromCapture, chartWords, stopReviewChart, verifiedChartRead } from './swing/chart.mjs';
-import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
-import { REVIEW_AGE, decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
+import { buildSnapshot, checkSlot, checkTimes, verifiedSnapshot } from './swing/robinhood-raw.mjs';
+import { CHART_VERSION, chartFromCapture, chartWords, reviewChart, verifiedChartRead } from './swing/chart.mjs';
+import { buildJournal, exitCheck, stopReviewDir, takeProfitDir } from './swing/review.mjs';
+import { REVIEW_AGE, decideStopReview, decideTakeProfitReview, freshSpreadQuote, reviewRequest } from './swing/tracker.mjs';
 import {
   HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, entryLevel, healthDir, healthRecovery, healthRequest,
   lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
@@ -92,7 +92,7 @@ function parseOptions(list, names, repeatable = []) {
   return options;
 }
 
-/** Where a chart read is saved: an analysis run, today's health check, or a trade's one stop review. */
+/** Where a chart read is saved: an analysis run, today's health check, a trade's one stop review, or this check's take-profit review. */
 async function chartTarget(spec, ticker) {
   const [kind, target, extra] = String(spec).split(':');
   if (extra === undefined && kind === 'analysis') {
@@ -105,27 +105,84 @@ async function chartTarget(spec, ticker) {
     }
     return join(runDir, 'chart-reads', `${ticker}.json`);
   }
-  if (extra === undefined && (kind === 'health' || kind === 'stop-review')) {
+  if (extra === undefined && (kind === 'health' || Object.hasOwn(REVIEWS, kind))) {
     const plan = await loadPlan(target);
     if (plan.ticker !== ticker) throw new Error(`Proposal ${plan.id} is for ${plan.ticker}, not ${ticker}`);
     if (kind === 'health') return join(healthDir(dir, plan.id), `${dateOnly(Date.now())}-chart-read.json`);
-    const folder = stopReviewDir(dir, plan.id);
-    if (await readJson(join(folder, 'decision.json'))) throw new Error("This trade already had its one stop review; its chart read can't change");
-    // Locked once Jev's stop-review request carries it, so Jev and the decision see the same
+    const folder = REVIEWS[kind].folder(plan);
+    if (await readJson(join(folder, 'decision.json'))) throw new Error(`${REVIEWS[kind].done}; its chart read can't change`);
+    // Locked once Jev's review request carries it, so Jev and the decision see the same
     // chart. A request over a day old, or holding a read from older chart code, can be redone.
     const request = await readJson(join(folder, 'jev-request.json'));
     const sent = request?.state?.chartRead;
     if (sent && typeof sent === 'object' && (sent.chartVersion ?? 1) === CHART_VERSION &&
         Date.now() - Date.parse(request.state.asOf) <= REVIEW_AGE) {
-      throw new Error("Jev's stop-review request already holds this trade's chart read; it can't be replaced");
+      throw new Error(`Jev's ${kind} request already holds this trade's chart read; it can't be replaced`);
     }
     return join(folder, 'chart-read.json');
   }
-  throw new Error('Use --for analysis:<run-id>, --for health:<proposal-id>, or --for stop-review:<proposal-id>');
+  throw new Error('Use --for analysis:<run-id>, --for health:<proposal-id>, --for stop-review:<proposal-id>, or --for take-profit:<proposal-id>');
 }
 
 /** A saved chart read whose numbers still match their raw Robinhood replies, or an error saying why not. */
 const checkedChart = (read, ticker) => verifiedChartRead({ root, read, ticker });
+
+/**
+ * The two reviews that ask TA Agent and Jev about an open trade: the one stop review at -40%, and
+ * the take-profit review at +50%, which each of the day's two checks may run once.
+ */
+const REVIEWS = {
+  'stop-review': {
+    request: 'stop-request', review: 'stop-review', action: 'STOP_REVIEW', done: 'This trade already had its one stop review',
+    folder: plan => stopReviewDir(dir, plan.id)
+  },
+  'take-profit': {
+    request: 'profit-request', review: 'profit-review', action: 'TAKE_PROFIT_REVIEW', done: 'This check already made its take-profit decision for this trade',
+    folder: plan => takeProfitDir(dir, plan.id, checkSlot(Date.now()))
+  }
+};
+
+/** Writes the complete Jev request for a review: the fixed questions, 14 days of news, and TA's chart read. */
+async function writeReviewRequest(kind, planId) {
+  const { folder: folderOf, done, review } = REVIEWS[kind];
+  const plan = requireSpread(await loadPlan(planId));
+  const folder = folderOf(plan);
+  if (await readJson(join(folder, 'decision.json'))) throw new Error(done);
+  const attempt = await requireJson(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'No recorded entry order for this proposal');
+  const ticket = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
+  const request = reviewRequest({ plan, model: process.env.TYPESAFE_MODEL,
+    enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
+  // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file.
+  Object.assign(request.state, await tickerNews({ root, ticker: plan.ticker, asOf: request.state.asOf }));
+  const savedChart = await readJson(join(folder, 'chart-read.json'));
+  request.state.chartRead = savedChart ? await checkedChart(savedChart, plan.ticker) : 'no chart data';
+  const path = join(folder, 'jev-request.json');
+  await writeJsonAtomic(path, request);
+  return { written: path.slice(root.length + 1), ticker: plan.ticker,
+    enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
+    researchLastRan: (await lastResearchRun(root))?.at ?? null,
+    chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
+    next: `Jev Label sends it unchanged and saves jev-response.json beside it; then run ${review}.` };
+}
+
+/** Everything a review decides from: the trade's fresh exit check, and the saved request, answers, and chart read. */
+async function loadReview(kind, planId) {
+  const { folder: folderOf, done, action, ...names } = REVIEWS[kind];
+  const plan = requireSpread(await loadPlan(planId));
+  const folder = folderOf(plan);
+  if (await readJson(join(folder, 'decision.json'))) throw new Error(done);
+  const now = Date.now();
+  const check = await exitCheck({ dir, broker: await broker(), now });
+  const position = check.positions.find(item => item.proposalId === plan.id);
+  if (position?.action !== action) {
+    throw new Error(`No ${kind === 'take-profit' ? 'take-profit' : 'stop'} review: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}`);
+  }
+  // A chart read whose numbers don't match their Robinhood replies fails the chart check. One
+  // from older chart code, or not the one Jev saw, stops here without a decision.
+  const request = await readJson(join(folder, 'jev-request.json'));
+  const chart = await reviewChart({ root, saved: await readJson(join(folder, 'chart-read.json')), request, ticker: plan.ticker, names });
+  return { plan, folder, now, position, request, chart, response: await readJson(join(folder, 'jev-response.json')) };
+}
 
 async function main() {
   switch (command) {
@@ -183,7 +240,7 @@ async function main() {
       if (options._.length > 1) throw new Error('Give one ticker; put words in quotes after --why, --pattern, --short-term, or --note');
       const numbers = await chartFromCapture({ root, captureId: safeId(id), ticker });
       if (!options.for) {
-        if (Object.keys(options).length > 1) throw new Error('Add --for analysis:<run-id>, health:<proposal-id>, or stop-review:<proposal-id> to save the read');
+        if (Object.keys(options).length > 1) throw new Error('Add --for analysis:<run-id>, health:<proposal-id>, stop-review:<proposal-id>, or take-profit:<proposal-id> to save the read');
         return { ...numbers, next: `Read these numbers, then save the read: npm run swing -- chart ${id} ${ticker} --for <where> --lean bullish|bearish|neutral --why "<one sentence>" --pattern "<pattern or none clear>" --short-term "<1h and 2h timing note>"` };
       }
       const words = chartWords({ lean: options.lean, why: options.why, pattern: options.pattern,
@@ -266,6 +323,16 @@ async function main() {
     case 'approve':
       // Mathew's typed "place NVDA" or "close NVDA": finds the one ticket it means and returns its order fields.
       return approveTickets({ dir, action: id, names: args });
+    case 'approve-profit': {
+      // Mathew's standing approval for take-profit sales still in profit. Anything else is refused.
+      const ticket = await loadTicket(id);
+      const market = await broker();
+      const check = await exitCheck({ dir, broker: market });
+      return approveTakeProfit({ dir, ticket, check: { ...check, snapshotAt: market.capturedAt } });
+    }
+    case 'check-time':
+      // Read-only: today's two Tracker checks, and which one (if any) is due right now.
+      return checkTimes(Date.now());
     case 'order-status':
       return orderStatus({ dir, broker: await broker(), ticket: await loadTicket(id) });
     case 'record-order':
@@ -279,51 +346,27 @@ async function main() {
     case 'earnings-results':
       // Practice only: locks Jev's new answers, scores the finished ones, and prints the running tally.
       return practiceResults({ dir });
-    case 'stop-request': {
-      // Writes the Jev request shell for a stop review. Jev Label fills in the posts and chart read.
-      const plan = requireSpread(await loadPlan(id));
-      const folder = stopReviewDir(dir, plan.id);
-      if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
-      const attempt = await requireJson(join(dir, `attempt-${plan.id}-buy_to_open.json`), 'No recorded entry order for this proposal');
-      const ticket = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
-      const request = stopReviewRequest({ plan, model: process.env.TYPESAFE_MODEL,
-        enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
-      // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file.
-      Object.assign(request.state, await tickerNews({ root, ticker: plan.ticker, asOf: request.state.asOf }));
-      const savedChart = await readJson(join(folder, 'chart-read.json'));
-      request.state.chartRead = savedChart ? await checkedChart(savedChart, plan.ticker) : 'no chart data';
-      await writeJsonAtomic(join(folder, 'jev-request.json'), request);
-      return { written: `state/swing-paper/stop-reviews/${plan.id}/jev-request.json`, ticker: plan.ticker,
-        enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
-        researchLastRan: (await lastResearchRun(root))?.at ?? null,
-        chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
-        next: 'Jev Label sends it unchanged and saves jev-response.json beside it; then run stop-review.' };
-    }
+    case 'stop-request':
+      return writeReviewRequest('stop-review', id);
     case 'stop-review': {
       // Decides HOLD or SELL once per trade from the recovery math, Jev's answers, and TA's chart read.
-      const plan = requireSpread(await loadPlan(id));
-      const folder = stopReviewDir(dir, plan.id);
-      if (await readJson(join(folder, 'decision.json'))) throw new Error('This trade already had its one stop review');
-      const now = Date.now();
-      const check = await exitCheck({ dir, broker: await broker(), now });
-      const position = check.positions.find(item => item.proposalId === plan.id);
-      if (position?.action !== 'STOP_REVIEW') {
-        throw new Error(`No stop review: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}`);
-      }
-      // A chart read whose numbers don't match their Robinhood replies fails the chart check. One
-      // from older chart code, or not the one Jev saw, stops here without a decision.
-      const request = await readJson(join(folder, 'jev-request.json'));
-      const chart = await stopReviewChart({ root, saved: await readJson(join(folder, 'chart-read.json')), request, ticker: plan.ticker });
-      const decision = decideStopReview({
-        plan, position, now,
-        recovery: position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' },
-        request,
-        response: await readJson(join(folder, 'jev-response.json')),
-        chart
-      });
+      const { folder, ...review } = await loadReview('stop-review', id);
+      const decision = decideStopReview({ ...review,
+        recovery: review.position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' } });
       await writeJsonAtomic(join(folder, 'decision.json'), decision);
       return { ...decision, next: decision.decision === 'SELL'
-        ? `Send Action Agent: close ${plan.id} (stop loss, review said sell). Action runs ticket ${plan.id} close --snapshot <file>.`
+        ? `Send Action Agent: close ${review.plan.id} (stop loss, review said sell). Action runs ticket ${review.plan.id} close --snapshot <file>.`
+        : 'No order. Report the hold and the checks to Mathew.' };
+    }
+    case 'profit-request':
+      return writeReviewRequest('take-profit', id);
+    case 'profit-review': {
+      // Past +50% with a lot of time left: HOLD for more only if the news and the chart both back it, else take profit.
+      const { folder, ...review } = await loadReview('take-profit', id);
+      const decision = decideTakeProfitReview({ ...review, news: newsFreshness(await lastResearchRun(root), dateOnly(review.now)) });
+      await writeJsonAtomic(join(folder, 'decision.json'), decision);
+      return { ...decision, next: decision.decision === 'SELL'
+        ? `Send Action Agent now: take profit ${review.plan.id} (review said sell). Action sells it without waiting for Mathew.`
         : 'No order. Report the hold and the checks to Mathew.' };
     }
     case 'health-request': {
@@ -407,7 +450,7 @@ async function main() {
       // Record keeping only: what each labeled stock did 2 and 4 weeks later. Needs no snapshot.
       return scoreLabels({ root, dir });
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-profit, record-order, order-status, check-time, exit-check, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 
