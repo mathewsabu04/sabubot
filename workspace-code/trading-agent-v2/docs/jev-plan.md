@@ -117,6 +117,11 @@ now refuses an exit date less than 7 days before expiration, so a spread under 3
 is held for less than the full 28 days. Stocks with only monthly expirations will more often
 have no date in the window, and the screen then returns PASS.
 
+**Earnings practice (2026-12-23, Mathew's decision):** Jev also predicts whether a stock
+goes up or down after its earnings report, as practice only. The question and settings live
+in `src/swing/earnings-practice.mjs`, the answers are scored by code, and nothing that trades
+reads them. Review after 50 scored up-or-down calls. The label question did not change.
+
 Jev decides the label. These details follow TypeSafe's guidance for Choice
 questions; adjust the exact wording once the live docs are available.
 

@@ -12,15 +12,16 @@ import { exitCheck } from '../src/swing/review.mjs';
 import { createSnapshotBroker } from '../src/swing/snapshot.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import {
-  EXP, contractFor, enter, fill, marketBroker, propose, report, setMark, snapshotOf, spreadMarket, summary
+  CLEAR, EXP, contractFor, enter, fill, marketBroker, propose, report, setMark, snapshotOf, spreadMarket, summary
 } from './helpers/spread-market.mjs';
 
 const tmp = async name => mkdtemp(join(tmpdir(), name));
 const screen = market => screenSpreads({ broker: marketBroker(market), report, summary, type: market.type, now: market.now });
 const ticket = (dir, market, plan, side, extra = {}) =>
-  buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, now: market.now, ...extra });
+  buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, now: market.now,
+    ...(side === 'buy_to_open' ? { earnings: CLEAR } : {}), ...extra });
 const planArgs = market => ({ long: market.long, short: market.short, exitDate: '2026-12-28',
-  invalidation: market.type === 'call' ? 90 : 110, earningsDate: 'none', earningsUrl: 'https://example.com/ir' });
+  invalidation: market.type === 'call' ? 90 : 110, earnings: CLEAR });
 
 test('spread math: the $300 cap, net prices from both legs, and the midpoint limit', () => {
   assert.equal(MAX_DEBIT_PER_TRADE, 300);
@@ -133,7 +134,14 @@ test('propose re-prices both legs from a fresh snapshot and saves the spread wit
   await assert.rejects(repriceSpread({ broker: marketBroker(market), screen: saved, long: market.long, short: market.short, now: market.now }),
     /PASS: The spread costs up to \$320, over the \$300 per-trade cap/);
 
-  assert.throws(() => planSpread(saved, { ...planArgs(market), earningsDate: '2026-12-20' }, market.now), /earnings fall within/);
+  // Earnings: the exit date must be inside the window code looked up, and no window means no trade.
+  const window = extra => ({ ...planArgs(market), earnings: { ...CLEAR, line: 'XYZ line.', ...extra } });
+  assert.equal(planSpread(saved, window({ latestExit: '2026-12-28' }), market.now).earnings.latestExit, '2026-12-28');
+  assert.throws(() => planSpread(saved, window({ latestExit: '2026-12-27' }), market.now), /^Error: PASS: XYZ line\. The exit date 2026-12-28 is too late/);
+  assert.throws(() => planSpread(saved, { ...window({ latestExit: '2026-12-13' }), exitDate: '2026-12-10' }, market.now), /PASS: .*14-day shortest hold/);
+  assert.throws(() => planSpread(saved, window({ latestExit: null }), market.now), /PASS: XYZ line\./);
+  assert.throws(() => planSpread(saved, window({ ticker: 'ABC' }), market.now), /PASS: the earnings date for XYZ was not checked/);
+  assert.throws(() => planSpread(saved, { ...planArgs(market), earnings: undefined }, market.now), /PASS: the earnings date for XYZ was not checked/);
   assert.throws(() => planSpread(saved, { ...planArgs(market), invalidation: 101 }, market.now), /adverse side/);
   // Trades are held about 2 to 4 weeks: 28 days out is the last exit date allowed.
   assert.equal(planSpread(saved, planArgs(market), market.now).exitDate, '2026-12-28');

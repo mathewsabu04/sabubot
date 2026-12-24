@@ -180,8 +180,9 @@ place orders.
    or stale quote, is a `BLOCKED` error.
 
    ```sh
+   npm run swing -- earnings <ticker>               # the last day a trade may be held before earnings
    npm run swing -- screen <analysis-run-id> <ticker> --snapshot <snapshot.json>
-   npm run swing -- propose <analysis-run-id> <ticker> <long-contract> <short-contract> <exit-date> <invalidation-price> <earnings-date-or-none> <issuer-calendar-url> --snapshot <snapshot.json>
+   npm run swing -- propose <analysis-run-id> <ticker> <long-contract> <short-contract> <exit-date> <invalidation-price> --snapshot <snapshot.json>
    ```
 
    **What a spread is.** A Jev BUY becomes a bull call spread: buy a call near the
@@ -229,10 +230,25 @@ place orders.
    (`updated_at` on the Robinhood quote). It also records `spot` from
    the Robinhood stock quote used for the invalidation check. Trades are held about 2 to
    4 weeks: `propose` refuses exits more than 28 days out or less than 7 days before
-   expiration (when the exit check would sell anyway), holds that span earnings, and an
+   expiration (when the exit check would sell anyway), exits too close to earnings, and an
    invalidation on the wrong side of the stock quote. The ticket is one spread, capped by
    `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
    short summary) to Action for review and ticket prep only.
+
+   **Earnings.** Code looks up every earnings date itself (`src/swing/earnings.mjs`), from
+   Nasdaq's free calendar. No agent types one. The trade must be out:
+   - **more than a week before** the next listed report (most listed dates are estimates), or
+   - **within 45 days of the last report** when no next date is listed yet. The shortest gap
+     between two reports in the year to 2026-12-23, across 22 followed stocks, was 50 days.
+
+   If that leaves under 14 days, if Nasdaq has no dates for the stock, or if the lookup
+   fails, there is no trade. A listed date that has passed, or that is over 120 days after
+   the last report (one was probably skipped), counts as no date. Entry tickets look the
+   date up again, because it can move. `exit-check` adds an `earnings` line to every open
+   trade and sets `warning` when the date has moved too close to the exit date; it only
+   warns, and Mathew decides. Closes never look at earnings, so a failed lookup can't hold
+   up a sale. Nasdaq's calendar isn't an official data service: if it stops working, new
+   trades are refused until it is fixed.
 
 3. **Action** captures a fresh snapshot and builds the order ticket:
 
@@ -395,6 +411,25 @@ place orders.
 
    Results are saved to `state/swing-paper/health/<proposal-id>/<date>.json`. A red result
    makes `exit-check` return `CLOSE` with `HEALTH_RED`.
+
+   **Earnings practice (no money).** A few days before a followed stock reports, Jev says
+   whether the stock will go up or down. Code saves the answer and scores it after the
+   report. Nothing that trades reads it (`src/swing/earnings-practice.mjs`).
+
+   ```sh
+   npm run swing -- earnings-request    # stocks from recent analysis reports that report within 5 days and have news
+   # Jev Label sends each jev-request.json and saves jev-response.json
+   npm run swing -- earnings-results    # locks new answers, scores finished ones, prints the tally
+   ```
+
+   Each stock gets one prediction per report, in
+   `state/swing-paper/earnings-practice/<TICKER>-after-<last report date>/`. Jev sees up to 30
+   filtered posts from the last 30 days, how the stock moved on past reports, its last two
+   weeks, and what analysts expect, all in words because Jev is weak at numbers. It answers
+   UP, DOWN, or CANT_TELL. An answer counts only if code locked it before the report day. The
+   move is the last close before the report day to the first close after it. The tally says
+   "too few to judge" until 50 up-or-down calls are scored. Over the year to 2026-12-23, 22
+   followed stocks rose after 30 of 63 profit beats, so a good report alone predicts little.
 
    A stop review happens once per trade:
 

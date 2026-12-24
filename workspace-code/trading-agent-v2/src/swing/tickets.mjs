@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { TICKET_LIFE_MINUTES, clockTime } from './approvals.mjs';
 import {
-  CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, isSpreadPlan, legContracts,
+  CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, earningsConflict, isSpreadPlan, legContracts,
   midLimit, spreadQuote, underlyingPrice
 } from './plans.mjs';
 import { priceMoveFor } from './price-move.mjs';
@@ -130,14 +130,17 @@ async function priorClose({ dir, broker, plan, retry }) {
  * Builds an entry, step-up, close, or step-down ticket from a fresh snapshot. Entries go in at
  * the spread's current midpoint; the one step-up goes halfway from the last limit to the natural
  * ask, never above the proposal's natural ask. Closes start at the midpoint (rounded down); the
- * one step-down sells at the natural bid, so a trade can always be sold.
+ * one step-down sells at the natural bid, so a trade can always be sold. Entries also need a fresh
+ * `earnings` window, because a report date can move after the proposal; closes never look at it.
  */
-export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = false, now = Date.now() }) {
+export async function buildTicket({ dir, broker, plan, side, maxDebit, earnings, retry = false, now = Date.now() }) {
   requireSpread(plan);
   if (broker?.venue !== 'robinhood') throw new Error('BLOCKED: tickets need a Robinhood snapshot');
   const opening = side === 'buy_to_open';
   if (!opening && side !== 'sell_to_close') throw new Error('Use entry, entry-retry, close, or close-retry');
   if (opening && plan.exitDate <= dateOnly(now)) throw new Error('The planned exit is due');
+  const conflict = opening ? earningsConflict(earnings, { ticker: plan.ticker, exitDate: plan.exitDate }) : null;
+  if (conflict) throw new Error(`No entry: ${conflict}. Ask Trading Analysis for a new proposal`);
   if (!opening) {
     const entry = await readJson(attemptPath(dir, plan.id, 'buy_to_open'));
     if (!entry?.orderId || (await broker.order(entry.orderId))?.status !== 'filled') {

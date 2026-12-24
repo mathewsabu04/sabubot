@@ -2,7 +2,9 @@
 import { join, resolve } from 'node:path';
 import { researchResultToAnalysisItems } from './analysis/input.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
-import { legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
+import { earningsConflict, legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
+import { earningsFor, withEarnings } from './swing/earnings.mjs';
+import { buildPracticeRequests, practiceResults } from './swing/earnings-practice.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
@@ -220,11 +222,23 @@ async function main() {
       await writeJsonAtomic(join(dir, `screen-${id}-${ticker}.json`), result);
       return result;
     }
+    case 'earnings': {
+      // Read-only: the last day a trade in this stock may be held before its next report.
+      const ticker = tickerName(id);
+      const earnings = await earningsFor(ticker);
+      const conflict = earningsConflict(earnings, { ticker, from: dateOnly(Date.now()) });
+      return { ...earnings, status: conflict ? 'PASS' : 'OK',
+        next: conflict ? `No trade in ${ticker}: ${conflict}.` : `Choose an exit date by ${earnings.latestExit}.` };
+    }
     case 'propose': {
-      const [symbol, long, short, exitDate, invalidation, earningsDate, earningsUrl] = args;
+      const [symbol, long, short, exitDate, invalidation, ...extra] = args;
+      if (extra.length) throw new Error('Code looks up the earnings date now. Leave the date and calendar link off propose, and re-read analysis.md');
       const screen = await requireJson(join(dir, `screen-${safeId(id)}-${tickerName(symbol)}.json`), 'Run a spread screen first');
       const priced = await repriceSpread({ broker: await broker(), screen, long: contractName(long), short: contractName(short) });
-      const plan = planSpread(priced, { long, short, exitDate, invalidation: Number(invalidation), earningsDate, earningsUrl });
+      const earnings = await earningsFor(screen.ticker).catch(error => {
+        throw new Error(`PASS: the earnings date for ${screen.ticker} could not be checked. ${error.message}`);
+      });
+      const plan = planSpread(priced, { long, short, exitDate, invalidation: Number(invalidation), earnings });
       const mid = leg => (leg.bid + leg.ask) / 2;
       plan.priceMove = priceMoveFor({ priceMove: screen.priceMove, plan, limit: plan.plannedLimit, spot: plan.spot,
         mids: { long: mid(plan.legs.long), short: mid(plan.legs.short) }, now: Date.now() });
@@ -238,8 +252,15 @@ async function main() {
       if (!['entry', 'entry-retry', 'close', 'close-retry'].includes(kind)) {
         throw new Error('Use entry, entry-retry, close, or close-retry');
       }
-      return buildTicket({ dir, broker: await broker(), plan: await loadPlan(id), maxDebit,
-        side: kind.startsWith('close') ? 'sell_to_close' : 'buy_to_open', retry: kind.endsWith('-retry') });
+      const plan = await loadPlan(id);
+      const opening = kind.startsWith('entry');
+      const activeBroker = await broker();
+      // Only an entry looks up earnings. A close never waits on it.
+      const earnings = opening ? await earningsFor(plan.ticker).catch(error => {
+        throw new Error(`No entry: the earnings date for ${plan.ticker} could not be checked. ${error.message}`);
+      }) : undefined;
+      return buildTicket({ dir, broker: activeBroker, plan, maxDebit, earnings,
+        side: opening ? 'buy_to_open' : 'sell_to_close', retry: kind.endsWith('-retry') });
     }
     case 'approve':
       // Mathew's typed "place NVDA" or "close NVDA": finds the one ticket it means and returns its order fields.
@@ -249,7 +270,14 @@ async function main() {
     case 'record-order':
       return recordRobinhoodOrder({ dir, ticket: await loadTicket(id), orderId: args[0] });
     case 'exit-check':
-      return exitCheck({ dir, broker: await broker() });
+      // The earnings line only warns; it never changes an action.
+      return withEarnings(await exitCheck({ dir, broker: await broker() }));
+    case 'earnings-request':
+      // Practice only: writes Jev's up/down question for followed stocks that report within a few days.
+      return buildPracticeRequests({ root, dir, model: process.env.TYPESAFE_MODEL });
+    case 'earnings-results':
+      // Practice only: locks Jev's new answers, scores the finished ones, and prints the running tally.
+      return practiceResults({ dir });
     case 'stop-request': {
       // Writes the Jev request shell for a stop review. Jev Label fills in the posts and chart read.
       const plan = requireSpread(await loadPlan(id));
@@ -375,7 +403,7 @@ async function main() {
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, or journal (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, journal, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 

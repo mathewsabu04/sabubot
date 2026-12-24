@@ -260,6 +260,17 @@ Change history:
   page, so Research now reads their official feeds. Claude's record starts fresh under a new ID
   (`claude-articles`), because all its article addresses changed and 30 old ones would have looked
   new. The first run with this code only records what the four already list.
+- **2026-12-23: earnings dates are looked up by code** (Mathew's call). Trades must be out more
+  than a week before the next report, or within 45 days of the last one when no date is listed
+  yet; if code can't tell, there is no trade. `propose` no longer takes an earnings date or link,
+  and refuses them. Entry tickets check again, and `exit-check` warns when a date moves too close
+  to an open trade (a warning only, nothing sells because of it). Closes never wait on it. The
+  code reads api.nasdaq.com, so if Grok's cloud computer can't reach that site, every new trade is
+  refused with the reason. Test it once there: `npm run swing -- earnings MSFT`. Analysis and
+  Tracker: re-read your rules files.
+- **2026-12-23: earnings practice** (Mathew's call). Before a followed stock reports, Jev Label
+  asks Jev whether it will go up or down, and code scores the answer afterwards. No money, and no
+  other agent sees or uses it. Jev Label: re-read `jev.md`.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

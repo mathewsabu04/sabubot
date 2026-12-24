@@ -8,6 +8,8 @@ import { buildTicket, recordRobinhoodOrder } from '../../src/swing/tickets.mjs';
 export const START = Date.parse('2026-11-30T17:30:00Z');
 export const EXP = '2027-01-06';
 export const report = { run_id: 'analysis-1', source: { run_id: 'research-1' } };
+/** What the earnings lookup returns when XYZ is clear for the whole hold. Entries need it; closes never do. */
+export const CLEAR = { ticker: 'XYZ', latestExit: '2027-02-26', line: 'XYZ is clear of earnings.' };
 export const summary = { ticker: 'XYZ', keyEvidence: [], evidenceAssessment: 'Confirmed new cloud order.' };
 
 /** Strikes for a direction: the long leg at the money, the short leg $5 further out, one more $5 out. */
@@ -64,7 +66,7 @@ export async function propose(dir, market, { exitDate = '2026-12-28', invalidati
   if (saveScreen) await writeJsonAtomic(join(dir, 'screen-analysis-1-XYZ.json'), screen);
   const plan = planSpread(screen, { long: market.long, short: market.short, exitDate,
     invalidation: invalidation ?? (market.type === 'call' ? 90 : 110),
-    earningsDate: 'none', earningsUrl: 'https://example.com/investors' }, market.now);
+    earnings: CLEAR }, market.now);
   await writeJsonAtomic(join(dir, `proposal-${plan.id}.json`), plan);
   return plan;
 }
@@ -74,7 +76,8 @@ export async function propose(dir, market, { exitDate = '2026-12-28', invalidati
  * snapshot then shows the filled two-leg order and the legs held (long +1, short -1) or closed.
  */
 export async function fill(dir, market, plan, side) {
-  const ticket = await buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, now: market.now });
+  const ticket = await buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, now: market.now,
+    ...(side === 'buy_to_open' ? { earnings: CLEAR } : {}) });
   const orderId = `order-${market.orders.length + 1}`;
   await recordRobinhoodOrder({ dir, ticket, orderId });
   market.orders.push({ id: orderId, legs: [{ contract: market.long }, { contract: market.short }],
