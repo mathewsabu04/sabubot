@@ -271,6 +271,14 @@ Change history:
 - **2026-12-23: earnings practice** (Mathew's call). Before a followed stock reports, Jev Label
   asks Jev whether it will go up or down, and code scores the answer afterwards. No money, and no
   other agent sees or uses it. Jev Label: re-read `jev.md`.
+- **2026-12-23: BUY and SELL need confirmed news** (Mathew's call). `jev-labels` now turns a BUY
+  or SELL into NO_ACTION when no confirmed signal points the same way, and keeps what Jev said
+  beside it. The screen refuses a labels file made before this rule; run `jev-labels` again for
+  that run. On open trades, an opposite label with no confirmed news now turns the health check
+  yellow instead of selling. Jev Label, Analysis and Tracker: re-read your rules files.
+- **2026-12-23: every label is scored weekly** (Mathew's call). After the weekly journal, Tracker
+  runs `npm run swing -- label-scores` and sends Mathew its lines. It reads api.nasdaq.com, like
+  the earnings check. No other agent sees or uses the scores.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

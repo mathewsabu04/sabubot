@@ -19,7 +19,7 @@ const signal = (url, publishedAt, impacts, text = `post ${url}`) => ({
   postId: url, post: { url, published_at: publishedAt, text, source_name: '@wire' },
   whatHappened: `what ${url}`, stockImpacts: impacts
 });
-const impact = (ticker, direction = 'bullish') => ({ company: ticker, ticker, direction, strength: 3, confirmed: true, why: 'x' });
+const impact = (ticker, direction = 'bullish', confirmed = true) => ({ company: ticker, ticker, direction, strength: 3, confirmed, why: 'x' });
 
 async function workspace() {
   const root = await mkdtemp(join(tmpdir(), 'jev-requests-'));
@@ -98,8 +98,38 @@ test('jev-labels applies the 0.6 close-call rule, names the top picks, and refus
   }
 });
 
+test('a BUY or SELL with no confirmed news its way is held back as NO_ACTION, and Jev\'s own choice is kept', async () => {
+  const { root, runDir } = await workspace();
+  const label = async (signals, nvda, now) => {
+    await rm(join(runDir, 'jev'), { recursive: true, force: true });
+    await writeJsonAtomic(join(runDir, 'signal-results.json'), { signals });
+    await buildJevRequests({ root, runId: NOW, model: 'jev-1.14.0' });
+    await writeJsonAtomic(join(runDir, 'jev/NVDA-response.json'), response(nvda, { BUY: 0.1, SELL: 0.1, NO_ACTION: 0.1, [nvda]: 0.8 }));
+    await writeJsonAtomic(join(runDir, 'jev/AMD-response.json'), response('NO_ACTION', { BUY: 0.1, SELL: 0.1, NO_ACTION: 0.8 }));
+    const result = await buildJevLabels({ root, runId: NOW, now });
+    return { ...result.labels[0], picks: result.topPicks.length, labeledAt: result.labeledAt };
+  };
+  try {
+    // The only news before this run is bullish, confirmed, and still inside the 14 days.
+    const rumor = signal('https://rumor', '2026-12-09T12:00:00Z', [impact('NVDA', 'bearish', false)]);
+    const held = await label([rumor], 'SELL', Date.parse('2026-12-10T15:00:00Z'));
+    assert.deepEqual([held.jevChoice, held.finalLabel, held.unconfirmed, held.closeCall, held.confirmedNews, held.picks],
+      ['SELL', 'NO_ACTION', true, false, [], 0], 'confirmed good news does not back a SELL');
+    assert.equal(held.probabilities.SELL, 0.8);
+
+    const fact = signal('https://fact', '2026-12-09T13:00:00Z', [impact('NVDA', 'bearish')]);
+    const passed = await label([rumor, fact], 'SELL', Date.parse('2026-12-10T15:00:00Z'));
+    assert.deepEqual([passed.finalLabel, passed.unconfirmed, passed.confirmedNews, passed.picks], ['SELL', false, ['https://fact'], 1]);
+    assert.equal(passed.labeledAt, '2026-12-10T15:00:00.000Z');
+    const again = await buildJevLabels({ root, runId: NOW, now: Date.parse('2026-12-20T15:00:00Z') });
+    assert.equal(again.labeledAt, passed.labeledAt, 'running it again does not move the label time');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('top picks are the three highest BUY or SELL probabilities; a tie for third is kept; close calls never count', () => {
-  const entry = (ticker, finalLabel, probabilities, closeCall = false) => ({ ticker, finalLabel, probabilities, closeCall });
+  const entry = (ticker, finalLabel, probabilities, closeCall = false) => ({ ticker, finalLabel, probabilities, closeCall, confirmedNews: ['https://news'] });
   const tickers = (...labels) => topPicks({ labels }).map(item => item.ticker);
   const four = [entry('ORCL', 'SELL', { SELL: 0.62 }), entry('NVDA', 'BUY', { BUY: 0.7 }), entry('AMD', 'SELL', { SELL: 0.81 }), entry('SNPS', 'BUY', { BUY: 0.68 })];
   assert.deepEqual(topPicks({ labels: [...four, entry('TSM', 'NO_ACTION', { NO_ACTION: 0.95 })] }), [
@@ -110,6 +140,7 @@ test('top picks are the three highest BUY or SELL probabilities; a tie for third
   assert.deepEqual(tickers(...four, entry('AVGO', 'BUY', { BUY: 0.68 })), ['AMD', 'NVDA', 'SNPS', 'AVGO'], 'a tie for third keeps both');
   assert.deepEqual(tickers(four[1], entry('TSM', 'NO_ACTION', { NO_ACTION: 0.95 })), ['NVDA'], 'fewer than three are never filled in');
   assert.deepEqual(topPicks({ labels: [entry('AMD', 'NO_ACTION', { SELL: 0.55 }, true)] }), []);
+  assert.deepEqual(topPicks({ labels: [{ ...four[1], confirmedNews: undefined }, { ...four[2], confirmedNews: [] }] }), [], 'a label with no confirmed news is never a pick');
 });
 
 test('the swing screen takes each of Jev\'s top three picks and refuses the fourth', async () => {
@@ -118,7 +149,7 @@ test('the swing screen takes each of Jev\'s top three picks and refuses the four
     const runDir = join(root, 'outputs/analysis-runs', NOW);
     await writeJsonAtomic(join(runDir, 'analysis-report.json'), { run_id: NOW, source: { run_id: 'r' },
       summaries: ['NVDA', 'AMD', 'SNPS', 'ORCL'].map(ticker => ({ ticker })) });
-    const label = (ticker, finalLabel, probability) => ({ ticker, jevChoice: finalLabel, finalLabel, closeCall: false,
+    const label = (ticker, finalLabel, probability) => ({ ticker, jevChoice: finalLabel, finalLabel, closeCall: false, confirmedNews: ['https://news'],
       probabilities: { BUY: 0, SELL: 0, NO_ACTION: 1 - probability, [finalLabel]: probability } });
     await writeJsonAtomic(join(runDir, 'jev/labels.json'), { analysisRunId: NOW, closeCallLine: 0.6,
       labels: [label('NVDA', 'BUY', 0.72), label('AMD', 'SELL', 0.65), label('SNPS', 'BUY', 0.7), label('ORCL', 'SELL', 0.61)] });

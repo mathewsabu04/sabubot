@@ -114,6 +114,12 @@ test('health truth table: green holds, yellow watches, red sells even when the t
   assert.deepEqual(decide({ news: { status: 'NOT_CHECKED', posts: 2 } }).yellow, ['NEWS_NOT_CHECKED']);
   assert.deepEqual(decide({ label: { finalLabel: 'NO_ACTION' } }).yellow, ['JEV_NO_ACTION']);
   assert.deepEqual(decide({ position: position(-25) }).yellow, ['LOSS_OVER_20']);
+  // A held-back label: the same way as the trade is no warning, the other way warns but never sells.
+  const held = jevChoice => decide({ label: { finalLabel: 'NO_ACTION', unconfirmed: true, jevChoice } });
+  assert.deepEqual([held('BUY').color, held('BUY').yellow], ['GREEN', []]);
+  assert.match(held('BUY').notes.join(' '), /Jev still says BUY, with no confirmed news/);
+  assert.deepEqual([held('SELL').color, held('SELL').yellow, held('SELL').red], ['YELLOW', ['JEV_NO_ACTION'], []]);
+  assert.match(held('SELL').notes.join(' '), /Jev said SELL, but no confirmed news backs it/);
 
   const broken = decide({ position: position(30), news: { status: 'CHECKED', posts: 1, thesisBroken: 0.85, badNews: 0.9 } });
   assert.deepEqual([broken.color, broken.red, broken.action], ['RED', ['THESIS_BROKEN'], 'SELL'], 'red sells a winner too');
@@ -245,6 +251,10 @@ test('news gathering reads every filtered post about the stock since entry; labe
     const label = await latestLabel({ root, plan, enteredAt: '2026-12-01T00:00:00Z' });
     assert.deepEqual([label.analysisRunId, label.finalLabel], ['2026-12-08T16-00-00-000Z-cccc', 'SELL']);
     assert.equal(await latestLabel({ root, plan, enteredAt: '2026-12-09T00:00:00Z' }), null);
+    await writeJsonAtomic(join(root, 'outputs/analysis-runs/2026-12-09T16-00-00-000Z-dddd/jev/labels.json'),
+      { labels: [{ ticker: 'XYZ', finalLabel: 'NO_ACTION', jevChoice: 'SELL', unconfirmed: true, probabilities: {} }] });
+    const held = await latestLabel({ root, plan, enteredAt: '2026-12-01T00:00:00Z' });
+    assert.deepEqual([held.finalLabel, held.unconfirmed, held.jevChoice], ['NO_ACTION', true, 'SELL']);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
