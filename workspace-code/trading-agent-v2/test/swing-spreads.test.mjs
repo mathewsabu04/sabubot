@@ -271,6 +271,7 @@ test('an unfilled close steps down once to the natural bid, and a new close can 
     const legs = [{ contract: market.long }, { contract: market.short }];
     const close = (retry = false) => ticket(dir, market, plan, 'sell_to_close', { retry });
     const check = async () => (await exitCheck({ dir, broker: marketBroker(market), now: market.now })).positions[0];
+    market.now += 22 * 86_400_000; // six days before the exit date, so +50% sells with no review
     setMark(market, 3.1); // natural bid 2.90, natural ask 3.30, take profit at +55%
     assert.equal((await check()).action, 'CLOSE');
     await assert.rejects(close(true), /No recorded close order to step down from/);

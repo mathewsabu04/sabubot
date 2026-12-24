@@ -2,10 +2,10 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { NEAR_EXPIRATION_DAYS, dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
-import { easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
+import { checkSlot, easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
 import { endedUnfilled, entryFor, heldQuantity } from './tickets.mjs';
 import {
-  HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
+  HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT, TAKE_PROFIT_REVIEW_DAYS, freshSpreadQuote, pnlPct, priceReasons, recoveryCheck
 } from './tracker.mjs';
 
 const DAY = 86_400_000;
@@ -49,6 +49,20 @@ const fillPrice = order => order?.status === 'filled' && Number.isFinite(Number(
   ? Number(order.avg_fill_price) : null;
 
 export const stopReviewDir = (dir, proposalId) => join(dir, 'stop-reviews', proposalId);
+
+const TAKE_PROFIT_SLOT = /^\d{4}-\d{2}-\d{2}-(open|close)$/;
+/** Each check (an Eastern date plus `open` or `close`) gets its own take-profit review folder. */
+export const takeProfitDir = (dir, proposalId, slot) => join(dir, 'take-profit', proposalId, slot);
+
+/** Every take-profit decision saved for a trade, oldest first, each with the check it was made in. */
+async function takeProfitDecisions(dir, proposalId) {
+  // Within a day, "open" comes before "close" even though it sorts after it.
+  const order = slot => slot.replace(/open$/, '1').replace(/close$/, '2');
+  const slots = (await listFiles(join(dir, 'take-profit', proposalId), TAKE_PROFIT_SLOT))
+    .sort((a, b) => order(a).localeCompare(order(b)));
+  const saved = await Promise.all(slots.map(async slot => ({ slot, ...await readJson(join(takeProfitDir(dir, proposalId, slot), 'decision.json')) })));
+  return saved.filter(item => item.decision);
+}
 
 /** The first RED daily health record for a trade, if any. A red check stays a sell. */
 async function redHealth(dir, proposalId) {
@@ -117,8 +131,10 @@ export function invalidationLine({ plan, bars, enteredAt, spot, now }) {
  * Read-only check of every filled spread against its exit rules: the proposal's exit date,
  * invalidation line (three closes past it since the entry day), and expiration, plus the
  * Tracker's price rules on the spread's mark (50% take profit, 40% stop with one stop review,
- * -60% hard floor). A spread missing one leg (early assignment or a manual close) is flagged for
- * Mathew. It never creates tickets or orders.
+ * -60% hard floor). At +50% with TAKE_PROFIT_REVIEW_DAYS or more to the exit date and nothing else
+ * wrong, a trade gets a take-profit review at each check: HOLD keeps it until the next check, SELL
+ * sells it that day even if it slips under +50% first. A spread missing one leg (early assignment
+ * or a manual close) is flagged for Mathew. It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
   const today = dateOnly(now);
@@ -133,8 +149,9 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     if (!isSpreadPlan(plan)) continue;
     const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
     const health = await redHealth(dir, proposalId);
+    const profitReviews = await takeProfitDecisions(dir, proposalId);
     const { enteredAt } = await entryFor(dir, plan);
-    open.push({ plan, enteredAt, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health });
+    open.push({ plan, enteredAt, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health, profitReviews });
   }
   if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
 
@@ -147,8 +164,9 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
   return {
     checkedAt: new Date(now).toISOString(),
     rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT,
+      takeProfitReviewDays: TAKE_PROFIT_REVIEW_DAYS,
       measuredOn: 'the spread mark (midpoint of its net bid and ask) against the net entry fill' },
-    positions: open.map(({ plan, enteredAt, entryFill, exit, exitAttempt, review, health }) => {
+    positions: open.map(({ plan, enteredAt, entryFill, exit, exitAttempt, review, health, profitReviews }) => {
       const contracts = contractsOf(plan);
       const longHeld = heldQuantity(positions, contracts.long) >= 1;
       const shortHeld = heldQuantity(positions, contracts.short) <= -1;
@@ -163,6 +181,14 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       reasons.push(...priceReasons(pct, { held: review?.decision === 'HOLD' }));
       if (review?.decision === 'SELL' && !reasons.includes('STOP_LOSS')) reasons.push('STOP_REVIEW_SELL');
       if (health) reasons.push('HEALTH_RED');
+      // A take-profit review that said sell stands for the rest of that day.
+      const soldToday = profitReviews.some(item => item.decision === 'SELL' && item.slot.startsWith(easternDate(now)));
+      if (soldToday && !reasons.includes('TAKE_PROFIT')) reasons.push('TAKE_PROFIT_REVIEW_SELL');
+      // Past +50% with a lot of time left and nothing else wrong, the review decides, once a check.
+      const canReview = reasons.length === 1 && reasons[0] === 'TAKE_PROFIT' && !soldToday &&
+        daysBetween(today, plan.exitDate) >= TAKE_PROFIT_REVIEW_DAYS;
+      const profitHold = canReview ? profitReviews.find(item => item.slot === checkSlot(now) && item.decision === 'HOLD') : undefined;
+      if (profitHold) reasons.length = 0;
 
       // A close that ended unfilled (cancelled, expired, rejected) no longer blocks a new close.
       const lastCloseUnfilled = Boolean(exitAttempt) && endedUnfilled(exit);
@@ -173,7 +199,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
         : longHeld !== shortHeld ? 'LEG_MISSING'
           : pendingClose ? 'CLOSE_PENDING'
             : stopOnly && !review ? 'STOP_REVIEW'
-              : reasons.length ? 'CLOSE' : 'HOLD';
+              : canReview && !profitHold ? 'TAKE_PROFIT_REVIEW'
+                : reasons.length ? 'CLOSE' : 'HOLD';
       const notes = [];
       if (spot === null) notes.push('Fresh stock quote unavailable');
       notes.push(...line.notes);
@@ -182,6 +209,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
           : 'Fresh quotes for both legs unavailable; stop and take profit not checked');
       }
       if (review?.decision === 'HOLD') notes.push(`Stop held once on ${review.decidedAt.slice(0, 10)}; the ${HARD_FLOOR_PCT}% floor still applies`);
+      if (profitHold) notes.push(`Take-profit review held it past +${TAKE_PROFIT_PCT}% at this check; the next check reviews it again`);
       if (lastCloseUnfilled) notes.push(`The last close order ${exitAttempt.orderId} ended ${exit.status} with nothing filled`);
       return {
         proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts, type: plan.type,
@@ -191,6 +219,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
         quoteAsOf: value?.asOf ?? null, pnlPct: pct,
         legsHeld: { long: heldQuantity(positions, contracts.long), short: heldQuantity(positions, contracts.short) },
         stopReview: review ? { decision: review.decision, decidedAt: review.decidedAt } : null,
+        takeProfitReviews: profitReviews.map(item => ({ check: item.slot, decision: item.decision, pnlPct: item.pnlPct })),
         healthRed: health ? { date: health.date, reasons: health.red } : null,
         quoteNote: notes.length ? notes.join('. ') : undefined,
         action, reasons,
@@ -201,13 +230,15 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
           ? `npm run swing -- ticket ${plan.id} close --snapshot <file>`
           : action === 'STOP_REVIEW'
             ? `npm run swing -- stop-request ${plan.id}, then the Jev and chart checks, then stop-review ${plan.id} --snapshot <file>`
-            : action === 'CLOSE_PENDING'
-              ? 'Check the close ticket with order-status before any new close ticket'
-              : action === 'LEG_MISSING'
-                ? 'One leg of the spread is missing from the Agentic account (early assignment or a manual close). Tell Mathew now. Never close the other leg on your own'
-                : action === 'RECONCILE'
-                  ? 'Filled entry but neither leg is in the snapshot; check the Agentic account'
-                  : null
+            : action === 'TAKE_PROFIT_REVIEW'
+              ? `TA Agent saves a chart read with --for take-profit:${plan.id}, then npm run swing -- profit-request ${plan.id}, then Jev Label, then profit-review ${plan.id} --snapshot <file>`
+              : action === 'CLOSE_PENDING'
+                ? 'Check the close ticket with order-status before any new close ticket'
+                : action === 'LEG_MISSING'
+                  ? 'One leg of the spread is missing from the Agentic account (early assignment or a manual close). Tell Mathew now. Never close the other leg on your own'
+                  : action === 'RECONCILE'
+                    ? 'Filled entry but neither leg is in the snapshot; check the Agentic account'
+                    : null
       };
     })
   };
@@ -292,6 +323,7 @@ async function proposalEntry({ dir, broker, plan, sides, today }) {
     status: plan.exitDate <= today ? 'SCORED' : 'OPEN',
     stock, thesisHeld: agrees(plan.type, stock?.changePct), spread,
     stopReview: await stopReviewOutcome(dir, plan.id, spread, entryFill !== null && exitFill !== null),
+    takeProfitReview: await takeProfitOutcome(dir, plan.id, spread, entryFill !== null && exitFill !== null),
     earlyExit: await earlyExitOutcome({ dir, broker, plan, spread, closed: entryFill !== null && exitFill !== null, today })
   };
 }
@@ -307,6 +339,21 @@ async function stopReviewOutcome(dir, proposalId, spread, closed) {
   return {
     decision: review.decision, decidedAt: review.decidedAt, pnlPctAtReview: review.pnlPct, finalPct,
     holdHelped: review.decision === 'HOLD' && finalPct !== null ? finalPct > review.pnlPct : null
+  };
+}
+
+/**
+ * The take-profit reviews for this trade, and whether holding past +50% helped: it did when the
+ * trade, once closed, ended better than the gain it had at the first hold.
+ */
+async function takeProfitOutcome(dir, proposalId, spread, closed) {
+  const reviews = await takeProfitDecisions(dir, proposalId);
+  if (!reviews.length) return null;
+  const firstHold = reviews.find(item => item.decision === 'HOLD');
+  const finalPct = closed && spread ? spread.returnPct : null;
+  return {
+    reviews: reviews.length, held: Boolean(firstHold), pnlPctAtFirstHold: firstHold?.pnlPct ?? null, finalPct,
+    holdHelped: firstHold && finalPct !== null ? finalPct > firstHold.pnlPct : null
   };
 }
 
@@ -360,6 +407,11 @@ function summarize(entries, legacy) {
       holds: proposals.filter(entry => entry.stopReview?.decision === 'HOLD').length,
       sells: proposals.filter(entry => entry.stopReview?.decision === 'SELL').length,
       holdHelped: rate(proposals.filter(entry => entry.stopReview?.decision === 'HOLD').map(entry => entry.stopReview.holdHelped))
+    },
+    takeProfitReviews: {
+      held: proposals.filter(entry => entry.takeProfitReview?.held).length,
+      soldAtOnce: proposals.filter(entry => entry.takeProfitReview && !entry.takeProfitReview.held).length,
+      holdHelped: rate(proposals.filter(entry => entry.takeProfitReview?.held).map(entry => entry.takeProfitReview.holdHelped))
     },
     earlyExits: {
       count: proposals.filter(entry => entry.earlyExit).length,

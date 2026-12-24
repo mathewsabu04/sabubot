@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { buildJournal, exitCheck, stopReviewDir } from '../src/swing/review.mjs';
 import {
-  decideStopReview, impliedVol, optionValue, recoveryCheck, stopReviewQuestions, stopReviewRequest
+  decideStopReview, impliedVol, optionValue, recoveryCheck, reviewQuestions, reviewRequest
 } from '../src/swing/tracker.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import { START, enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
@@ -13,7 +13,7 @@ import { START, enter, fill, marketBroker, setMark, spreadMarket } from './helpe
 const check = async (dir, market, now = market.now) => (await exitCheck({ dir, broker: marketBroker(market), now })).positions[0];
 
 function jevFiles(plan, now, { probabilities = { BUY: 0.72, SELL: 0.05, NO_ACTION: 0.23 }, badNews = 0.1 } = {}) {
-  const request = stopReviewRequest({ plan, model: 'jev-1.14.0', enteredAt: '2026-11-30T17:30:00Z', now });
+  const request = reviewRequest({ plan, model: 'jev-1.14.0', enteredAt: '2026-11-30T17:30:00Z', now });
   request.state.approvedPosts = [{ source: 'XYZ IR', publishedAt: '2026-12-10T12:00:00Z', url: 'https://example.com/a', text: 'XYZ wins order' }];
   const response = { answers: {
     label: { type: 'choice', choice: 'BUY', confidence: 0.5, probabilities },
@@ -51,7 +51,7 @@ test('spread math: model value, implied volatility round trip, and recovery depe
   assert.ok(putCheck.requiredMovePct < 0, 'a bear put spread needs the stock to fall');
 });
 
-test('tracker: +50% on the mark closes as take profit, -60% at the hard floor, -40% asks for one stop review', async () => {
+test('tracker: +50% on the mark takes profit, -60% at the hard floor, -40% asks for one stop review', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'swing-tracker-'));
   try {
     const market = spreadMarket();
@@ -64,7 +64,11 @@ test('tracker: +50% on the mark closes as take profit, -60% at the hard floor, -
 
     setMark(market, 3);
     position = await check(dir, market);
-    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['CLOSE', ['TAKE_PROFIT'], 50]);
+    assert.deepEqual([position.action, position.reasons, position.pnlPct], ['TAKE_PROFIT_REVIEW', ['TAKE_PROFIT'], 50]);
+    const daysLater = days => check(dir, market, market.now += days * 86_400_000);
+    assert.equal((await daysLater(21)).action, 'TAKE_PROFIT_REVIEW', '7 days to the exit date is still a lot of time');
+    assert.equal((await daysLater(1)).action, 'CLOSE', '6 days left: just take profit');
+    market.now = START;
 
     setMark(market, 0.8);
     position = await check(dir, market);
@@ -210,9 +214,9 @@ test('a SELL review closes the trade even if the price bounces back above the st
 });
 
 test('stop review questions are fixed per direction and the request refuses an unpinned model', () => {
-  assert.match(stopReviewQuestions('call').newBadNews.instructions, /hurt/);
-  assert.match(stopReviewQuestions('put').newBadNews.instructions, /help/);
-  assert.equal(stopReviewQuestions('put').label.type, 'choice');
-  assert.throws(() => stopReviewRequest({ plan: { ticker: 'XYZ', type: 'call' }, model: 'jev-latest', enteredAt: 'x', now: START }), /pinned/);
-  assert.throws(() => stopReviewRequest({ plan: { ticker: 'XYZ', type: 'call' }, model: undefined, enteredAt: 'x', now: START }), /pinned/);
+  assert.match(reviewQuestions('call').newBadNews.instructions, /hurt/);
+  assert.match(reviewQuestions('put').newBadNews.instructions, /help/);
+  assert.equal(reviewQuestions('put').label.type, 'choice');
+  assert.throws(() => reviewRequest({ plan: { ticker: 'XYZ', type: 'call' }, model: 'jev-latest', enteredAt: 'x', now: START }), /pinned/);
+  assert.throws(() => reviewRequest({ plan: { ticker: 'XYZ', type: 'call' }, model: undefined, enteredAt: 'x', now: START }), /pinned/);
 });

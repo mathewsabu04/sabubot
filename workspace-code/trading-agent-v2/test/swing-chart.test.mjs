@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import {
-  CHART_VERSION, NUMBER_FIELDS, OUTDATED, chartFromCapture, chartWords, stopReviewChart, verifiedChartRead
+  CHART_VERSION, NUMBER_FIELDS, OUTDATED, chartFromCapture, chartWords, reviewChart, verifiedChartRead
 } from '../src/swing/chart.mjs';
 import { chartCheck, healthDir, latestChartRead } from '../src/swing/health.mjs';
 import { buildJevRequests } from '../src/swing/jev-requests.mjs';
@@ -224,7 +224,8 @@ test('a stop review decides only with the chart read Jev saw, and stops without 
   try {
     const read = JSON.parse(JSON.stringify({ ...await chartFromCapture({ root, captureId: 'XYZ-cap', ticker: 'XYZ' }), ...chartWords(words) }));
     const request = chartRead => ({ state: { ticker: 'XYZ', asOf: OPEN, chartRead } });
-    const review = (saved, sent) => stopReviewChart({ root, saved, request: sent, ticker: 'XYZ' });
+    const names = { request: 'stop-request', review: 'stop-review' };
+    const review = (saved, sent) => reviewChart({ root, saved, request: sent, ticker: 'XYZ', names });
 
     assert.equal(await review(null, request('no chart data')), null, 'no read: the chart check fails as missing');
     assert.deepEqual(await review(read, request(structuredClone(read))), read);
@@ -266,6 +267,25 @@ test("a stop-review chart read is locked once Jev's current request holds it", a
     assert.ok((await swing(...save)).out, 'a read from older chart code can be replaced');
     await writeJsonAtomic(join(folder, 'decision.json'), { decision: 'SELL' });
     assert.match((await swing(...save)).error, /already had its one stop review/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a take-profit chart read is saved for this check only, and is locked once Jev's request holds it", async () => {
+  const root = await workspace();
+  const swing = swingIn(root);
+  const save = ['chart', 'XYZ-cap', 'XYZ', '--for', 'take-profit:p3', '--lean', 'bullish', '--why', words.why, '--pattern', 'none clear'];
+  try {
+    await writeJsonAtomic(join(root, 'state/swing-paper/proposal-p3.json'), { id: 'p3', ticker: 'XYZ' });
+    const { written } = (await swing(...save)).out;
+    assert.match(written, /^state\/swing-paper\/take-profit\/p3\/\d{4}-\d{2}-\d{2}-(open|close)\/chart-read\.json$/);
+    const folder = join(root, written, '..');
+    await writeJsonAtomic(join(folder, 'jev-request.json'), { state: { ticker: 'XYZ', asOf: new Date().toISOString(),
+      chartRead: await readJson(join(root, written)) } });
+    assert.match((await swing(...save)).error, /Jev's take-profit request already holds this trade's chart read/);
+    await writeJsonAtomic(join(folder, 'decision.json'), { decision: 'HOLD' });
+    assert.match((await swing(...save)).error, /already made its take-profit decision/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -17,7 +17,8 @@ the chart read from the existing **technical analysis agent** in Grok Bot.
 The label stays decision-support. Jev never picks the contract, exit date,
 invalidation price, size or timing, and never touches Robinhood. Every order still
 needs Mathew's typed `place <TICKER>` to Trading Action (the only approval since
-2026-12-16; before that he also confirmed each order in the Robinhood app).
+2026-12-16; before that he also confirmed each order in the Robinhood app). Since 2026-12-24
+one kind of sale skips it: taking profit at +50%, checked by code.
 
 ## Today (updated 2026-12-03)
 
