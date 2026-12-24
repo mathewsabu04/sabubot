@@ -1,13 +1,13 @@
 /**
  * Builds Jev Label's requests and labels file in code, so the agent no longer reads and
  * copies every post by hand. The request format, the 14-day news window, the question
- * wording, and the 0.6 close-call rule are the ones in grok-bot/jev.md; this only moves
- * the copying into code. Jev Label still sends each request and saves each response.
+ * wording, the 0.6 close-call rule, and the confirmed-news rule are the ones in
+ * grok-bot/jev.md; this only moves the copying into code. Jev Label still sends each request and saves each response.
  */
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { JEV_GATE } from './jev.mjs';
+import { JEV_GATE, confirmingNews } from './jev.mjs';
 import { HOLDING_PERIOD } from './plans.mjs';
 import { LABEL_QUESTION } from './tracker.mjs';
 import { verifiedChartRead } from './chart.mjs';
@@ -107,13 +107,15 @@ export async function buildJevRequests({ root, runId, model }) {
 }
 
 /**
- * Reads every jev/<TICKER>-response.json, applies the 0.6 close-call rule, and writes
- * labels.json. A missing or malformed response stops the whole run; no label is guessed.
+ * Reads every jev/<TICKER>-response.json, applies the 0.6 close-call rule and the confirmed-news
+ * rule, and writes labels.json. A missing or malformed response stops the whole run; no label is
+ * guessed. Running it again keeps the time the labels were first saved, so scores start there.
  */
-export async function buildJevLabels({ root, runId }) {
+export async function buildJevLabels({ root, runId, now = Date.now() }) {
   const runDir = join(root, 'outputs/analysis-runs', runId);
   const report = await readJson(join(runDir, 'analysis-report.json'));
   if (!report || report.run_id !== runId) throw new Error('Analysis report not found or run ID mismatch');
+  const earlier = await readJson(join(runDir, 'jev/labels.json'));
   const labels = [];
   let model = null;
   for (const { ticker } of report.summaries ?? []) {
@@ -129,14 +131,17 @@ export async function buildJevLabels({ root, runId }) {
     const top = Math.max(...LABELS.map(key => answer.probabilities[key]));
     const closeCall = top < JEV_GATE;
     const posts = request.state.approvedPosts ?? [];
+    const confirmedNews = confirmingNews(request.state.signalNotes, answer.choice);
+    const unconfirmed = !closeCall && answer.choice !== 'NO_ACTION' && !confirmedNews.length;
     labels.push({
       ticker, jevChoice: answer.choice, probabilities: answer.probabilities, closeCall,
-      finalLabel: closeCall ? 'NO_ACTION' : answer.choice,
+      unconfirmed, confirmedNews, finalLabel: closeCall || unconfirmed ? 'NO_ACTION' : answer.choice,
       chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
       postsUsed: posts.length, oldestPostAt: posts.map(post => post.publishedAt).sort()[0] ?? null
     });
   }
-  const result = { analysisRunId: runId, model, closeCallLine: JEV_GATE, holdingPeriod: HOLDING_PERIOD,
+  const result = { analysisRunId: runId, labeledAt: earlier ? earlier.labeledAt ?? null : new Date(now).toISOString(),
+    model, closeCallLine: JEV_GATE, holdingPeriod: HOLDING_PERIOD,
     newsWindowDays: NEWS_WINDOW_DAYS, labels };
   result.topPicks = topPicks(result);
   await writeJsonAtomic(join(runDir, 'jev/labels.json'), result);
@@ -145,12 +150,12 @@ export async function buildJevLabels({ root, runId }) {
 
 /**
  * Jev's top picks for a run, best first: the three BUY or SELL tickers (past the close-call
- * line) with the highest probability for their label. Fewer than three are returned as they
+ * line, with confirmed news behind them) with the highest probability for their label. Fewer than three are returned as they
  * are, never filled with a NO_ACTION; a tie for third place is kept, so Mathew picks.
  */
 export function topPicks(labels) {
   const eligible = (labels?.labels ?? [])
-    .filter(entry => (entry.finalLabel === 'BUY' || entry.finalLabel === 'SELL') && entry.closeCall !== true)
+    .filter(entry => (entry.finalLabel === 'BUY' || entry.finalLabel === 'SELL') && entry.closeCall !== true && entry.confirmedNews?.length)
     .map(entry => ({ ticker: entry.ticker, label: entry.finalLabel, probability: Number(entry.probabilities?.[entry.finalLabel]) }))
     .filter(entry => Number.isFinite(entry.probability))
     .sort((a, b) => b.probability - a.probability);

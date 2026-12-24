@@ -67,6 +67,15 @@ export function sessionBefore(date) {
   return day;
 }
 
+/** The NYSE regular session after this YYYY-MM-DD date. */
+export function sessionAfter(date) {
+  let day = date;
+  do {
+    day = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  } while (!isSession(day));
+  return day;
+}
+
 /** The date (Eastern) of the last regular session that had already closed at this moment. */
 export function lastCloseBefore(milliseconds) {
   let { date, minutes } = easternClock(milliseconds);

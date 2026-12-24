@@ -14,6 +14,7 @@ const BASE = 'https://api.nasdaq.com/api';
 const HEADERS = { 'user-agent': 'research-agent/2.0', accept: 'application/json' };
 const TIMEOUT = 10_000;
 const UNKNOWN_SYMBOL = 1001;
+const LOOKUPS_AT_ONCE = 5;
 /** Days a trade must be out before the next report: more than a week. */
 export const EARNINGS_MARGIN_DAYS = 8;
 /** Days after the last report a trade may run when no next date is listed. */
@@ -53,8 +54,22 @@ const number = value => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+/** Runs `work` on every item, a few at a time, keeping order. */
+export async function each(items, work) {
+  const results = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(LOOKUPS_AT_ONCE, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await work(items[index]);
+    }
+  }));
+  return results;
+}
+
 /** One Nasdaq reply's `data`, or null when Nasdaq has no such stock or no record. Anything else throws. */
-async function ask(path, { fetchImpl, retryDelay }) {
+async function ask(path, { fetchImpl, retryDelay, what = 'earnings calendar' }) {
   let failure;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt) await new Promise(done => setTimeout(done, retryDelay));
@@ -70,7 +85,7 @@ async function ask(path, { fetchImpl, retryDelay }) {
       failure = error;
     }
   }
-  throw new Error(`Nasdaq's earnings calendar could not be read (${failure.message})`);
+  throw new Error(`Nasdaq's ${what} could not be read (${failure.message})`);
 }
 
 function readNext(data, ticker) {
@@ -104,10 +119,11 @@ export async function lookUpEarnings(ticker, { fetchImpl = fetch, now = Date.now
   return { ticker, ...readNext(next, ticker), past: readPast(past), checkedAt: new Date(now).toISOString() };
 }
 
-/** Daily closes from Nasdaq, oldest first, for finished days only. Used by the practice log, never for a trade. */
+/** Daily closes from Nasdaq, oldest first, for finished days only. Used to keep score, never for a trade. */
 export async function dailyCloses(ticker, { from, fetchImpl = fetch, now = Date.now(), retryDelay = 500 }) {
   const today = easternDate(now);
-  const data = await ask(`quote/${ticker}/historical?assetclass=stocks&fromdate=${from}&todate=${today}&limit=400`, { fetchImpl, retryDelay });
+  const data = await ask(`quote/${ticker}/historical?assetclass=stocks&fromdate=${from}&todate=${today}&limit=400`,
+    { fetchImpl, retryDelay, what: 'price history' });
   return (data?.tradesTable?.rows ?? []).map(row => ({ date: slashDate(row.date), close: number(row.close) }))
     .filter(bar => bar.date < today && bar.close > 0).sort((a, b) => a.date.localeCompare(b.date));
 }

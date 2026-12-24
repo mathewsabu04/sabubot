@@ -31,7 +31,7 @@ needs Mathew's typed `place <TICKER>` to Trading Action (the only approval since
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
 report, not inside it. `npm run swing -- screen` and `directions` read them: a final
 BUY screens a bull call spread, a final SELL a bear put spread, and NO_ACTION, a missing label, a label from
-another run, or one under the 0.6 gate is refused. Analysis (which already holds the
+another run, one under the 0.6 gate, or one with no confirmed news behind it is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
 It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
 Orders still need Mathew's typed `place <TICKER>`.
@@ -64,7 +64,7 @@ longer applies; shadow mode would compare Jev against later price moves only.
    the chart-read file, and asks one Choice question: "BUY, SELL, or NO_ACTION?",
    with each option described as a situation (see "The Jev question" below). Jev
    returns a probability for each of the three. Code applies the close-call rule
-   to get the final label. All three probabilities, the final label, the Jev
+   and, since 2026-12-23, the confirmed-news rule to get the final label. All three probabilities, the final label, the Jev
    version (pinned, for example `jev-1.13.0`, never `jev-latest`) and the exact
    request payload are saved in the run folder, so any answer can be rerun.
 8. **Done in `grok-bot/jev.md`:** if Jev fails or returns anything malformed, the run stops. No fallback
@@ -213,6 +213,7 @@ replies and refuses a read whose numbers differ, so Jev never sees a retyped num
 | Analysis CLI | optional: move the Jev call into a stage between `signals` and Summary | not built |
 | Summary sub-agent | show Jev's label and probabilities in the report | not built |
 | `src/swing/jev.mjs`, `src/swing-cli.mjs` | turn a Jev label into a call/put direction for the spread screen | built 2026-12-09; spreads 2026-12-13 (`test/swing-jev.test.mjs`) |
+| `src/swing/label-scores.mjs` | weekly score for every label, held-back ones apart | built 2026-12-23 (`test/swing-label-scores.test.mjs`) |
 | `src/swing/review.mjs` (journal) | Jev label, probabilities, close call, chart lean | not built |
 | `test/` | any code-side Jev stage | not built |
 

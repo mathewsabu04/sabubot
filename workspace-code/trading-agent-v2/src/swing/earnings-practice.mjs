@@ -12,7 +12,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { addDays, dailyCloses, daysBetween, lookUpEarnings, shortDay, upcomingReport } from './earnings.mjs';
+import { addDays, dailyCloses, daysBetween, each, lookUpEarnings, shortDay, upcomingReport } from './earnings.mjs';
 import { postsSinceEntry, runTime } from './health.mjs';
 import { easternDate } from './robinhood-raw.mjs';
 
@@ -28,7 +28,6 @@ export const STALE_AFTER_DAYS = 14;
 export const NEW_REPORT_DAYS = 30;
 /** Scored up-or-down calls needed before the hit rate means much. */
 export const ENOUGH_CALLS = 50;
-const LOOKUPS_AT_ONCE = 5;
 const ANSWERS = ['UP', 'DOWN', 'CANT_TELL'];
 
 export const practiceDir = dir => join(dir, 'earnings-practice');
@@ -52,20 +51,6 @@ async function list(path) {
     if (error.code === 'ENOENT') return [];
     throw error;
   }
-}
-
-/** Runs `work` on every item, a few at a time, keeping order. */
-async function each(items, work) {
-  const results = [];
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(LOOKUPS_AT_ONCE, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      results[index] = await work(items[index]);
-    }
-  }));
-  return results;
 }
 
 /** U.S. tickers in recent analysis reports, with the newest company name for each. */

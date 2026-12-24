@@ -86,7 +86,8 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 > **On (since 2026-12-09).** `npm run swing -- screen <analysis-run-id> <ticker> --snapshot <file>`
 > reads `jev/labels.json` for that run: BUY screens **bull call spreads**, SELL screens
 > **bear put spreads** (debit spreads only since 2026-12-13; no single calls or puts),
-> and it refuses NO_ACTION, a missing label, one under the 0.6 gate, or any ticker that
+> and it refuses NO_ACTION, a missing label, one under the 0.6 gate, one with no confirmed
+> news behind it, or any ticker that
 > is not one of Jev's **top three picks** (the BUY or SELL tickers with the highest
 > probability for their label; a tie for third keeps both). Every command that reads market data needs a
 > `--snapshot` built by code from raw Robinhood replies; there is no other data source.
@@ -167,14 +168,24 @@ place orders.
    ```sh
    npm run swing -- jev-request <analysis-run-id>   # one request per ticker: 14-day news, chart read, fixed question
    # Jev Label sends each jev/<TICKER>-request.json and saves jev/<TICKER>-response.json
-   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call rule, labels.json, top picks
+   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call and confirmed-news rules, labels.json, top picks
    ```
+
+   **Confirmed news (since 2026-12-23).** A BUY stands only when at least one bullish
+   signal from the 14-day window is marked confirmed, and a SELL needs a bearish one.
+   Confirmed means the fact came from a primary source (see the confirmed rule in
+   `analysis-agent/subagents/signal.md`), and the signal's strength must be at least 1.
+   Otherwise the final label is NO_ACTION with `unconfirmed: true`, and `jevChoice`
+   keeps what Jev said. `labels.json` lists the backing links in `confirmedNews`. A
+   labels file from before this rule can't be screened until `jev-labels` runs again.
+   Stop reviews on open trades still use Jev's answer as it is.
 
    Jev Label sends you and Analysis the labels and the top picks. Analysis captures
    a Robinhood snapshot for **each of the top three picks**, quoting only strikes
    within 10% of the stock price, and finds a spread for each (the direction comes
    from the label; other tickers are not screened). There can be fewer than three,
-   because only BUY and SELL labels past the 0.6 line count.
+   because only BUY and SELL labels past the 0.6 line with confirmed news behind them
+   count.
    Both commands require that snapshot. The CLI prices each leg's bid, ask, open
    interest, volume, Greeks, and `asOf` from the file. A missing file, or a missing
    or stale quote, is a `BLOCKED` error.
@@ -472,6 +483,16 @@ place orders.
    (`singleOptionProposalsSkipped`), not scored.
    Include `history` for every ticker and both legs of every spread in the journal
    snapshot.
+6. **Weekly label scores.** `npm run swing -- label-scores` (no snapshot needed) scores
+   every label Jev gave, not just the ones that became trades, and rebuilds
+   `state/swing-paper/label-scores.json`. It compares the first market close after the
+   label with the close 2 and 4 weeks later, from Nasdaq's daily prices. BUY is right if
+   the stock rose and SELL if it fell. Labels held back for no confirmed news are scored
+   separately, to show whether that rule helps. NO_ACTION labels show what the stock did
+   and have no right or wrong. The same label on the same stock counts once per 2-week
+   (or 4-week) window. Every tally also shows how often all labeled stocks rose, because
+   a BUY is easy to get right in a rising market. It says "too few to judge" until 50 BUY
+   or SELL calls with confirmed news are scored. Nothing that trades reads these scores.
 
 ### Capturing Robinhood data (raw replies, then code builds the snapshot)
 

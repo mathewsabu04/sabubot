@@ -5,6 +5,7 @@ import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { earningsConflict, legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
 import { earningsFor, withEarnings } from './swing/earnings.mjs';
 import { buildPracticeRequests, practiceResults } from './swing/earnings-practice.mjs';
+import { scoreLabels } from './swing/label-scores.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
@@ -153,7 +154,7 @@ async function main() {
         analysisRunId: id,
         topPicks: top,
         note: top.length ? `Screen every top pick, and only these: ${top.map(item => `${item.ticker} ${item.label} ${item.probability}`).join(', ')}`
-          : labels ? 'No BUY or SELL past the close-call line; nothing to screen' : 'No Jev labels yet; do not screen',
+          : labels ? 'No BUY or SELL past the close-call line with confirmed news behind it; nothing to screen' : 'No Jev labels yet; do not screen',
         tickers: (report.summaries ?? []).map(item => ({
           ticker: item.ticker,
           jev: jev(item.ticker),
@@ -205,8 +206,8 @@ async function main() {
       const summary = (report.summaries ?? []).find(item => item.ticker === ticker);
       if (!summary) throw new Error('Ticker is absent from the analysis report');
       const labels = await requireJson(join(root, 'outputs/analysis-runs', id, 'jev/labels.json'), 'Jev labels not found; run Jev Label first');
-      const { direction } = jevDirection(labels, id, ticker);
-      if (!direction) throw new Error(`No screen for ${ticker}: Jev label is NO_ACTION`);
+      const { direction, reason } = jevDirection(labels, id, ticker);
+      if (!direction) throw new Error(`No screen for ${ticker}: ${reason}`);
       const top = topPicks(labels);
       if (!top.some(pick => pick.ticker === ticker)) {
         throw new Error(`No screen for ${ticker}: only Jev's top ${TOP_PICKS} picks are screened (${top.map(pick => `${pick.ticker} ${pick.label} ${pick.probability}`).join(', ')})`);
@@ -402,8 +403,11 @@ async function main() {
       await writeJsonAtomic(join(dir, 'journal.json'), journal);
       return { written: 'state/swing-paper/journal.json', summary: journal.summary };
     }
+    case 'label-scores':
+      // Record keeping only: what each labeled stock did 2 and 4 weeks later. Needs no snapshot.
+      return scoreLabels({ root, dir });
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, journal, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, record-order, order-status, exit-check, health-request, health, stop-request, stop-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 

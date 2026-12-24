@@ -161,9 +161,11 @@ export async function latestLabel({ root, plan, enteredAt }) {
     if (runId === plan.analysisRunId || !(at > since)) continue;
     const labels = await readJson(join(runsDir, runId, 'jev/labels.json'));
     const entry = labels?.labels?.find(item => item.ticker === plan.ticker);
-    if (entry && (!latest || at > latest.at)) latest = { at, analysisRunId: runId, finalLabel: entry.finalLabel, probabilities: entry.probabilities };
+    if (entry && (!latest || at > latest.at)) latest = { at, analysisRunId: runId, entry };
   }
-  return latest && { analysisRunId: latest.analysisRunId, finalLabel: latest.finalLabel, probabilities: latest.probabilities };
+  if (!latest) return null;
+  const { finalLabel, jevChoice, unconfirmed, probabilities } = latest.entry;
+  return { analysisRunId: latest.analysisRunId, finalLabel, probabilities, ...(unconfirmed === true ? { unconfirmed, jevChoice } : {}) };
 }
 
 // ---- Chart ----
@@ -318,7 +320,13 @@ export function decideHealth({ plan, position, chart, entryLine, news, label, re
   }
 
   if (label?.finalLabel === oppositeLabel) red.push('JEV_FLIPPED');
-  else if (label?.finalLabel === 'NO_ACTION') yellow.push('JEV_NO_ACTION');
+  else if (label?.unconfirmed && label.jevChoice === wantedLabel) {
+    // Held back as a new trade only. Jev still points this trade's way, so it is no warning here.
+    notes.push(`Jev still says ${wantedLabel}, with no confirmed news behind it`);
+  } else if (label?.finalLabel === 'NO_ACTION') {
+    yellow.push('JEV_NO_ACTION');
+    if (label.unconfirmed) notes.push(`Jev said ${oppositeLabel}, but no confirmed news backs it, so it is a warning and not a sale`);
+  }
 
   // Only the entry-day level sells, after three closes past it. Anything less is a warning.
   if (entryLine.crossed) red.push(entryLine.kind === 'support' ? 'SUPPORT_BROKEN' : 'RESISTANCE_BROKEN');
