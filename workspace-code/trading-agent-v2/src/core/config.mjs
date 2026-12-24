@@ -45,9 +45,12 @@ export async function loadConfig({ root = process.cwd(), accountsPath } = {}) {
     if (!source?.id || !source?.name || !source?.index_url) throw new Error('Every website source needs id, name, and index_url');
     if (websiteIds.has(source.id)) throw new Error(`Duplicate website source: ${source.id}`);
     websiteIds.add(source.id);
-    if (!Array.isArray(source.x_accounts) || source.x_accounts.length === 0) throw new Error(`${source.id} needs x_accounts`);
-    if (!Array.isArray(source.include_path_prefixes) || source.include_path_prefixes.length === 0) {
-      throw new Error(`${source.id} needs include_path_prefixes`);
+    if (!Array.isArray(source.x_accounts)) throw new Error(`${source.id} needs x_accounts (it may be empty)`);
+    // A source is read from its feed when it has one, else from the article links on its page.
+    if (source.feed_url) {
+      new URL(source.feed_url);
+    } else if (!Array.isArray(source.include_path_prefixes) || source.include_path_prefixes.length === 0) {
+      throw new Error(`${source.id} needs include_path_prefixes or feed_url`);
     }
     new URL(source.index_url);
     return source;

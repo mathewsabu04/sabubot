@@ -77,6 +77,127 @@
       "x_accounts": ["HuggingFace"],
       "index_url": "https://huggingface.co/blog",
       "include_path_prefixes": ["/blog/"]
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA",
+      "x_accounts": [],
+      "index_url": "https://nvidianews.nvidia.com/news",
+      "feed_url": "https://nvidianews.nvidia.com/cats/press_release.xml",
+      "read_articles": true
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "x_accounts": [],
+      "index_url": "https://ir.aboutamazon.com/",
+      "feed_url": "https://ir.aboutamazon.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "coreweave",
+      "name": "CoreWeave",
+      "x_accounts": [],
+      "index_url": "https://investors.coreweave.com/",
+      "feed_url": "https://investors.coreweave.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "alphabet",
+      "name": "Alphabet",
+      "x_accounts": [],
+      "index_url": "https://abc.xyz/investor/",
+      "feed_url": "https://abc.xyz/rss/pressrelease.aspx"
+    },
+    {
+      "id": "meta",
+      "name": "Meta Platforms",
+      "x_accounts": [],
+      "index_url": "https://investor.atmeta.com/",
+      "feed_url": "https://investor.atmeta.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "x_accounts": [],
+      "index_url": "https://investor.oracle.com/",
+      "feed_url": "https://investor.oracle.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "x_accounts": [],
+      "index_url": "https://news.microsoft.com/source/",
+      "feed_url": "https://news.microsoft.com/source/feed/",
+      "read_articles": true
+    },
+    {
+      "id": "micron",
+      "name": "Micron Technology",
+      "x_accounts": [],
+      "index_url": "https://investors.micron.com/",
+      "feed_url": "https://investors.micron.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "synopsys",
+      "name": "Synopsys",
+      "x_accounts": [],
+      "index_url": "https://investor.synopsys.com/",
+      "feed_url": "https://investor.synopsys.com/rss/pressrelease.aspx"
+    },
+    {
+      "id": "amd",
+      "name": "AMD",
+      "x_accounts": [],
+      "index_url": "https://ir.amd.com/news-events/press-releases",
+      "include_path_prefixes": ["/news-events/press-releases/detail/"]
+    },
+    {
+      "id": "broadcom",
+      "name": "Broadcom",
+      "x_accounts": [],
+      "index_url": "https://investors.broadcom.com/",
+      "feed_url": "https://investors.broadcom.com/rss/news-releases.xml"
+    },
+    {
+      "id": "dell",
+      "name": "Dell Technologies",
+      "x_accounts": [],
+      "index_url": "https://investors.delltechnologies.com/news-events/press-releases",
+      "feed_url": "https://investors.delltechnologies.com/news-events/press-releases/rss"
+    },
+    {
+      "id": "intel",
+      "name": "Intel",
+      "x_accounts": [],
+      "index_url": "https://www.intc.com/news-events/press-releases",
+      "feed_url": "https://www.intc.com/news-events/press-releases/rss"
+    },
+    {
+      "id": "supermicro",
+      "name": "Supermicro",
+      "x_accounts": [],
+      "index_url": "https://www.supermicro.com/en/newsroom/pressreleases",
+      "include_path_prefixes": ["/en/pressreleases/"]
+    },
+    {
+      "id": "applied-digital",
+      "name": "Applied Digital",
+      "x_accounts": [],
+      "index_url": "https://ir.applieddigital.com/news-events/press-releases",
+      "include_path_prefixes": ["/news-events/press-releases/detail/"]
+    },
+    {
+      "id": "nebius",
+      "name": "Nebius",
+      "x_accounts": [],
+      "index_url": "https://nebius.com/newsroom",
+      "include_path_prefixes": ["/newsroom/"]
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare",
+      "x_accounts": [],
+      "index_url": "https://www.cloudflare.com/press/",
+      "include_path_prefixes": ["/press/press-releases/"]
     }
   ]
 }

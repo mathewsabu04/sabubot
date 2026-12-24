@@ -55,6 +55,41 @@ export function extractArticleLinks(html, source) {
   return [...links.values()].slice(0, source.max_items || 30);
 }
 
+/** Plain text from one feed field: CDATA or escaped HTML, tags removed, entities decoded. */
+function feedText(item, tag) {
+  const raw = item.match(new RegExp(`<${tag}\\b[^>]*?(?:/>|>([\\s\\S]*?)</${tag}>)`, 'i'))?.[1] ?? '';
+  const cdata = raw.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/);
+  return stripTags(cdata ? cdata[1] : decodeHtml(raw))
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (match, code) => {
+      const point = /^x/i.test(code) ? parseInt(code.slice(1), 16) : Number(code);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : match;
+    })
+    .replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The items in a company's official RSS feed, newest first as published. Many investor sites build
+ * their page with scripts or refuse automated readers, but publish this feed for them.
+ */
+export function extractFeedItems(xml, source) {
+  const items = new Map();
+  for (const [block] of String(xml).matchAll(/<item\b[\s\S]*?<\/item>/gi)) {
+    const link = feedText(block, 'link');
+    const url = link && normalizeUrl(link, source.feed_url);
+    const title = feedText(block, 'title');
+    if (!url || !title || items.has(url)) continue;
+    const description = feedText(block, 'description');
+    const published = new Date(feedText(block, 'pubDate'));
+    items.set(url, {
+      url, title,
+      // WordPress feeds may carry only this filler instead of a summary.
+      description: /^The post .* appeared first on /.test(description) ? '' : description.slice(0, 500).trim(),
+      published_at: Number.isNaN(published.getTime()) ? null : published.toISOString()
+    });
+  }
+  return [...items.values()].slice(0, source.max_items || 30);
+}
+
 function metaValues(html) {
   const values = new Map();
   for (const match of String(html).matchAll(/<meta\b[^>]*>/gi)) {
@@ -88,6 +123,29 @@ async function fetchText(fetchImpl, url) {
   return response.text();
 }
 
+/** What a source lists now: its feed's items when it has a feed, else the article links on its page. */
+async function listArticles(fetchImpl, source) {
+  if (!source.feed_url) return extractArticleLinks(await fetchText(fetchImpl, source.index_url), source);
+  const items = extractFeedItems(await fetchText(fetchImpl, source.feed_url), source);
+  if (!items.length) throw new Error('the feed has no readable items');
+  return items;
+}
+
+/**
+ * Title, summary, and date of one new article. A feed item already has them, so its article is
+ * opened only for sources with `read_articles`, for the summary; if that fails, the headline stands.
+ */
+async function readArticle(fetchImpl, source, link) {
+  if (!source.feed_url) return extractArticleMetadata(await fetchText(fetchImpl, link.url), link);
+  if (!source.read_articles) return link;
+  try {
+    const { description } = extractArticleMetadata(await fetchText(fetchImpl, link.url), link);
+    return { ...link, description: description || link.description };
+  } catch {
+    return link;
+  }
+}
+
 export function createWebsiteCollector({
   fetchImpl = fetch,
   statePath = resolve('state/website-watermarks.json')
@@ -103,15 +161,13 @@ export function createWebsiteCollector({
 
       for (const source of sources) {
         try {
-          const listing = await fetchText(fetchImpl, source.index_url);
-          const links = extractArticleLinks(listing, source);
+          const links = await listArticles(fetchImpl, source);
           const priorUrls = new Set(priorState[source.id]?.seen_urls || []);
           if (!Object.hasOwn(priorState, source.id)) baselineSources.push(source.id);
           const newLinks = links.filter(link => priorUrls.size > 0 && !priorUrls.has(link.url));
           for (const link of newLinks) {
             try {
-              const page = await fetchText(fetchImpl, link.url);
-              const metadata = extractArticleMetadata(page, link);
+              const metadata = await readArticle(fetchImpl, source, link);
               items.push({
                 id: `web-${createHash('sha256').update(link.url).digest('hex').slice(0, 20)}`,
                 source_id: source.id,

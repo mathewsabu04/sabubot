@@ -43,6 +43,8 @@ succeeds.
 
 The two judgment files are produced by the separate sub-agents described in `research-agent/SKILL.md`. `finalize` writes `approved-posts.json` and `approved-posts.tsv` in the run folder, records reviewed-post history, and advances the website and X watermarks. `--dry-run` writes the same files but changes no history or watermarks; use it only for testing.
 
+Official websites are listed in `config/websites.json`: 11 AI labs and 17 public companies' investor or press pages. A site with a `feed_url` is read from its official RSS feed instead of its page, for sites that build the page with scripts or refuse automated readers. Feed items often carry only a headline; `read_articles` also opens each new article for its summary. A feed that stops returning items shows up in the run's collection errors.
+
 On an account or website's first collection, the system establishes its watermark and exports no historical posts. Later runs collect only newer items. Website and X watermarks advance only after a successful finalization. If the same announcement appears on a website and X, the earliest publication is kept and the other source is recorded as supporting distribution.
 
 ## Analysis workflow

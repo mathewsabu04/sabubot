@@ -249,6 +249,12 @@ Change history:
   stock bought after a jump on news could be sold on its first dip. Those days no longer count.
   The price, the three closes and every other rule are unchanged. Tracker: re-read `tracker.md`
   before the next daily check.
+- **2026-12-23: 17 company pages added** (Mathew approved the list). Research now also checks the
+  official news of Nvidia, Amazon, CoreWeave, Alphabet, Meta, Oracle, Microsoft, Micron, Synopsys,
+  AMD, Broadcom, Dell, Intel, Supermicro, Applied Digital, Nebius and Cloudflare, so their
+  announcements can count as confirmed. No X account or website was removed. The first run with
+  this code only records what those pages already list; new items appear from the next run. If a
+  site refuses Grok's cloud computer, the run's collection errors name it.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
