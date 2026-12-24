@@ -6,7 +6,7 @@ import test from 'node:test';
 import { newsMove, priceMoveFor } from '../src/swing/price-move.mjs';
 import { lastCloseBefore } from '../src/swing/robinhood-raw.mjs';
 import { buildTicket } from '../src/swing/tickets.mjs';
-import { fill, marketBroker, propose, spreadMarket } from './helpers/spread-market.mjs';
+import { CLEAR, fill, marketBroker, propose, spreadMarket } from './helpers/spread-market.mjs';
 
 const history = [
   { date: '2026-11-24', close: 80 }, { date: '2026-11-25', close: 90 }, { date: '2026-11-27', close: 95 }
@@ -67,7 +67,8 @@ test('an entry ticket re-measures the line at its own stock price, and the line 
     const plan = await propose(dir, market);
     const direction = type === 'call' ? 'bullish' : 'bearish';
     const priceMove = move([['1', '2026-11-27T19:00:00Z', direction, 5]], { type });
-    const ticketFor = saved => buildTicket({ dir, broker: marketBroker(market), plan: saved, side: 'buy_to_open', maxDebit: 300, now: market.now });
+    const ticketFor = saved => buildTicket({ dir, broker: marketBroker(market), plan: saved, side: 'buy_to_open', maxDebit: 300,
+      earnings: CLEAR, now: market.now });
 
     // The stock has run 60% past the news: still a ticket, with the bigger number on it.
     market.spot = type === 'call' ? 152 : 38;

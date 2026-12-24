@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { MAX_DAILY_ENTRIES, TICKET_LIFE_MINUTES, approveTickets } from '../src/swing/approvals.mjs';
 import { buildTicket, recordRobinhoodOrder } from '../src/swing/tickets.mjs';
 import { readJson, writeJsonAtomic } from '../src/storage/json-files.mjs';
-import { START, enter, marketBroker, propose, setMark, spreadMarket } from './helpers/spread-market.mjs';
+import { CLEAR, START, enter, marketBroker, propose, setMark, spreadMarket } from './helpers/spread-market.mjs';
 
 const MINUTE = 60_000;
 const ids = result => result.approved.map(item => item.ticketId);
@@ -42,7 +42,7 @@ test('"place XYZ" approves the one real ticket, once, and only then gives the fi
   const approve = approver(dir);
   const market = spreadMarket();
   const plan = await propose(dir, market);
-  const ticket = await buildTicket({ dir, broker: marketBroker(market), plan, side: 'buy_to_open', maxDebit: 300, now: START });
+  const ticket = await buildTicket({ dir, broker: marketBroker(market), plan, side: 'buy_to_open', maxDebit: 300, earnings: CLEAR, now: START });
   assert.equal(ticket.robinhoodPlace, undefined, 'a ticket alone cannot be placed');
   assert.deepEqual(ticket.approval, { mathewTypes: 'place XYZ', before: '12:45 PM ET' });
 
@@ -120,7 +120,7 @@ test('a step-up and a close each need a new approval, and a step-up counts once 
   const approve = approver(dir);
   const market = spreadMarket();
   const plan = await propose(dir, market);
-  const build = (side, retry = false) => buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, retry, now: market.now });
+  const build = (side, retry = false) => buildTicket({ dir, broker: marketBroker(market), plan, side, maxDebit: 300, earnings: CLEAR, retry, now: market.now });
   const first = await build('buy_to_open');
   await approve('place XYZ');
   await recordRobinhoodOrder({ dir, ticket: first, orderId: 'o1' });

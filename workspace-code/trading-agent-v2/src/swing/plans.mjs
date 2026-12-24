@@ -23,8 +23,10 @@ export const CLOSE_MAX_GAP = 0.20;
 export const LONG_STRIKES = 3;
 export const MAX_CANDIDATES = 8;
 // How long a swing trade is meant to be held (Mathew's decision, 2026-12-15; it was 2 to 8 weeks).
-// Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away.
+// Jev's questions use the text; a proposal's exit date may be at most MAX_HOLD_DAYS away. A stock
+// that can't be held MIN_HOLD_DAYS before its earnings gets no trade.
 export const HOLDING_PERIOD = '2 to 4 weeks';
+export const MIN_HOLD_DAYS = 14;
 export const MAX_HOLD_DAYS = 28;
 // The exit check sells a spread with this many days or fewer to expiration, so a proposal's exit
 // date may be no later than this many days before expiration.
@@ -251,7 +253,23 @@ export async function repriceSpread({ broker, screen, long, short, now = Date.no
   return { ...screen, spot, venue: 'robinhood', feed: robinhoodFeed(priced.asOf), candidates: [candidateOf(priced)] };
 }
 
-export function planSpread(screen, { long, short, exitDate, invalidation, earningsDate, earningsUrl }, now = Date.now()) {
+/**
+ * Why earnings rule out a new trade, or null. `earnings` is the window code looked up
+ * (earnings.mjs); a missing one, or one for another stock, rules the trade out too. `from` checks
+ * that the shortest hold fits before earnings, and `exitDate` that this exit date does.
+ */
+export function earningsConflict(earnings, { ticker, from, exitDate }) {
+  if (!earnings || earnings.ticker !== ticker) return `the earnings date for ${ticker} was not checked`;
+  const { latestExit, line } = earnings;
+  if (!latestExit) return line;
+  if (from && latestExit < dateOnly(requireCalendarDate(from) + MIN_HOLD_DAYS * DAY)) {
+    return `${line} That leaves less than the ${MIN_HOLD_DAYS}-day shortest hold`;
+  }
+  if (exitDate && exitDate > latestExit) return `${line} The exit date ${exitDate} is too late`;
+  return null;
+}
+
+export function planSpread(screen, { long, short, exitDate, invalidation, earnings }, now = Date.now()) {
   const selected = selectedSpread(screen, long, short);
   if (now - Date.parse(selected.asOf) > QUOTE_AGE) {
     throw blocked(`Robinhood quotes for this spread are stale (as of ${selected.asOf})`);
@@ -268,11 +286,8 @@ export function planSpread(screen, { long, short, exitDate, invalidation, earnin
       (screen.type === 'call' ? invalidation >= screen.spot : invalidation <= screen.spot)) {
     throw new Error('Choose an underlying invalidation price on the adverse side of the stock quote');
   }
-  if (new URL(earningsUrl).protocol !== 'https:') throw new Error('Use an HTTPS issuer calendar source');
-  if (earningsDate !== 'none') {
-    const earnings = requireCalendarDate(earningsDate);
-    if (earnings >= today && earnings <= exit) throw new Error('PASS: earnings fall within the holding period');
-  }
+  const conflict = earningsConflict(earnings, { ticker: screen.ticker, from: dateOnly(now), exitDate });
+  if (conflict) throw new Error(`PASS: ${conflict}`);
   for (const leg of [selected.long, selected.short]) {
     if (!leg.instrumentId) throw blocked(`the screen has no Robinhood option id for ${leg.contract}`);
   }
@@ -289,6 +304,6 @@ export function planSpread(screen, { long, short, exitDate, invalidation, earnin
     plannedLimit: priced.plannedLimit, maxLimit: priced.maxLimit,
     maxLossBeforeFees: priced.cost, maxValue: priced.maxValue, maxGainBeforeFees: priced.maxGain,
     breakeven: priced.breakeven,
-    exitDate, invalidation, earningsDate, earningsUrl, createdAt: new Date(now).toISOString()
+    exitDate, invalidation, earnings, createdAt: new Date(now).toISOString()
   };
 }
