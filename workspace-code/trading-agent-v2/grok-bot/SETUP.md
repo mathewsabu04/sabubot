@@ -244,6 +244,11 @@ Change history:
   One or two closes past it, or a dip through a newer level, is YELLOW (`PAST_KEY_LEVEL`). The
   count is in the health check's `entryLevel`. The stop review is unchanged. Tracker: re-read
   `tracker.md` before the next daily check.
+- **2026-12-23: the invalidation line counts from the entry day** (Mathew's call). The three
+  closes past the invalidation price could include days before the trade was entered, so a
+  stock bought after a jump on news could be sold on its first dip. Those days no longer count.
+  The price, the three closes and every other rule are unchanged. Tracker: re-read `tracker.md`
+  before the next daily check.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

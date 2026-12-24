@@ -5,7 +5,7 @@ import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
-import { buildTicket, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
+import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
 import { approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
@@ -14,7 +14,7 @@ import { CHART_VERSION, chartFromCapture, chartWords, stopReviewChart, verifiedC
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
 import { REVIEW_AGE, decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
-  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, entryFor, entryLevel, healthDir, healthRecovery, healthRequest,
+  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, entryLevel, healthDir, healthRecovery, healthRequest,
   lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
 } from './swing/health.mjs';
 import { dateOnly } from './swing/plans.mjs';

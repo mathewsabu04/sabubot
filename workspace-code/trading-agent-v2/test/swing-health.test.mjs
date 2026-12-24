@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { buildJournal, exitCheck } from '../src/swing/review.mjs';
 import {
-  LEVEL_CLOSES, chartCheck, chartFromRead, entryFor, entryLevel, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, lastResearchRun, latestLabel, newsCheck, newsFreshness,
+  LEVEL_CLOSES, chartCheck, chartFromRead, entryLevel, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, lastResearchRun, latestLabel, newsCheck, newsFreshness,
   postsSinceEntry, runTime
 } from '../src/swing/health.mjs';
+import { entryFor } from '../src/swing/tickets.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
 import { enter, fill, marketBroker, setMark, spreadMarket } from './helpers/spread-market.mjs';
 

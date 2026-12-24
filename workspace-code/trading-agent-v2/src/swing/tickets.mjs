@@ -24,6 +24,15 @@ const round2 = value => Math.round(value * 100) / 100;
 const maxLimitOf = plan => round2(plan.maxLimit ?? plan.ask);
 const attemptPath = (dir, proposalId, side) => join(dir, `attempt-${proposalId}-${side}.json`);
 
+/** When the trade was entered and the stock price then: from its entry ticket, else its proposal. */
+export const entryFor = async (dir, plan) => {
+  const attempt = await readJson(attemptPath(dir, plan.id, 'buy_to_open'));
+  const ticket = attempt?.ticketId ? await readJson(join(dir, `ticket-${attempt.ticketId}.json`)) : null;
+  return { enteredAt: ticket?.createdAt ?? plan.createdAt, entryPrice: ticket?.stockPrice ?? plan.spot };
+};
+
+export const enteredAtFor = async (dir, plan) => (await entryFor(dir, plan)).enteredAt;
+
 export function requireSpread(plan) {
   if (!isSpreadPlan(plan)) {
     throw new Error('This proposal is a single option from before spreads. Ask Trading Analysis for a new spread proposal');

@@ -376,15 +376,6 @@ export function healthRecovery({ plan, position, mids, today }) {
   return recoveryCheck({ plan, entry: position.entry, spot: position.spot, mids, today });
 }
 
-/** When the trade was entered and the stock price then: from its entry ticket, else its proposal. */
-export const entryFor = async (dir, plan) => {
-  const attempt = await readJson(join(dir, `attempt-${plan.id}-buy_to_open.json`));
-  const ticket = attempt?.ticketId ? await readJson(join(dir, `ticket-${attempt.ticketId}.json`)) : null;
-  return { enteredAt: ticket?.createdAt ?? plan.createdAt, entryPrice: ticket?.stockPrice ?? plan.spot };
-};
-
-export const enteredAtFor = async (dir, plan) => (await entryFor(dir, plan)).enteredAt;
-
 export const companyFor = async (root, plan) => {
   const report = await readJson(join(root, 'outputs/analysis-runs', plan.analysisRunId ?? '', 'analysis-report.json'));
   return report?.summaries?.find(item => item.ticker === plan.ticker)?.company ?? null;

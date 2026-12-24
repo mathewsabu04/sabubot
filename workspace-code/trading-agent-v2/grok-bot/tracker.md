@@ -13,14 +13,14 @@ All percentages are the spread's price: the net entry fill against the spread's 
 | Take profit | up 50% or more | Sell right away. |
 | Stop loss | down 40% or more | One stop review (below). Hold only if every check passes; otherwise sell. |
 | Hard floor | down 60% or more | Sell, no review, even after a hold. |
-| Idea is wrong | the stock finishes past the proposal's invalidation price three market days in a row | Sell, no review. |
+| Idea is wrong | the stock finishes past the proposal's invalidation price three market days in a row, counted from the day the trade was entered | Sell, no review. |
 | Exit date | the proposal's planned exit date arrives | Sell. |
 | Near expiration | 7 days or fewer to expiration | Sell. |
 | Health check red | the daily health check (below) says RED | Sell, even if the trade is up. |
 
 One hold per trade. After a hold, the 40% stop no longer applies to that trade; the hard floor and the other rules still do.
 
-**The invalidation line (Mathew changed it on 2026-12-18).** One touch is not enough: the stock must finish the day past the line (at or below it for a bull call spread, at or above it for a bear put spread) three market days in a row. A day that finishes back on the right side restarts the count. Code counts from the snapshot's daily closes; while the market is open, today's price stands in for today's close, so on the third day the sale can go in before 4:00 PM. Until the count reaches three, the other rules still apply as usual, including the 40% stop review. The exit check shows the count in `invalidationLine` (`closesPast` of `needed`).
+**The invalidation line (Mathew changed it on 2026-12-18).** One touch is not enough: the stock must finish the day past the line (at or below it for a bull call spread, at or above it for a bear put spread) three market days in a row. A day that finishes back on the right side restarts the count. Days before the trade was entered never count (2026-12-23), so this rule can't sell before the third market day of a trade. Code counts from the snapshot's daily closes; while the market is open, today's price stands in for today's close, so on the third day the sale can go in before 4:00 PM. Until the count reaches three, the other rules still apply as usual, including the 40% stop review. The exit check shows the count in `invalidationLine` (`closesPast` of `needed`).
 
 ## Daily check (each market day, start at about 3:00 PM Eastern)
 
