@@ -255,6 +255,11 @@ Change history:
   announcements can count as confirmed. No X account or website was removed. The first run with
   this code only records what those pages already list; new items appear from the next run. If a
   site refuses Grok's cloud computer, the run's collection errors name it.
+- **2026-12-23: four AI-lab sites fixed** (Mathew approved the addresses). Claude, Google DeepMind,
+  Google Gemini and Qwen returned no articles because their blogs moved or can't be read as a
+  page, so Research now reads their official feeds. Claude's record starts fresh under a new ID
+  (`claude-articles`), because all its article addresses changed and 30 old ones would have looked
+  new. The first run with this code only records what the four already list.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

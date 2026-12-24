@@ -16,25 +16,27 @@
       "include_path_prefixes": ["/news/"]
     },
     {
-      "id": "claude",
+      "id": "claude-articles",
       "name": "Claude",
       "x_accounts": ["claudeai"],
-      "index_url": "https://claude.com/blog",
-      "include_path_prefixes": ["/blog/"]
+      "index_url": "https://claude.com/resources/articles",
+      "feed_url": "https://claude.com/resources/articles/rss.xml",
+      "read_articles": true
     },
     {
       "id": "google-deepmind",
       "name": "Google DeepMind",
       "x_accounts": ["GoogleDeepMind"],
-      "index_url": "https://deepmind.google/discover/blog/",
-      "include_path_prefixes": ["/discover/blog/"]
+      "index_url": "https://deepmind.google/blog/",
+      "feed_url": "https://deepmind.google/blog/rss.xml",
+      "read_articles": true
     },
     {
       "id": "gemini",
       "name": "Google Gemini",
       "x_accounts": ["GeminiApp"],
       "index_url": "https://blog.google/products-and-platforms/products/gemini/",
-      "include_path_prefixes": ["/products-and-platforms/products/gemini/"]
+      "feed_url": "https://blog.google/products-and-platforms/products/gemini/rss/"
     },
     {
       "id": "meta-ai",
@@ -61,8 +63,8 @@
       "id": "qwen",
       "name": "Qwen",
       "x_accounts": ["Alibaba_Qwen"],
-      "index_url": "https://qwen.ai/blog",
-      "include_path_prefixes": ["/blog/"]
+      "index_url": "https://qwen.ai/research",
+      "feed_url": "https://qwen.ai/research/rss"
     },
     {
       "id": "kimi",
