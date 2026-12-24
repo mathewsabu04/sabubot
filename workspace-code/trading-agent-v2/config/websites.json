@@ -200,6 +200,194 @@
       "x_accounts": [],
       "index_url": "https://www.cloudflare.com/press/",
       "include_path_prefixes": ["/press/press-releases/"]
+    },
+    {
+      "id": "us-export-rules",
+      "name": "US export rules (Commerce Department, BIS)",
+      "x_accounts": [],
+      "index_url": "https://www.federalregister.gov/agencies/industry-and-security-bureau",
+      "feed_url": "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=industry-and-security-bureau"
+    },
+    {
+      "id": "us-justice-nvidia",
+      "name": "US Justice Department (news naming NVIDIA)",
+      "x_accounts": [],
+      "index_url": "https://www.justice.gov/news/press-releases",
+      "feed_url": "https://www.justice.gov/news/rss?type=press_release&search_api_fulltext=nvidia"
+    },
+    {
+      "id": "eu-digital-rules",
+      "name": "European Commission (digital rules)",
+      "x_accounts": [],
+      "index_url": "https://digital-strategy.ec.europa.eu/en/news",
+      "feed_url": "https://digital-strategy.ec.europa.eu/en/rss.xml"
+    },
+    {
+      "id": "us-ftc",
+      "name": "US Federal Trade Commission",
+      "x_accounts": [],
+      "index_url": "https://www.ftc.gov/news-events/news/press-releases",
+      "feed_url": "https://www.ftc.gov/feeds/press-release.xml"
+    },
+    {
+      "id": "sec-amd",
+      "name": "AMD (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=2488",
+      "ticker": "AMD",
+      "sec_cik": "0000002488"
+    },
+    {
+      "id": "sec-amzn",
+      "name": "Amazon (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1018724",
+      "ticker": "AMZN",
+      "sec_cik": "0001018724"
+    },
+    {
+      "id": "sec-ant",
+      "name": "Anthropic (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=2130357",
+      "ticker": "ANT",
+      "sec_cik": "0002130357"
+    },
+    {
+      "id": "sec-apld",
+      "name": "Applied Digital (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1144879",
+      "ticker": "APLD",
+      "sec_cik": "0001144879"
+    },
+    {
+      "id": "sec-avgo",
+      "name": "Broadcom (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1730168",
+      "ticker": "AVGO",
+      "sec_cik": "0001730168"
+    },
+    {
+      "id": "sec-cbrs",
+      "name": "Cerebras (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=2021728",
+      "ticker": "CBRS",
+      "sec_cik": "0002021728"
+    },
+    {
+      "id": "sec-crwv",
+      "name": "CoreWeave (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1769628",
+      "ticker": "CRWV",
+      "sec_cik": "0001769628"
+    },
+    {
+      "id": "sec-dell",
+      "name": "Dell (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1571996",
+      "ticker": "DELL",
+      "sec_cik": "0001571996"
+    },
+    {
+      "id": "sec-googl",
+      "name": "Alphabet (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1652044",
+      "ticker": "GOOGL",
+      "sec_cik": "0001652044"
+    },
+    {
+      "id": "sec-intc",
+      "name": "Intel (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=50863",
+      "ticker": "INTC",
+      "sec_cik": "0000050863"
+    },
+    {
+      "id": "sec-meta",
+      "name": "Meta (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1326801",
+      "ticker": "META",
+      "sec_cik": "0001326801"
+    },
+    {
+      "id": "sec-ms",
+      "name": "Morgan Stanley (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=895421",
+      "ticker": "MS",
+      "sec_cik": "0000895421"
+    },
+    {
+      "id": "sec-msft",
+      "name": "Microsoft (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=789019",
+      "ticker": "MSFT",
+      "sec_cik": "0000789019"
+    },
+    {
+      "id": "sec-net",
+      "name": "Cloudflare (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1477333",
+      "ticker": "NET",
+      "sec_cik": "0001477333"
+    },
+    {
+      "id": "sec-nvda",
+      "name": "NVIDIA (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1045810",
+      "ticker": "NVDA",
+      "sec_cik": "0001045810"
+    },
+    {
+      "id": "sec-orcl",
+      "name": "Oracle (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1341439",
+      "ticker": "ORCL",
+      "sec_cik": "0001341439"
+    },
+    {
+      "id": "sec-smci",
+      "name": "Supermicro (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1375365",
+      "ticker": "SMCI",
+      "sec_cik": "0001375365"
+    },
+    {
+      "id": "sec-snps",
+      "name": "Synopsys (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=883241",
+      "ticker": "SNPS",
+      "sec_cik": "0000883241"
+    },
+    {
+      "id": "sec-spcx",
+      "name": "SpaceX (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1181412",
+      "ticker": "SPCX",
+      "sec_cik": "0001181412"
+    },
+    {
+      "id": "sec-tsla",
+      "name": "Tesla (SEC filings)",
+      "x_accounts": [],
+      "index_url": "https://www.sec.gov/edgar/browse/?CIK=1318605",
+      "ticker": "TSLA",
+      "sec_cik": "0001318605"
     }
   ]
 }

@@ -279,6 +279,14 @@ Change history:
 - **2026-12-23: every label is scored weekly** (Mathew's call). After the weekly journal, Tracker
   runs `npm run swing -- label-scores` and sends Mathew its lines. It reads api.nasdaq.com, like
   the earnings check. No other agent sees or uses the scores.
+- **2026-12-23: official bad-news sources** (Mathew approved the list). Research now also reads US
+  export rules, US Justice Department news that names NVIDIA, EU digital rules, the FTC, and the
+  SEC filings of 20 followed companies, so bad news can count as confirmed. SEC filings need one
+  new line in the cloud `.env`, added by Mathew: `SEC_CONTACT_EMAIL=...`. The SEC asks automated
+  readers for a contact email; it is sent only to sec.gov. Without it, SEC filings are skipped and
+  the run's collection errors say so. The first run only records what is already listed. TSM,
+  ASML, BABA, BCS, NBIS and SSNLF have no SEC coverage. Website requests also no longer carry this
+  project's name. Research: re-read your rules file and `research-agent/SKILL.md`.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
@@ -367,6 +375,8 @@ accept or say whether Node is installed, so this step is also the test of both.
 
 Ask Research Agent to create `.env` in that folder with two lines, copied from the
 Mac's `.env`: `TYPESAFE_MODEL=...` and `SWING_MAX_DEBIT_USD=...`. Neither is secret.
+Add a third line, `SEC_CONTACT_EMAIL=...`, with the email address the SEC may use to reach
+you about automated reading. Without it, Research skips SEC filings.
 
 The Jev key is secret, and every bot on the shared computer can read a file there.
 Grok's docs say never to put an API key in chat, a shell command, or a file.

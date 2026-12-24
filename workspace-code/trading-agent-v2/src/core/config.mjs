@@ -47,7 +47,10 @@ export async function loadConfig({ root = process.cwd(), accountsPath } = {}) {
     websiteIds.add(source.id);
     if (!Array.isArray(source.x_accounts)) throw new Error(`${source.id} needs x_accounts (it may be empty)`);
     // A source is read from its feed when it has one, else from the article links on its page.
-    if (source.feed_url) {
+    // One with a sec_cik is read from the company's filings with the SEC.
+    if (source.sec_cik) {
+      if (!/^\d{10}$/.test(source.sec_cik) || !/^[A-Z]{1,5}$/.test(source.ticker ?? '')) throw new Error(`${source.id} needs a 10-digit sec_cik and a ticker`);
+    } else if (source.feed_url) {
       new URL(source.feed_url);
     } else if (!Array.isArray(source.include_path_prefixes) || source.include_path_prefixes.length === 0) {
       throw new Error(`${source.id} needs include_path_prefixes or feed_url`);

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
+import { createSecReader, validContact } from './sec-filings.mjs';
 
 const decodeHtml = value => String(value || '')
   .replace(/&nbsp;/gi, ' ')
@@ -116,7 +117,7 @@ export function extractArticleMetadata(html, fallback) {
 
 async function fetchText(fetchImpl, url) {
   const response = await fetchImpl(url, {
-    headers: { 'user-agent': 'sabubot-research-agent/2.0 (+official website monitoring)' },
+    headers: { 'user-agent': 'research-agent/2.0 (+official website monitoring)' },
     signal: AbortSignal.timeout(20_000)
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -148,7 +149,9 @@ async function readArticle(fetchImpl, source, link) {
 
 export function createWebsiteCollector({
   fetchImpl = fetch,
-  statePath = resolve('state/website-watermarks.json')
+  statePath = resolve('state/website-watermarks.json'),
+  secContact = process.env.SEC_CONTACT_EMAIL,
+  secRequestGap
 } = {}) {
   return {
     async collect({ sources }) {
@@ -158,16 +161,24 @@ export function createWebsiteCollector({
       const items = [];
       const baselineSources = [];
       const errors = [];
+      const sec = validContact(secContact) ? createSecReader({ fetchImpl, contact: secContact, gap: secRequestGap }) : null;
+      const skipped = sec ? [] : sources.filter(source => source.sec_cik);
+      if (skipped.length) {
+        errors.push(`SEC filings for ${skipped.length} companies were not read: add SEC_CONTACT_EMAIL=<an email address> to .env. The SEC asks automated readers for one`);
+      }
 
       for (const source of sources) {
+        if (skipped.includes(source)) continue;
         try {
-          const links = await listArticles(fetchImpl, source);
+          const links = source.sec_cik ? await sec.list(source) : await listArticles(fetchImpl, source);
+          const unread = new Set();
           const priorUrls = new Set(priorState[source.id]?.seen_urls || []);
           if (!Object.hasOwn(priorState, source.id)) baselineSources.push(source.id);
           const newLinks = links.filter(link => priorUrls.size > 0 && !priorUrls.has(link.url));
           for (const link of newLinks) {
             try {
-              const metadata = await readArticle(fetchImpl, source, link);
+              const metadata = source.sec_cik ? await sec.read(source, link) : await readArticle(fetchImpl, source, link);
+              if (!metadata) continue; // a routine filing with no news in it
               items.push({
                 id: `web-${createHash('sha256').update(link.url).digest('hex').slice(0, 20)}`,
                 source_id: source.id,
@@ -181,11 +192,13 @@ export function createWebsiteCollector({
               });
             } catch (error) {
               errors.push(`${source.id} article ${link.url}: ${error.message}`);
+              // A filing is too important to lose to one failed request, so the next run tries it again.
+              if (source.sec_cik) unread.add(link.url);
             }
           }
           nextState[source.id] = {
             checked_at: collectedAt,
-            seen_urls: [...new Set([...links.map(link => link.url), ...priorUrls])].slice(0, 500)
+            seen_urls: [...new Set([...links.map(link => link.url), ...priorUrls])].filter(url => !unread.has(url)).slice(0, 500)
           };
         } catch (error) {
           errors.push(`${source.id}: ${error.message}`);
