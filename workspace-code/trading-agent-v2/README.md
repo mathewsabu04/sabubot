@@ -370,16 +370,26 @@ place orders.
    above for a bear put spread). It also reads the newest Jev label from a later analysis run, the loss, and the
    recovery math, and returns:
    - `RED` (sell, even a winner): `THESIS_BROKEN` (0.7 or higher), `JEV_FLIPPED`,
-     `SUPPORT_BROKEN` or `RESISTANCE_BROKEN` (more than 0.5% through the key level), or `WEAK_NO_RECOVERY` (yellow at the last check and now, losing,
-     and the recovery math fails)
+     `SUPPORT_BROKEN` or `RESISTANCE_BROKEN` (three market days in a row finished more
+     than 0.5% past the entry-day level), or `WEAK_NO_RECOVERY` (yellow at the last check
+     and now, losing, and the recovery math fails)
    - `YELLOW` (watch only): `NEWS_UNCLEAR` (0.3 to 0.7), `BAD_NEWS`, `JEV_NO_ACTION`,
-     `DAILY_TREND_AGAINST`, `WEEKLY_TREND_AGAINST`, `NEAR_KEY_LEVEL` (within 1.5%),
+     `DAILY_TREND_AGAINST`, `WEEKLY_TREND_AGAINST`, `PAST_KEY_LEVEL` (one or two closes
+     past the entry-day level, or through today's key level), `NEAR_KEY_LEVEL` (within
+     1.5% of today's key level),
      `RSI_AGAINST` (daily RSI under 40 and falling for a bull call spread, over 60 and
      rising for a bear put spread), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
      `NEWS_NOT_CHECKED`, or `NEWS_STALE` (Research didn't run today or on the last
      weekday, so news since then wasn't looked at; the result's `news.researchLastRan`
      says when it last ran)
    - `GREEN`
+
+   The entry-day level is the nearest support below the stock price at entry for a bull
+   call spread (resistance above it for a bear put spread), from the daily closes before
+   the entry day. It never moves during the trade. Days before the entry don't count, one
+   close back on the right side restarts the count, and today's price stands in for
+   today's close while the market is open. The result's `entryLevel` shows the level and
+   the count. The key level, which moves with the price, only warns.
 
    Results are saved to `state/swing-paper/health/<proposal-id>/<date>.json`. A red result
    makes `exit-check` return `CLOSE` with `HEALTH_RED`.

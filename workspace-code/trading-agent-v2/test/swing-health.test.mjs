@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { buildJournal, exitCheck } from '../src/swing/review.mjs';
 import {
-  chartCheck, chartFromRead, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, lastResearchRun, latestLabel, newsCheck, newsFreshness,
+  LEVEL_CLOSES, chartCheck, chartFromRead, entryFor, entryLevel, keyLevel, latestChartRead, pivotLevels, recentRead, rsi, decideHealth, healthDir, healthQuestions, healthRequest, lastResearchRun, latestLabel, newsCheck, newsFreshness,
   postsSinceEntry, runTime
 } from '../src/swing/health.mjs';
 import { writeJsonAtomic } from '../src/storage/json-files.mjs';
@@ -34,6 +34,7 @@ function bars(today, closes) {
 const rising = Array.from({ length: 160 }, (_, i) => 60 + i * 0.25);
 const key = { kind: 'support', level: 95, broken: false, near: false };
 const green = { daily: { trend: 'with' }, weekly: { trend: 'with' }, rsi: { daily: { value: 55, direction: 'up' } }, key };
+const entryLine = { kind: 'support', level: 95, entryDay: '2026-12-01', closesPast: 0, needed: 3, crossed: false, days: [], notes: [] };
 const position = (pnlPct, extra = {}) => ({ pnlPct, entry: 2, mark: 2 * (1 + pnlPct / 100), spot: 100, ...extra });
 
 test('chart check reads EMA trend, RSI, and support and resistance lines from daily closes', () => {
@@ -81,7 +82,7 @@ test('a recent TA read is used for the chart, with code filling what TA leaves o
   assert.deepEqual(chart.key, { kind: 'support', level: 96, broken: false, near: true });
 
   const now = Date.parse('2026-12-10T20:00:00Z');
-  const health = decideHealth({ plan, position: position(-5), chart, now, news: { status: 'NO_NEWS', posts: 0 },
+  const health = decideHealth({ plan, position: position(-5), chart, entryLine, now, news: { status: 'NO_NEWS', posts: 0 },
     label: null, recovery: null, previous: null });
   assert.deepEqual(health.yellow, ['NEAR_KEY_LEVEL', 'DAILY_TREND_AGAINST', 'RSI_AGAINST']);
   assert.equal(health.color, 'YELLOW');
@@ -100,7 +101,7 @@ test('a recent TA read is used for the chart, with code filling what TA leaves o
 
 test('health truth table: green holds, yellow watches, red sells even when the trade is up', () => {
   const now = Date.parse('2026-12-10T20:00:00Z');
-  const decide = (overrides = {}) => decideHealth({ plan, position: position(5), chart: green, now,
+  const decide = (overrides = {}) => decideHealth({ plan, position: position(5), chart: green, entryLine, now,
     news: { status: 'NO_NEWS', posts: 0 }, label: null, recovery: null, previous: null, ...overrides });
 
   assert.deepEqual([decide().color, decide().action], ['GREEN', 'HOLD']);
@@ -116,7 +117,17 @@ test('health truth table: green holds, yellow watches, red sells even when the t
   const broken = decide({ position: position(30), news: { status: 'CHECKED', posts: 1, thesisBroken: 0.85, badNews: 0.9 } });
   assert.deepEqual([broken.color, broken.red, broken.action], ['RED', ['THESIS_BROKEN'], 'SELL'], 'red sells a winner too');
   assert.deepEqual(decide({ label: { finalLabel: 'SELL' } }).red, ['JEV_FLIPPED']);
-  assert.deepEqual(decide({ chart: { ...green, key: { ...key, broken: true } } }).red, ['SUPPORT_BROKEN']);
+
+  // Support: only three closes past the entry-day level sell. One or two, or a dip through a newer level, watch.
+  const oneDay = decide({ chart: { ...green, key: { ...key, broken: true } }, entryLine: { ...entryLine, closesPast: 1 } });
+  assert.deepEqual([oneDay.color, oneDay.yellow, oneDay.red], ['YELLOW', ['PAST_KEY_LEVEL'], []]);
+  assert.match(oneDay.notes.join(' '), /1 of 3 closes past the entry-day support 95/);
+  assert.deepEqual(decide({ entryLine: { ...entryLine, closesPast: 2 } }).yellow, ['PAST_KEY_LEVEL']);
+  const newerLevel = decide({ chart: { ...green, key: { ...key, broken: true } } });
+  assert.deepEqual([newerLevel.color, newerLevel.yellow], ['YELLOW', ['PAST_KEY_LEVEL']], 'a newer support line never sells');
+  const threeDays = decide({ entryLine: { ...entryLine, closesPast: 3, crossed: true } });
+  assert.deepEqual([threeDays.color, threeDays.red, threeDays.action], ['RED', ['SUPPORT_BROKEN'], 'SELL']);
+  assert.deepEqual(decide({ entryLine: { ...entryLine, kind: 'resistance', closesPast: 3, crossed: true } }).red, ['RESISTANCE_BROKEN']);
   assert.deepEqual(decide({ chart: { ...green, key: { ...key, near: true } } }).yellow, ['NEAR_KEY_LEVEL']);
   assert.deepEqual(decide({ chart: { ...green, rsi: { daily: { value: 35, direction: 'down' } } } }).yellow, ['RSI_AGAINST']);
   assert.equal(decide({ chart: { ...green, rsi: { daily: { value: 35, direction: 'up' } } } }).color, 'GREEN',
@@ -130,6 +141,62 @@ test('health truth table: green holds, yellow watches, red sells even when the t
   const weakButRecoverable = decide({ position: position(-10), recovery: { passes: true }, previous: { color: 'YELLOW' },
     chart: { ...green, daily: { trend: 'against' } } });
   assert.equal(weakButRecoverable.color, 'YELLOW', 'yellow days in a row alone never sell');
+});
+
+test('support rule: the level is fixed at entry, and only three closes in a row more than 0.5% past it sell', () => {
+  assert.equal(LEVEL_CLOSES, 3);
+  // Closes through Tuesday Dec 8 with one low at 96; entered Wednesday Dec 9 at $100, so support is 96.
+  const before = bars('2026-12-09', [...Array.from({ length: 24 }, (_, i) => 92 + i * 0.25), 97, 96, 97, 98, 99, 99.5]);
+  const entry = { enteredAt: '2026-12-09T15:00:00Z', entryPrice: 100 };
+  const later = closes => ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15'].slice(0, closes.length)
+    .map((date, i) => ({ date, close: closes[i] }));
+  const at = (day, spot, closes, extra = {}) => entryLevel({ type: 'call', bars: [...before, ...later(closes)], ...entry,
+    spot, now: Date.parse(`${day}T20:00:00Z`), ...extra });
+
+  const first = at('2026-12-10', 95, [100]);
+  assert.deepEqual([first.level, first.entryDay, first.closesPast, first.crossed], [96, '2026-12-09', 1, false], 'one day below never sells');
+  assert.deepEqual([at('2026-12-11', 95, [100, 95]).closesPast, at('2026-12-11', 95, [100, 95]).crossed], [2, false]);
+  const third = at('2026-12-14', 95, [100, 95, 95]);
+  assert.deepEqual([third.level, third.closesPast, third.crossed], [96, 3, true], 'the level has not moved with the price');
+  assert.deepEqual([at('2026-12-15', 95, [100, 95, 95, 97]).closesPast], [1], 'one close back above restarts the count');
+  assert.equal(at('2026-12-10', 95.6, [100]).closesPast, 0, 'less than 0.5% below still holds');
+  // Rising to new highs and pulling back to a newer, higher support is not a break of the entry-day level.
+  assert.equal(at('2026-12-15', 104, [100, 108, 105, 109]).closesPast, 0);
+
+  // A stock that jumped on news closed below that level just before the entry. Those days never count.
+  const slump = bars('2026-12-09', [...Array.from({ length: 24 }, (_, i) => 92 + i * 0.25), 97, 96, 97, 98, 95, 95, 95]);
+  const jumped = at('2026-12-09', 95, [], { bars: slump });
+  assert.deepEqual([jumped.level, jumped.closesPast, jumped.crossed, jumped.days.length], [96, 1, false, 1]);
+
+  // A bear put spread mirrors it with the resistance above the entry price.
+  const falling = before.map(bar => ({ ...bar, close: 200 - bar.close }));
+  const put = entryLevel({ type: 'put', bars: [...falling, ...later([100, 105, 105])], ...entry, spot: 105, now: Date.parse('2026-12-14T20:00:00Z') });
+  assert.deepEqual([put.kind, put.level, put.closesPast, put.crossed], ['resistance', 104, 3, true]);
+
+  // A newly listed stock with only eight earlier closes still has a support level.
+  assert.equal(at('2026-12-10', 95, [100], { bars: [...before.slice(-8), { date: '2026-12-09', close: 100 }] }).level, 96);
+
+  // Too little history, or a missing close, never sells on a guess.
+  const none = at('2026-12-14', 50, [100, 50, 50], { bars: later([100, 50, 50]) });
+  assert.deepEqual([none.level, none.crossed], [null, false]);
+  assert.match(none.notes[0], /No support level found/);
+  const gap = entryLevel({ type: 'call', bars: [...before, { date: '2026-12-09', close: 100 }, { date: '2026-12-10', close: 95 }], ...entry,
+    spot: 95, now: Date.parse('2026-12-14T20:00:00Z') });
+  assert.deepEqual([gap.closesPast, gap.crossed], [1, false]);
+  assert.match(gap.notes[0], /No daily close for 2026-12-11/);
+});
+
+test('the entry price and time come from the filled entry ticket, or the proposal without one', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'swing-entry-'));
+  try {
+    const live = spreadMarket();
+    live.spot = 101;
+    const { plan: trade } = await enter(dir, live);
+    assert.deepEqual(await entryFor(dir, trade), { enteredAt: new Date(live.now).toISOString(), entryPrice: 101 });
+    assert.deepEqual(await entryFor(dir, { ...trade, id: 'other', spot: 99, createdAt: 'x' }), { enteredAt: 'x', entryPrice: 99 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('news check uses fixed questions and fresh answers; no news since entry needs no Jev call', () => {
@@ -232,7 +299,7 @@ test('news counts as checked only when Research ran today or on the last weekday
     assert.equal(newsFreshness(await lastResearchRun(root), '2026-12-15').fresh, false, 'Friday is too old on Tuesday');
 
     const now = Date.parse('2026-12-14T19:30:00Z');
-    const decide = news => decideHealth({ plan, position: position(5), chart: green, now, news, label: null, recovery: null, previous: null });
+    const decide = news => decideHealth({ plan, position: position(5), chart: green, entryLine, now, news, label: null, recovery: null, previous: null });
     const stale = decide({ status: 'NO_NEWS', posts: 0, researchLastRan: '2026-12-10T21:31:14.974Z', fresh: false });
     assert.deepEqual([stale.color, stale.yellow, stale.red, stale.action], ['YELLOW', ['NEWS_STALE'], [], 'WATCH']);
     assert.match(stale.notes.join(' '), /Research last ran 2026-12-10T21:31:14.974Z; news since then was not checked/);

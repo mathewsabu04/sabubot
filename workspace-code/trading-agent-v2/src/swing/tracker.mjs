@@ -217,8 +217,8 @@ function jevCheck({ plan, request, response, now }) {
  * not `asOf`, which is the last regular-session trade and is Friday's close all weekend). The key
  * level is the nearest support below the read's last close for a bull call spread (resistance
  * above it for a bear put spread), checked against today's fresh stock price (`spot`, from the
- * review's snapshot): it holds unless that price is through it by more than 0.5%, the same rule
- * as the health check.
+ * review's snapshot): it holds unless that price is through it by more than 0.5%. The health
+ * check instead sells only after three closes past the entry-day level.
  */
 function chartCheck({ plan, chart, spot, now }) {
   if (!chart) return { passes: false, reason: 'Chart read file is missing' };

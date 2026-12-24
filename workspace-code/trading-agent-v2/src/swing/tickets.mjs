@@ -143,6 +143,8 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, retry = f
   let limit;
   if (opening) {
     extra.maxLimit = maxLimitOf(plan);
+    // The health check's entry-day support or resistance is measured from this price.
+    extra.stockPrice = stock;
     limit = prior
       ? Math.min(quote.ask, extra.maxLimit, Math.max(ceilCent((prior.limit + quote.ask) / 2), ceilCent(prior.limit + 0.01)))
       : midLimit(quote.bid, quote.ask);
