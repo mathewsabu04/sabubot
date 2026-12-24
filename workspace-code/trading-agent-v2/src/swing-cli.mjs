@@ -14,7 +14,7 @@ import { CHART_VERSION, chartFromCapture, chartWords, stopReviewChart, verifiedC
 import { buildJournal, exitCheck, stopReviewDir } from './swing/review.mjs';
 import { REVIEW_AGE, decideStopReview, freshSpreadQuote, stopReviewRequest } from './swing/tracker.mjs';
 import {
-  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, healthDir, healthRecovery, healthRequest,
+  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, enteredAtFor, entryFor, entryLevel, healthDir, healthRecovery, healthRequest,
   lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
 } from './swing/health.mjs';
 import { dateOnly } from './swing/plans.mjs';
@@ -332,7 +332,7 @@ async function main() {
       if (position?.action !== 'HOLD') {
         throw new Error(`No health check: the exit check says ${position?.action ?? 'this trade is not open'}${position?.reasons?.length ? ` (${position.reasons.join(', ')})` : ''}. Handle that first.`);
       }
-      const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
+      const [{ enteredAt, entryPrice }, company] = await Promise.all([entryFor(dir, plan), companyFor(root, plan)]);
       // Only a TA read whose numbers still match their Robinhood replies is used.
       const rejectedReads = [];
       const accept = candidate => checkedChart(candidate, plan.ticker).then(() => true, error => {
@@ -358,6 +358,7 @@ async function main() {
       if (rejectedReads.length) chart.rejectedReads = rejectedReads;
       const result = decideHealth({
         plan, position, now, label, previous, chart,
+        entryLine: entryLevel({ type: plan.type, bars, enteredAt, entryPrice, spot: position.spot, now }),
         news: { ...newsCheck({ plan, posts, now,
           request: await readJson(join(folder, `${today}-jev-request.json`)),
           response: await readJson(join(folder, `${today}-jev-response.json`)) }), ...newsFreshness(lastRun, today) },

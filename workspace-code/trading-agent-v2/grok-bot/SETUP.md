@@ -237,6 +237,13 @@ Change history:
   exit date less than 7 days before expiration. A stock with only monthly expirations may
   have no date in the window; that pick is a PASS. Analysis: re-read your rules file before
   the next run.
+- **2026-12-23: three closes past support** (Mathew's call). The health check no longer sells
+  the first day a stock slips below support. It sells after three market days in a row more
+  than 0.5% past the entry-day level (support for a bull call spread, resistance for a bear put
+  spread). That level is set at entry and doesn't move, and days before the entry don't count.
+  One or two closes past it, or a dip through a newer level, is YELLOW (`PAST_KEY_LEVEL`). The
+  count is in the health check's `entryLevel`. The stop review is unchanged. Tracker: re-read
+  `tracker.md` before the next daily check.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

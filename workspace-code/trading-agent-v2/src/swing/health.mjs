@@ -11,8 +11,10 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
+import { closesPastLine } from './review.mjs';
+import { easternDate } from './robinhood-raw.mjs';
 import { badNewsQuestion, recoveryCheck } from './tracker.mjs';
-import { ema, keyLevel, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
+import { LEVEL_BREAK, ema, keyLevel, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
 
 const DAY = 86_400_000;
 const REVIEW_AGE = 24 * 3_600_000;
@@ -262,13 +264,38 @@ export function chartFromRead({ type, read, code, bars, spot, today }) {
   };
 }
 
+/** Market days in a row the stock must finish past the entry-day level before the trade sells. */
+export const LEVEL_CLOSES = 3;
+
+/**
+ * The support (bull call spread) or resistance (bear put spread) the trade was entered with, and
+ * how many market days in a row the stock has finished more than 0.5% past it. The level is the
+ * nearest one to the stock price at entry, from the daily closes before the entry day, so it
+ * stays the same for the whole trade. Days before the entry never count: a stock that jumped on
+ * news may have closed below that level just before.
+ */
+export function entryLevel({ type, bars, enteredAt, entryPrice, spot, now }) {
+  const entryDay = easternDate(Date.parse(enteredAt));
+  const kind = type === 'call' ? 'support' : 'resistance';
+  const prior = bars.filter(bar => bar.date < entryDay && Number.isFinite(bar.close)).map(bar => bar.close);
+  const level = Number.isFinite(entryPrice)
+    ? keyLevel({ type, ...levelsFrom([...prior, entryPrice]), reference: entryPrice, spot: entryPrice }).level : null;
+  if (level === null) {
+    return { kind, level, entryDay, closesPast: 0, needed: LEVEL_CLOSES, crossed: false, days: [],
+      notes: [`No ${kind} level found for the entry day, so the ${kind} rule can't sell this trade`] };
+  }
+  const past = price => (type === 'call' ? price < level * (1 - LEVEL_BREAK) : price > level * (1 + LEVEL_BREAK));
+  return { kind, level, entryDay,
+    ...closesPastLine({ past, name: `entry-day ${kind}`, needed: LEVEL_CLOSES, bars, spot, now, from: entryDay }) };
+}
+
 // ---- Decision ----
 
 /**
  * The health truth table. Red when the reason for the trade looks broken; yellow when
  * something is weakening; green otherwise. Red sells, even a trade that is up.
  */
-export function decideHealth({ plan, position, chart, news, label, recovery, previous, now }) {
+export function decideHealth({ plan, position, chart, entryLine, news, label, recovery, previous, now }) {
   const red = [];
   const yellow = [];
   const notes = [];
@@ -293,8 +320,14 @@ export function decideHealth({ plan, position, chart, news, label, recovery, pre
   if (label?.finalLabel === oppositeLabel) red.push('JEV_FLIPPED');
   else if (label?.finalLabel === 'NO_ACTION') yellow.push('JEV_NO_ACTION');
 
-  if (chart.key.broken === true) red.push(chart.key.kind === 'support' ? 'SUPPORT_BROKEN' : 'RESISTANCE_BROKEN');
+  // Only the entry-day level sells, after three closes past it. Anything less is a warning.
+  if (entryLine.crossed) red.push(entryLine.kind === 'support' ? 'SUPPORT_BROKEN' : 'RESISTANCE_BROKEN');
+  else if (entryLine.closesPast > 0 || chart.key.broken === true) yellow.push('PAST_KEY_LEVEL');
   else if (chart.key.near === true) yellow.push('NEAR_KEY_LEVEL');
+  if (entryLine.closesPast > 0) {
+    notes.push(`${entryLine.closesPast} of ${entryLine.needed} closes past the entry-day ${entryLine.kind} ${entryLine.level}`);
+  }
+  notes.push(...entryLine.notes);
   if (chart.daily.trend === 'against') yellow.push('DAILY_TREND_AGAINST');
   if (chart.weekly.trend === 'against') yellow.push('WEEKLY_TREND_AGAINST');
   const dailyRsi = chart.rsi?.daily;
@@ -321,7 +354,10 @@ export function decideHealth({ plan, position, chart, news, label, recovery, pre
     date: dateOnly(now), checkedAt: new Date(now).toISOString(), color, red, yellow,
     pnlPct: position.pnlPct, entry: position.entry, mark: position.mark, spot: position.spot,
     daysToExit: Math.round((Date.parse(`${plan.exitDate}T00:00:00Z`) - Date.parse(`${dateOnly(now)}T00:00:00Z`)) / DAY),
-    news, label: label ? { ...label, wanted: wantedLabel } : null, chart, recovery: recovery ?? null,
+    news, label: label ? { ...label, wanted: wantedLabel } : null, chart,
+    entryLevel: { kind: entryLine.kind, level: entryLine.level, entryDay: entryLine.entryDay,
+      closesPast: entryLine.closesPast, needed: entryLine.needed, days: entryLine.days },
+    recovery: recovery ?? null,
     previousColor: previous?.color ?? null, notes,
     action: color === 'RED' ? 'SELL' : color === 'YELLOW' ? 'WATCH' : 'HOLD'
   };
@@ -340,11 +376,14 @@ export function healthRecovery({ plan, position, mids, today }) {
   return recoveryCheck({ plan, entry: position.entry, spot: position.spot, mids, today });
 }
 
-export const enteredAtFor = async (dir, plan) => {
+/** When the trade was entered and the stock price then: from its entry ticket, else its proposal. */
+export const entryFor = async (dir, plan) => {
   const attempt = await readJson(join(dir, `attempt-${plan.id}-buy_to_open.json`));
   const ticket = attempt?.ticketId ? await readJson(join(dir, `ticket-${attempt.ticketId}.json`)) : null;
-  return ticket?.createdAt ?? plan.createdAt;
+  return { enteredAt: ticket?.createdAt ?? plan.createdAt, entryPrice: ticket?.stockPrice ?? plan.spot };
 };
+
+export const enteredAtFor = async (dir, plan) => (await entryFor(dir, plan)).enteredAt;
 
 export const companyFor = async (root, plan) => {
   const report = await readJson(join(root, 'outputs/analysis-runs', plan.analysisRunId ?? '', 'analysis-report.json'));

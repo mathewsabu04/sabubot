@@ -65,15 +65,14 @@ const contractsOf = plan => ({ long: plan.legs.long.contract, short: plan.legs.s
 export const INVALIDATION_CLOSES = 3;
 
 /**
- * Counts the market days in a row, back from the latest, that the stock finished past the
- * proposal's invalidation line: at or below it for a bull call spread, at or above it for a bear
- * put spread. Finished sessions use their daily close from the price history. While the market is
- * open, today's price stands in for today's close, because the daily check runs near 3:00 PM so a
- * sale can go in before 4:00 PM. One day back on the right side of the line restarts the count. A
- * missing close stops the count, with a note, so the line is never crossed on a guess.
+ * Counts the market days in a row, back from the latest, that the stock finished past a line
+ * (`past` says whether a price is). Finished sessions use their daily close from the price
+ * history. While the market is open, today's price stands in for today's close, because the daily
+ * check runs near 3:00 PM so a sale can go in before 4:00 PM. One day back on the right side of
+ * the line restarts the count. A missing close stops the count, with a note, so the line is never
+ * crossed on a guess. With `from` (YYYY-MM-DD), days before it are never counted.
  */
-export function invalidationLine({ plan, bars, spot, now }) {
-  const past = price => (plan.type === 'call' ? price <= plan.invalidation : price >= plan.invalidation);
+export function closesPastLine({ past, name, needed, bars, spot, now, from = null }) {
   const lastClose = lastCloseBefore(now);
   const closes = new Map(bars.filter(bar => bar.date <= lastClose && Number.isFinite(bar.close))
     .map(bar => [bar.date, bar.close]));
@@ -81,28 +80,35 @@ export function invalidationLine({ plan, bars, spot, now }) {
   const notes = [];
   let closesPast = 0;
   let restarted = false;
-  const count = (date, price, from) => {
+  const count = (date, price, source) => {
     const isPast = past(price);
-    days.push({ date, price, from, past: isPast });
+    days.push({ date, price, from: source, past: isPast });
     if (isPast) closesPast += 1;
     else restarted = true;
   };
   if (marketOpenAt(now)) {
-    if (spot === null) notes.push("Today isn't counted toward the invalidation line, only finished closes");
+    if (spot === null) notes.push(`Today isn't counted toward the ${name}, only finished closes`);
     else count(easternDate(now), spot, 'price now');
   }
-  for (let date = lastClose; !restarted && closesPast < INVALIDATION_CLOSES; date = sessionBefore(date)) {
+  for (let date = lastClose; !restarted && closesPast < needed && (!from || date >= from); date = sessionBefore(date)) {
     const close = closes.get(date);
     if (close === undefined) {
-      notes.push(`No daily close for ${date} in the price history, so closes past the invalidation line were counted only after it; capture get_equity_historicals again`);
+      notes.push(`No daily close for ${date} in the price history, so closes past the ${name} were counted only after it; capture get_equity_historicals again`);
       break;
     }
     count(date, close, 'close');
   }
-  return {
-    price: plan.invalidation, closesPast, needed: INVALIDATION_CLOSES,
-    crossed: closesPast >= INVALIDATION_CLOSES, days, notes
-  };
+  return { closesPast, needed, crossed: closesPast >= needed, days, notes };
+}
+
+/**
+ * Closes in a row past the proposal's invalidation line: at or below it for a bull call spread,
+ * at or above it for a bear put spread.
+ */
+export function invalidationLine({ plan, bars, spot, now }) {
+  const past = price => (plan.type === 'call' ? price <= plan.invalidation : price >= plan.invalidation);
+  return { price: plan.invalidation,
+    ...closesPastLine({ past, name: 'invalidation line', needed: INVALIDATION_CLOSES, bars, spot, now }) };
 }
 
 /**
