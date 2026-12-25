@@ -301,6 +301,10 @@ Change history:
   other sale still needs your message. News also now counts as fresh across a market holiday, not
   only a weekend. Set up the three scheduled runs in section 4. Tracker, Action, TA Agent, Jev
   Label and Orchestra: re-read your rules files.
+- **2026-12-25: Supermicro's SEC filings are read** (Mathew's call). Its 8-Ks leave no space after
+  the item number ("Item 5.02Departure of Directors"), so Research skipped every one without an
+  error. Filings already listed before this code is loaded are not read again. No rules file
+  changed, so no agent has to re-read anything.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
