@@ -30,6 +30,16 @@ test('an 8-K gives its news in the company\'s own words, without the form\'s hea
   assert.ok(country.endsWith('...'), 'the full stop in U.S. does not end a sentence');
 });
 
+test('an 8-K is read when its item number runs straight into the heading, as Supermicro writes it', () => {
+  const joined = currentReport(eightK(`Item 5.02${OFFICERS}`, RESIGNED, 'Item 8.01Other Events', 'On December 1, 2026, XYZ said a regulator has opened an investigation into its exports.'));
+  assert.deepEqual(joined.labels, ['executive or director change', 'other news']);
+  assert.ok(joined.text.startsWith(RESIGNED));
+  assert.match(joined.text, /opened an investigation/);
+  // Routine items are still skipped, and a longer number is not an item.
+  assert.equal(currentReport(eightK('Item 8.01Other Events', 'On December 9, 2026, the Board of XYZ declared a quarterly cash dividend of $0.72 per share on its common stock.')), null);
+  assert.equal(currentReport(eightK('Item 5.021 Other matters', RESIGNED)), null);
+});
+
 test('routine 8-Ks are skipped: votes, bylaws, results pointers, dividends, credit lines, and cross-references', () => {
   const skipped = [
     ['Item 5.07 Submission of Matters to a Vote', 'Holders elected each of the ten nominees to the board of directors at the annual meeting held this week.'],

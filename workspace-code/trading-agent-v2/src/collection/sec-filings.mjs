@@ -80,8 +80,9 @@ export function currentReport(html) {
   const whole = filingText(html);
   const text = whole.slice(0, [...whole.matchAll(/\n\s*SIGNATURES?\b/gi)].at(-1)?.index);
   const found = new Map();
-  for (const section of text.split(/\n(?=\s*Item\s+\d\.\d\d\b)/i)) {
-    const [heading, item] = section.match(/^\s*Item\s+(\d\.\d\d)\b[.:\s]*/i) ?? [];
+  // Some companies leave no space after the number: "Item 5.02Departure of Directors".
+  for (const section of text.split(/\n(?=\s*Item\s+\d\.\d\d(?!\d))/i)) {
+    const [heading, item] = section.match(/^\s*Item\s+(\d\.\d\d)(?!\d)[.:\s]*/i) ?? [];
     if (!ITEMS[item]) continue;
     const body = flat(section.slice(heading.length)
       .replace(new RegExp(`^[\\s\\S]{0,260}?${ITEMS[item][1].replace(/ /g, '\\s+')}s?[.:\\s]*`, 'i'), '')
