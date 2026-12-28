@@ -507,6 +507,26 @@ place orders.
    each close to Action, which uses `ticket <proposal-id> close --snapshot <file>` and
    the same review, `close <TICKER>`, place, and `record-order` path.
 
+   **The day-3 chart read** (2026-12-28). `THESIS_INVALIDATED` still sells. For a trade it
+   flags, this adds what the chart says, so you can decide whether to type `close <TICKER>`:
+
+   ```sh
+   # TA Agent saves its read first: npm run swing -- chart <capture-id> <TICKER> --for health:<proposal-id> ...
+   npm run swing -- day-three <proposal-id> --snapshot <snapshot.json>
+   ```
+
+   It uses TA Agent's read if it was made from today's prices and matches its raw replies;
+   otherwise code reads the chart from the snapshot. `verdict` is `TURNED` when the daily 9/20
+   EMA is against the trade. It is `AGREES` when that EMA, the weekly 9/20 EMA, daily RSI
+   (under 50 for a bear put spread, over 50 for a bull call spread), the next key level, and
+   TA's swing lean all back the trade. Anything between is `MIXED`. It never changes the exit
+   check's action. Each day's record is saved in `state/swing-paper/day-three/<proposal-id>/`.
+
+   The journal scores the first flagged day: the spread's return that day against keeping
+   the trade until its stop (-40%, or -60% after a stop hold), +50%, or the planned exit
+   date, on daily closes. Without option prices up to the exit date, it goes by the stock's
+   move and says so. A day when another rule also said sell isn't scored.
+
 5. **Trade journal.** `npm run swing -- journal --snapshot <file>` rebuilds
    `state/swing-paper/journal.json` from every screen, proposal, and recorded
    order. Proposals are scored at their planned exit date (stock move, whether
@@ -514,7 +534,7 @@ place orders.
    hypothetical fill at the planned limit), with any stop-review decision and whether
    a hold ended better than the loss at the review, whether holding past +50% ended better
    than the gain at the first hold, and for trades the health check sold,
-   the spread's value at the planned exit date and whether selling early beat holding.
+   the spread's value at the planned exit date and whether selling early beat holding. `dayThree` compares selling on day 3 with keeping.
    A spread is marked as long close minus short close on the latest day both legs
    have a close. Screens, including PASS results, are scored by the stock's move over
    the next 14 days against the screen's direction (up for a bull call spread, down

@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
+import { dayThreeDir, dayThreeOutcome, dayThreeTally } from './day-three.mjs';
 import { NEAR_EXPIRATION_DAYS, dateOnly, isSpreadPlan, legContracts, underlyingPrice } from './plans.mjs';
 import { checkSlot, easternDate, lastCloseBefore, marketOpenAt, sessionBefore } from './robinhood-raw.mjs';
 import { endedUnfilled, entryFor, heldQuantity } from './tickets.mjs';
@@ -260,21 +261,16 @@ async function safeHistory(broker, symbol, start) {
   }
 }
 
-/**
- * The spread's closing value on the latest day on or before `date` that has a close for both
- * legs: long close minus short close.
- */
-async function spreadMark(broker, plan, from, date) {
+/** The spread's closing value on each day from `from` to `date` that has a close for both legs: long close minus short close. */
+async function spreadMarks(broker, plan, from, date) {
   const [longBars, shortBars] = await Promise.all(legContracts(plan).map(contract => safeHistory(broker, contract, from)));
   const shortByDate = new Map(shortBars.filter(bar => Number.isFinite(bar.close)).map(bar => [bar.date, bar.close]));
-  let found = null;
-  for (const bar of longBars) {
-    if (bar.date <= date && Number.isFinite(bar.close) && shortByDate.has(bar.date)) {
-      found = { date: bar.date, close: round(bar.close - shortByDate.get(bar.date), 4) };
-    }
-  }
-  return found;
+  return longBars.filter(bar => bar.date <= date && Number.isFinite(bar.close) && shortByDate.has(bar.date))
+    .map(bar => ({ date: bar.date, close: round(bar.close - shortByDate.get(bar.date), 4) }));
 }
+
+/** The latest of those closing values, or null. */
+const spreadMark = async (...args) => (await spreadMarks(...args)).at(-1) ?? null;
 
 /** Stock move from the close on `from` to the close on `to` (or the latest close if `to` has not arrived). */
 async function stockMove(broker, ticker, from, to, today) {
@@ -324,8 +320,20 @@ async function proposalEntry({ dir, broker, plan, sides, today }) {
     stock, thesisHeld: agrees(plan.type, stock?.changePct), spread,
     stopReview: await stopReviewOutcome(dir, plan.id, spread, entryFill !== null && exitFill !== null),
     takeProfitReview: await takeProfitOutcome(dir, plan.id, spread, entryFill !== null && exitFill !== null),
-    earlyExit: await earlyExitOutcome({ dir, broker, plan, spread, closed: entryFill !== null && exitFill !== null, today })
+    earlyExit: await earlyExitOutcome({ dir, broker, plan, spread, closed: entryFill !== null && exitFill !== null, today }),
+    dayThree: await dayThreeResult({ dir, broker, plan, today })
   };
+}
+
+/** The first day the three-close rule flagged this trade, scored: selling that day against keeping it. */
+async function dayThreeResult({ dir, broker, plan, today }) {
+  const folder = dayThreeDir(dir, plan.id);
+  const [first] = await listFiles(folder, /^\d{4}-\d{2}-\d{2}\.json$/);
+  if (!first) return null;
+  const record = await readJson(join(folder, first));
+  const [marks, stock] = await Promise.all([
+    spreadMarks(broker, plan, record.date, plan.exitDate), safeHistory(broker, plan.ticker, record.date)]);
+  return dayThreeOutcome({ record, plan, marks, stockClose: closeOnOrBefore(stock, plan.exitDate), today });
 }
 
 /**
@@ -417,6 +425,7 @@ function summarize(entries, legacy) {
       count: proposals.filter(entry => entry.earlyExit).length,
       helped: rate(proposals.filter(entry => entry.earlyExit).map(entry => entry.earlyExit.earlyExitHelped))
     },
+    dayThree: dayThreeTally(proposals.map(entry => entry.dayThree)),
     screens: entries.filter(entry => entry.kind === 'screen').length,
     passedScreensDirectionHeld: rate(screens.filter(entry => entry.status === 'PASS').map(entry => entry.directionHeld)),
     ...(legacy ? { singleOptionProposalsSkipped: legacy } : {}),

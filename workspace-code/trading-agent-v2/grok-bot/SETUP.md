@@ -309,6 +309,11 @@ Change history:
   a color (red, yellow, or green), EXIT or STAY, and why in a sentence or two. The open check
   sends one line with gains and losses, since colors come from the close check's health check.
   The rules for selling did not change. Tracker: re-read `tracker.md`.
+- **2026-12-28: the chart is shown on day 3** (Mathew's call). Three closes past the invalidation
+  price still means EXIT, and the close still goes to Action. The Tracker now adds one sentence on
+  whether the chart still backs the trade (9/20 EMA, RSI, key level, TA Agent's lean), from the new
+  `day-three` command, so Mathew can decide. The weekly journal scores selling that day against
+  keeping the trade. Tracker and TA Agent: re-read your rules files.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
