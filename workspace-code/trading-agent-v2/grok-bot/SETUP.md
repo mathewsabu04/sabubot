@@ -305,6 +305,10 @@ Change history:
   the item number ("Item 5.02Departure of Directors"), so Research skipped every one without an
   error. Filings already listed before this code is loaded are not read again. No rules file
   changed, so no agent has to re-read anything.
+- **2026-12-28: short Tracker updates** (Mathew's call). Each check now sends one line per trade:
+  a color (red, yellow, or green), EXIT or STAY, and why in a sentence or two. The open check
+  sends one line with gains and losses, since colors come from the close check's health check.
+  The rules for selling did not change. Tracker: re-read `tracker.md`.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
