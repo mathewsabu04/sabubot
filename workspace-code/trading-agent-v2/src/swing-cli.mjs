@@ -15,6 +15,7 @@ import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, checkSlot, checkTimes, verifiedSnapshot } from './swing/robinhood-raw.mjs';
 import { CHART_VERSION, chartFromCapture, chartWords, reviewChart, verifiedChartRead } from './swing/chart.mjs';
 import { buildJournal, exitCheck, stopReviewDir, takeProfitDir } from './swing/review.mjs';
+import { dayThreeDir, dayThreeRecord } from './swing/day-three.mjs';
 import { REVIEW_AGE, decideStopReview, decideTakeProfitReview, freshSpreadQuote, reviewRequest } from './swing/tracker.mjs';
 import {
   HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, entryLevel, healthDir, healthRecovery, healthRequest,
@@ -441,6 +442,28 @@ async function main() {
         ? `Send Action Agent: close ${plan.id} (health check RED: ${result.red.join(', ')}).`
         : result.color === 'YELLOW' ? 'No order. Tell Mathew why it is yellow; ask TA Agent for a full chart read.' : 'No order.' };
     }
+    case 'day-three': {
+      // Three closes past the invalidation line still sell. This only adds what the chart says, and saves it for the journal.
+      const plan = requireSpread(await loadPlan(id));
+      const now = Date.now();
+      const today = dateOnly(now);
+      const activeBroker = await broker();
+      const [check, history, read] = await Promise.all([
+        exitCheck({ dir, broker: activeBroker, now }),
+        activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
+        // Only a TA read made from today's prices whose numbers still match Robinhood's replies; otherwise code reads the chart.
+        latestChartRead({ root, dir, plan, accept: async candidate => dateOnly(Date.parse(candidate.asOf)) === today &&
+          checkedChart(candidate, plan.ticker).then(() => true, () => false) })
+      ]);
+      const position = check.positions.find(item => item.proposalId === plan.id);
+      const bars = [...history].sort((a, b) => a.date.localeCompare(b.date));
+      const code = chartCheck({ type: plan.type, bars, spot: position?.spot ?? null, today });
+      const chart = read ? chartFromRead({ type: plan.type, read, code, bars, spot: position?.spot ?? null, today }) : code;
+      const pattern = read?.pattern && !/^none\b/i.test(read.pattern) ? read.pattern : null;
+      const record = dayThreeRecord({ plan, position, chart, pattern, now });
+      await writeJsonAtomic(join(dayThreeDir(dir, plan.id), `${today}.json`), record);
+      return { ...record, next: `Still EXIT. Put line in the update, copied exactly. Mathew decides with close ${plan.ticker}.` };
+    }
     case 'journal': {
       const journal = await buildJournal({ dir, broker: await broker() });
       await writeJsonAtomic(join(dir, 'journal.json'), journal);
@@ -450,7 +473,7 @@ async function main() {
       // Record keeping only: what each labeled stock did 2 and 4 weeks later. Needs no snapshot.
       return scoreLabels({ root, dir });
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-profit, record-order, order-status, check-time, exit-check, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-profit, record-order, order-status, check-time, exit-check, day-three, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 
