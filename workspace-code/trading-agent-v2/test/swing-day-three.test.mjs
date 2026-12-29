@@ -123,10 +123,11 @@ test('the day-three command adds the chart to an EXIT, changes no action, and th
   await assert.rejects(command('day-three', plan.id, '--snapshot', early), /doesn't show three closes past the invalidation line for XYZ/);
   assert.ok(!await readJson(join(dayThreeDir(dir, plan.id), '2026-12-02.json')));
 
-  const result = await command('day-three', plan.id, '--snapshot', await capture('third', closes));
+  const third = await capture('third', closes);
+  const result = await command('day-three', plan.id, '--snapshot', third);
   assert.deepEqual([result.verdict, result.pnlPct, result.counts, result.stopPct, result.chart.source], ['AGREES', -15, true, -40, 'code']);
   assert.match(result.line, /^Chart still says down: 9 EMA under the 20, RSI \d+, resistance [\d.]+ holding\.$/);
-  assert.match(result.next, /^Still EXIT\./);
+  assert.match(result.next, /^Still EXIT, and the sale does not wait/);
   const { next, ...saved } = result;
   assert.deepEqual(await readJson(join(dayThreeDir(dir, plan.id), '2026-12-02.json')), saved);
 
@@ -144,6 +145,13 @@ test('the day-three command adds the chart to an EXIT, changes no action, and th
   assert.deepEqual([entry.dayThree.date, entry.dayThree.soldReturnPct, entry.dayThree.keptReturnPct, entry.dayThree.better], ['2026-12-02', -15, 25, 'keep']);
   assert.equal(journal.summary.dayThree.line,
     'Day-3 flags: 1 scored, 0 waiting. Chart still agreed: selling was better 0 of 1, keeping 1 of 1. Too few to judge yet.');
+
+  // The sale goes in on its own, and the chart read still works when it comes back after the order.
+  const sale = await command('ticket', plan.id, 'close', '--snapshot', third);
+  const approved = await command('approve-sale', sale.id, '--snapshot', third);
+  assert.deepEqual([approved.reasons, approved.approved[0].robinhoodPlace.ref_id], [['THESIS_INVALIDATED'], sale.id]);
+  await command('record-order', sale.id, 'order-2');
+  assert.equal((await command('day-three', plan.id, '--snapshot', third)).line, result.line);
 }));
 
 test('a record needs fresh prices, and is not scored when another rule also said sell', () => {

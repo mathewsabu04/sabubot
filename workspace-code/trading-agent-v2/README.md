@@ -11,8 +11,8 @@ Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agen
 (`grok-bot/jev.md`, `docs/jev-plan.md`). It saves its labels next to the report in
 `jev/labels.json` and needs a TypeSafe API key before it can run. The options swing
 workflow below takes its direction from that file: a final BUY screens calls, a final
-SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP, and no order is placed
-until Mathew types `place <TICKER>` in chat.
+SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP. No trade is opened
+until Mathew types `place <TICKER>` in chat; his selling rules close trades on their own.
 
 Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
 in the run folders. The agents run through the Claude Code skills or
@@ -126,7 +126,8 @@ place orders.
    can trade only that account's funds.
 3. In the Robinhood app: MCP account tab → your agent → Agent Settings → Safety
    Controls → **Trade approvals**. With it **off**, an order goes in as soon as you
-   type `place <TICKER>` in chat. With it on, you also confirm each order in the app.
+   type `place <TICKER>` in chat, or as soon as a selling rule is hit. With it on, you
+   also confirm each order in the app, sales included.
    Read `grok-bot/SETUP.md` section 2 before turning it off: it is the only check a
    bot can't skip.
 4. Add `SWING_MAX_DEBIT_USD=<per-trade cap>` to the ignored `.env`.
@@ -283,7 +284,8 @@ place orders.
    `market_hours: "regular_hours"`. Action sends you every ticket with Robinhood's
    review, what to type, and by when (the ticket's `approval` field).
 
-   **Your message approves the order.** Only a take-profit sale goes in without one (step 4).
+   **Your message approves the order.** Only a sale that one of your selling rules asks for
+   goes in without one (step 4).
    Type one of these to Action:
 
    | You type | What happens |
@@ -291,7 +293,7 @@ place orders.
    | `place NVDA` | Opens the NVDA trade it just showed you |
    | `place NVDA and SNPS` | Opens those two |
    | `place all` | Opens every trade it just showed you |
-   | `close NVDA` | Sells the NVDA trade you hold |
+   | `close NVDA` | Sells the NVDA trade you hold, when no selling rule has |
 
    Action passes your words to `approve`, and code (`src/swing/approvals.mjs`) decides
    which tickets they mean. Each stock must match exactly one ticket that is under
@@ -300,7 +302,7 @@ place orders.
    counts; closes are never blocked). The market must be open. If any check fails,
    nothing is approved. The result's `robinhoodPlace` is the reviewed order plus
    `ref_id` (the ticket ID), so Robinhood refuses a second order from the same ticket.
-   Only `approve` and `approve-profit` return those fields. Each approval is saved as
+   Only `approve` and `approve-sale` return those fields. Each approval is saved as
    `state/swing-paper/approval-<ticket-id>.json`. These limits are in our code and the
    agents' rules, not at Robinhood.
 
@@ -468,17 +470,21 @@ place orders.
    going on its other exits: there is no give-back line. Files live in
    `state/swing-paper/take-profit/<proposal-id>/<date>-<open|close>/`.
 
-   Action sells a take-profit trade without a message from you:
+   **Selling rules sell on their own** (take profit 2026-12-24, every rule 2026-12-28). When
+   `exit-check` says `CLOSE`, for any reason, Action sells without a message from you:
 
    ```sh
    npm run swing -- ticket <proposal-id> close --snapshot <snapshot.json>
-   npm run swing -- approve-profit <ticket-id> --snapshot <same snapshot.json>
+   npm run swing -- approve-sale <ticket-id> --snapshot <same snapshot.json>
    ```
 
-   `approve-profit` runs the exit check again on the ticket's own snapshot. It approves only a
-   close whose reasons include `TAKE_PROFIT` or `TAKE_PROFIT_REVIEW_SELL`, or that sale's one
-   step-down the same day, and only at a price above the entry fill. It refuses everything
-   else, and then the sale needs your `close <TICKER>`.
+   `approve-sale` runs the exit check again on the ticket's own snapshot, so the Tracker's
+   prices and Action's newer ones must both say `CLOSE`. It also approves that sale's one
+   step-down the same day. Two limits stand in for you looking at the price: a sale made only
+   to take profit must be above the entry fill, and before 11:00 AM Eastern only take profit
+   sells, because the exit check would count an opening price as that day's close. A losing
+   sale has no lowest price beyond the 20% gap limit on each leg: its step-down takes what
+   buyers pay. Anything refused needs your `close <TICKER>`.
 
    A stop review happens once per trade:
 
@@ -504,11 +510,11 @@ place orders.
    old) holds the chart read, `chart --for stop-review:<id>` refuses to replace it.
    After a hold, the 40% stop no longer applies to that trade;
    the hard floor and the other rules do. The checks are read-only. The Tracker sends
-   each close to Action, which uses `ticket <proposal-id> close --snapshot <file>` and
-   the same review, `close <TICKER>`, place, and `record-order` path.
+   each close to Action, which sells it with `ticket <proposal-id> close`, Robinhood's
+   review, `approve-sale`, place, and `record-order`.
 
-   **The day-3 chart read** (2026-12-28). `THESIS_INVALIDATED` still sells. For a trade it
-   flags, this adds what the chart says, so you can decide whether to type `close <TICKER>`:
+   **The day-3 chart read** (2026-12-28). `THESIS_INVALIDATED` still sells, without waiting for
+   this. For a trade it flags, this adds what the chart says and keeps score:
 
    ```sh
    # TA Agent saves its read first: npm run swing -- chart <capture-id> <TICKER> --for health:<proposal-id> ...

@@ -44,9 +44,9 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
-as soon as you type `place <TICKER>` or `close <TICKER>`, and a take-profit sale goes in
-without a message from you (since 2026-12-24). With it on, a take-profit sale waits for
-you in the app. Only you can change it; no
+as soon as you type `place <TICKER>` or `close <TICKER>`, and a sale goes in without a
+message from you when one of your selling rules is hit (since 2026-12-28; take profit since
+2026-12-24). With it on, those sales wait for you in the app. Only you can change it; no
 agent can, and no agent can approve a waiting order for you.
 
 Know what you give up: with it on, Robinhood holds every order, whichever bot sent it.
@@ -315,6 +315,16 @@ Change history:
   `day-three` command, so Mathew can decide. The weekly journal scores selling that day against
   keeping the trade. Tracker and TA Agent: re-read your rules files.
 
+- **2026-12-28: every selling rule sells on its own** (Mathew's call). When the exit check says a
+  trade should be sold, for any reason (take profit, the -60% floor, a failed stop review, three
+  closes past the invalidation price, the exit date, 7 days to expiration, or a red health check),
+  Trading Action sells it without waiting for `close <TICKER>`. The `approve-profit` command is
+  now `approve-sale`. It checks the rules again on Action's own fresh prices and refuses anything
+  no rule asks for. Before 11:00 AM Eastern only take profit sells on its own, because opening
+  prices jump around. The day-3 chart read is still shown and scored, but the sale no longer waits
+  for it. Buys still need `place <TICKER>`. The rules, the lines, and the check times did not
+  change. Action, Tracker, TA Agent and Orchestra: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -463,8 +473,8 @@ Claude. Change the status line at the top of this section.
 
 ### After the move
 
-- **Orders work the same way.** Nothing is placed until you type `place <TICKER>` or
-  `close <TICKER>` to Action, except a take-profit sale. Grok Bot's own
+- **Orders work the same way.** No trade is opened until you type `place <TICKER>` to Action.
+  A selling rule sells on its own; any other sale needs `close <TICKER>`. Grok Bot's own
   approval cards expire after about 30 minutes, so watch your phone during a run.
 - **Rules and code changes don't reach the cloud by themselves.** After a change is
   merged, make a new `trading-code.tar.gz` (step 1) and ask one agent to unpack it over

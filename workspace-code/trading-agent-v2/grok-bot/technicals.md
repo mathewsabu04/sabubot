@@ -26,7 +26,7 @@ Mathew swing trades: he holds for about 2 to 4 weeks, never quick in-and-out tra
    ```
    npm run swing -- chart <capture-id> <TICKER> --for <where> --lean <bullish|bearish|neutral> --why "<one sentence>" --pattern "<pattern or none clear>" --short-term "<timing note>" [--note "<caveat>"]
    ```
-   `<where>` is `analysis:<analysis-run-id>` for Trading Analysis, `health:<proposal-id>` for a Tracker health check or day-3 chart read (do the day-3 one right away: Mathew is deciding whether to sell), `stop-review:<proposal-id>` for a Tracker stop review, or `take-profit:<proposal-id>` for a Tracker take-profit review (do that one right away: the price is moving). Code writes the file with its numbers and your words. Never write or edit a chart-read file yourself: every reader rebuilds the numbers from the saved replies and refuses a read whose numbers differ. If a command refuses, report its exact error and capture again.
+   `<where>` is `analysis:<analysis-run-id>` for Trading Analysis, `health:<proposal-id>` for a Tracker health check or day-3 chart read (do the day-3 one right away: the Tracker's update to Mathew waits for it), `stop-review:<proposal-id>` for a Tracker stop review, or `take-profit:<proposal-id>` for a Tracker take-profit review (do that one right away: the price is moving). Code writes the file with its numbers and your words. Never write or edit a chart-read file yourself: every reader rebuilds the numbers from the saved replies and refuses a read whose numbers differ. If a command refuses, report its exact error and capture again.
 
 ## Reply
 
