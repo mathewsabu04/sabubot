@@ -9,7 +9,7 @@ import { scoreLabels } from './swing/label-scores.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
-import { approveSale, approveTickets } from './swing/approvals.mjs';
+import { approveBuy, approveSale, approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, checkSlot, checkTimes, verifiedSnapshot } from './swing/robinhood-raw.mjs';
@@ -324,6 +324,13 @@ async function main() {
     case 'approve':
       // Mathew's typed "place NVDA" or "close NVDA": finds the one ticket it means and returns its order fields.
       return approveTickets({ dir, action: id, names: args });
+    case 'approve-buy': {
+      // Mathew's standing approval for a buy of one of today's top picks from Jev. Anything else is refused.
+      const ticket = await loadTicket(id);
+      const plan = await loadPlan(ticket.proposalId);
+      const labels = await requireJson(join(root, 'outputs/analysis-runs', safeId(plan.analysisRunId), 'jev/labels.json'), 'Jev labels not found for this proposal');
+      return approveBuy({ dir, ticket, plan, labels });
+    }
     case 'approve-sale': {
       // Mathew's standing approval for a sale the exit check's rules ask for. Anything else is refused.
       const ticket = await loadTicket(id);
@@ -473,7 +480,7 @@ async function main() {
       // Record keeping only: what each labeled stock did 2 and 4 weeks later. Needs no snapshot.
       return scoreLabels({ root, dir });
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-sale, record-order, order-status, check-time, exit-check, day-three, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-buy, approve-sale, record-order, order-status, check-time, exit-check, day-three, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 

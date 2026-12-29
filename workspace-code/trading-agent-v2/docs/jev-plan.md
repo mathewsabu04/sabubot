@@ -15,10 +15,10 @@ label from two kinds of evidence: the news (approved posts plus Signal notes) an
 the chart read from the existing **technical analysis agent** in Grok Bot.
 
 The label stays decision-support. Jev never picks the contract, exit date,
-invalidation price, size or timing, and never touches Robinhood. Every order still
-needs Mathew's typed `place <TICKER>` to Trading Action (the only approval since
-2026-12-16; before that he also confirmed each order in the Robinhood app). Since 2026-12-24
-one kind of sale skips it: taking profit at +50%, checked by code.
+invalidation price, size or timing, and never touches Robinhood. Since
+2026-12-28 (Mathew's decision) Trading Action buys Jev's top picks, and sells on his selling
+rules, without a message from him, after code checks each order. Before that every buy needed
+his typed `place <TICKER>`.
 
 ## Today (updated 2026-12-03)
 
@@ -26,8 +26,8 @@ one kind of sale skips it: taking profit at +50%, checked by code.
 > ticker**, saved to `chart-reads/<TICKER>.json` → report to Mathew → **Jev Label**
 > agent sends Mathew and Analysis the labels → Analysis screens the top three picks (a BUY as a
 > bull call spread, a SELL as a bear put spread) from a Robinhood snapshot (`--snapshot outputs/robinhood-snapshots/<TICKER>-<ISO time>.json`),
-> saves proposals whose `feed` names Robinhood and the quote time, and sends them to **Action** for review and
-> ticket prep only. NO_ACTION tickers get no proposal. Snapshots are built by code from raw Robinhood replies.
+> saves proposals whose `feed` names Robinhood and the quote time, and sends them to **Action**, which
+> buys them. NO_ACTION tickers get no proposal. Snapshots are built by code from raw Robinhood replies.
 
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
 report, not inside it. `npm run swing -- screen` and `directions` read them: a final
@@ -35,7 +35,7 @@ BUY screens a bull call spread, a final SELL a bear put spread, and NO_ACTION, a
 another run, one under the 0.6 gate, or one with no confirmed news behind it is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
 It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
-Orders still need Mathew's typed `place <TICKER>`.
+Action buys the top picks once `npm run swing -- approve-buy` agrees.
 
 The old news-only rule (`src/analysis/decision.mjs`) has been **removed**, not kept
 for comparison. Reports carry no BUY / SELL / NO ACTION label, nothing
@@ -81,7 +81,7 @@ longer applies; shadow mode would compare Jev against later price moves only.
     screen needs; then proposal and hand-off to Action, unchanged.
 
 ### Trading Action (no change)
-12. Ticket → Robinhood review → Mathew types `place <TICKER>` → the order goes in →
+12. Ticket → Robinhood review → `approve-buy` agrees → the order goes in →
     exit checks → weekly journal.
 13. **Not built:** the weekly journal adds Jev's label, all three probabilities, whether
     the close-call rule applied, and the chart lean, so it shows over time whether

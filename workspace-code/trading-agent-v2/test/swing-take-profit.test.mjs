@@ -161,7 +161,7 @@ test('a take-profit sale must still be in profit, and a buy or a sale no rule as
   const market = spreadMarket();
   const buyPlan = await propose(dir, market);
   const buy = await buildTicket({ dir, broker: marketBroker(market), plan: buyPlan, side: 'buy_to_open', maxDebit: 300, earnings: CLEAR, now: market.now });
-  await assert.rejects(approve(dir, market, buy), /Only a sale can go in without his message/);
+  await assert.rejects(approve(dir, market, buy), /Only a sale can use approve-sale/);
 
   const { plan } = await enter(dir, market);
   market.now = OPEN_CHECK;
