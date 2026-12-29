@@ -85,7 +85,7 @@ test('the $900 daily limit and the open market still hold', () => inTemp(async d
     side: 'buy_to_open', amount, approvedAt: new Date(START - MINUTE).toISOString() });
   const buy = (now = market.now) => approveBuy({ dir, ticket, plan, labels: JEV.call, now });
   await spent(701);
-  await assert.rejects(buy(), /\$901 of new trades today, over the \$900 daily limit \(\$701 already approved\)/);
+  await assert.rejects(buy(), /\$901 of new trades today, over the \$900 daily limit \(\$701 already approved, \$200 asked for\)/);
   await spent(700);
   assert.deepEqual((await buy()).newTradesToday, { approved: 900, limit: 900 });
 

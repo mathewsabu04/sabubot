@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { TICKET_LIFE_MINUTES, clockTime } from './approvals.mjs';
+import { TICKET_LIFE_MINUTES, clockTime, readAll } from './approvals.mjs';
 import {
   CLOSE_MAX_GAP, ENTRY_MAX_GAP, ceilCent, closeMidLimit, dateOnly, describeOptionQuote, earningsConflict, isSpreadPlan, legContracts,
   midLimit, spreadQuote, underlyingPrice
@@ -85,6 +85,48 @@ async function conditions(broker, plan, side, now = Date.now()) {
     throw new Error('Both legs of the spread must be held to close it (long leg +1, short leg -1). Never close one leg alone; tell Mathew');
   }
   return { quote: { ...legs, ...spreadQuote(legs.long, legs.short) }, stock };
+}
+
+/**
+ * What is in open trades in this snapshot, for the open-trades limit (approvals.mjs): each spread
+ * still held, at its net fill price, and each entry order still working, at its limit. It goes by
+ * what Robinhood shows is held, so a trade Mathew sold by hand stops counting. `unknown` names the
+ * stocks with contracts or working orders that our tickets don't explain, whose cost code can't tell.
+ */
+async function openTrades(dir, broker) {
+  for (const tool of ['get_option_positions', 'get_option_orders']) {
+    if (broker.replies && !broker.replies.includes(tool)) throw new Error(`BLOCKED: the capture has no ${tool} reply, so what is already open is unknown. Capture again`);
+  }
+  const [positions, orders, attempts, tickets] = await Promise.all([
+    broker.positions(), broker.orders(), readAll(dir, 'attempt-'), readAll(dir, 'ticket-')
+  ]);
+  const ticketOf = new Map(tickets.map(ticket => [ticket.id, ticket]));
+  const orderOf = new Map(orders.map(order => [order.id, order]));
+  const left = new Map();
+  for (const { symbol, underlying, quantity } of positions) {
+    left.set(symbol, { underlying, quantity: (left.get(symbol)?.quantity ?? 0) + Number(quantity) });
+  }
+  const holds = (contract, sign) => (left.get(contract)?.quantity ?? 0) * sign > 0;
+
+  const trades = [];
+  // Newest first: contracts bought again after a sale by hand belong to the newer trade.
+  const entries = attempts.map(attempt => ({ ticket: ticketOf.get(attempt.ticketId), order: orderOf.get(String(attempt.orderId)) }))
+    .filter(({ ticket }) => ticket?.side === 'buy_to_open' && ticket.contracts)
+    .sort((a, b) => b.ticket.createdAt.localeCompare(a.ticket.createdAt));
+  for (const { ticket, order } of entries) {
+    const working = ACTIVE.has(order?.status);
+    const legs = [[ticket.contracts.long, 1], [ticket.contracts.short, -1]].filter(([contract, sign]) => holds(contract, sign));
+    if (!working && (endedUnfilled(order) || !legs.length)) continue;
+    if (!working) for (const [contract, sign] of legs) left.get(contract).quantity -= sign;
+    const fill = order?.status === 'filled' ? Number(order.avg_fill_price) : 0;
+    trades.push({ ticker: ticket.ticker, proposalId: ticket.proposalId, amount: fill > 0 ? Math.round(fill * 100) : ticket.estimatedAmount });
+  }
+
+  const recorded = new Set(attempts.map(attempt => String(attempt.orderId)));
+  const strangers = orders.filter(order => ACTIVE.has(order.status) && !recorded.has(order.id) &&
+    !order.legs.every(leg => leg.positionEffect === 'close'));
+  const unknown = [...[...left.values()].filter(item => item.quantity !== 0), ...strangers].map(item => item.underlying);
+  return { trades, unknown: [...new Set(unknown)].sort() };
 }
 
 /**
@@ -174,6 +216,7 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, earnings,
     if (cost > maxDebit || !Number.isFinite(buyingPower) || cost > buyingPower) {
       throw new Error('The spread costs more than SWING_MAX_DEBIT_USD or the available option buying power');
     }
+    extra.openTrades = await openTrades(dir, broker);
     // How far the stock moved since the news, at this ticket's price. Shown to Mathew; never a check.
     const mid = leg => (leg.bid + leg.ask) / 2;
     extra.priceMove = priceMoveFor({ priceMove: plan.priceMove, plan, limit, spot: stock,

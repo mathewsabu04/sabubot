@@ -19,6 +19,8 @@ import { checkSlot, easternDate, marketOpenAt } from './robinhood-raw.mjs';
 export const TICKET_LIFE_MINUTES = 15;
 /** The most new trades may cost in one day (Mathew's decision, 2026-12-16): three at $300. */
 export const MAX_DAILY_ENTRIES = 900;
+/** The most all open trades may have cost together (Mathew's decision, 2026-12-28): about three trades. */
+export const MAX_OPEN_TRADES = 900;
 
 const SIDES = Object.freeze({ place: 'buy_to_open', close: 'sell_to_close' });
 const TICKET_ID = /^[0-9a-f]{32}$/;
@@ -26,7 +28,7 @@ const TICKER = /^[A-Z][A-Z0-9]{0,9}$/;
 const easternTime = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
 export const clockTime = milliseconds => `${easternTime.format(new Date(milliseconds))} ET`;
 
-async function readAll(dir, prefix) {
+export async function readAll(dir, prefix) {
   const names = await readdir(dir).catch(error => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -46,17 +48,41 @@ function newestTickets(tickets) {
   return [...newest.values()];
 }
 
+const sum = amounts => amounts.reduce((total, amount) => total + amount, 0);
+
 /**
- * Today's approved entries in dollars. A step-up replaces its proposal's earlier entry, so each
- * trade counts once. An order that never fills still counts for the day.
+ * Checks new buys against both of Mathew's limits: $900 of new trades a day, and $900 in open
+ * trades at once. A step-up replaces its proposal's earlier entry, so each trade counts once.
+ *
+ * Open trades are what the newest ticket's snapshot shows from earlier days (`openTrades` in
+ * tickets.mjs) plus every buy approved today. Today's count in full for both limits, even one that
+ * never fills, because the snapshot may be from before that order.
  */
-function spentToday(approvals, now, except) {
-  const trades = new Map();
+function requireRoom({ chosen, approvals, now, advice }) {
+  const buying = new Set(chosen.map(ticket => ticket.proposalId));
+  const today = new Map();
   for (const item of [...approvals].sort((a, b) => a.approvedAt.localeCompare(b.approvedAt))) {
-    if (item.side === SIDES.place && dateOnly(Date.parse(item.approvedAt)) === dateOnly(now)) trades.set(item.proposalId, item.amount);
+    if (item.side === SIDES.place && dateOnly(Date.parse(item.approvedAt)) === dateOnly(now) && !buying.has(item.proposalId)) {
+      today.set(item.proposalId, item.amount);
+    }
   }
-  for (const proposalId of except) trades.delete(proposalId);
-  return [...trades.values()].reduce((sum, amount) => sum + amount, 0);
+  const cost = sum(chosen.map(ticket => ticket.estimatedAmount));
+  const spent = sum([...today.values()]);
+  if (!(spent + cost <= MAX_DAILY_ENTRIES)) {
+    throw new Error(`That would be $${spent + cost} of new trades today, over the $${MAX_DAILY_ENTRIES} daily limit ($${spent} already approved, $${cost} asked for). ${advice}`);
+  }
+  if (chosen.some(ticket => !Array.isArray(ticket.openTrades?.trades))) throw new Error('This ticket does not say what is already open. Capture again and make a new one');
+  const newest = chosen.reduce((a, b) => (Date.parse(b.snapshotAt) > Date.parse(a.snapshotAt) ? b : a)).openTrades;
+  const earlier = newest.trades.filter(trade => !today.has(trade.proposalId) && !buying.has(trade.proposalId));
+  const open = spent + sum(earlier.map(trade => trade.amount));
+  if (!(open + cost <= MAX_OPEN_TRADES)) {
+    const held = [...earlier.map(trade => `${trade.ticker} $${trade.amount}`), ...(spent ? [`today's buys $${spent}`] : [])].join(', ');
+    throw new Error(`That would be $${open + cost} in open trades, over the $${MAX_OPEN_TRADES} limit ($${open} already open: ${held}). ${advice}`);
+  }
+  return {
+    newTradesToday: { approved: spent + cost, limit: MAX_DAILY_ENTRIES },
+    openTrades: { total: open + cost, limit: MAX_OPEN_TRADES, ...(newest.unknown.length ? { notCounted: newest.unknown } : {}) }
+  };
 }
 
 /** A snapshot from before this stock's last approved order can't show that order, so it could be sent twice. */
@@ -111,7 +137,7 @@ async function requireUsable(dir, ticket, now, snapshotAt = ticket.snapshotAt) {
  *
  * The ticket has already checked the price, the $300 cap, buying power, earnings, and that nothing
  * is held or working in the stock. This adds what his message used to cover: the pick is from
- * today, the $900 daily limit holds, and a stock already bought or sold today is not bought again.
+ * today, both $900 limits hold, and a stock already bought or sold today is not bought again.
  */
 export async function approveBuy({ dir, ticket, plan, labels, now = Date.now() }) {
   const ask = `Show Mathew the ticket and wait for him to type place ${ticket.ticker}`;
@@ -133,15 +159,15 @@ export async function approveBuy({ dir, ticket, plan, labels, now = Date.now() }
   if (already) {
     throw new Error(`${ticket.ticker} already had a ${already.side === SIDES.place ? 'buy' : 'sale'} approved today, so another buy needs Mathew. ${ask}`);
   }
-  const spent = spentToday(approvals, now, [ticket.proposalId]);
-  if (!(spent + ticket.estimatedAmount <= MAX_DAILY_ENTRIES)) {
-    throw new Error(`That would be $${spent + ticket.estimatedAmount} of new trades today, over the $${MAX_DAILY_ENTRIES} daily limit ($${spent} already approved). Place nothing and tell Mathew`);
+  const room = requireRoom({ chosen: [ticket], approvals, now, advice: 'Place nothing and tell Mathew' });
+  if (room.openTrades.notCounted) {
+    throw new Error(`The account has ${room.openTrades.notCounted.join(' and ')} options that did not come from our tickets, so code can't tell what is in open trades. ${ask}`);
   }
   await saveApproval(dir, ticket, { standing: 'JEV_PICK', label, probability, analysisRunId: plan.analysisRunId }, now);
   return {
     approved: [approvedOrder(ticket)],
     jev: { label, probability },
-    newTradesToday: { approved: spent + ticket.estimatedAmount, limit: MAX_DAILY_ENTRIES },
+    ...room,
     next: 'Call place_option_order once with exactly robinhoodPlace, then record-order, then tell Mathew what was bought and why.'
   };
 }
@@ -238,17 +264,13 @@ export async function approveTickets({ dir, action, names, now = Date.now() }) {
   for (const ticket of chosen) requireNewerSnapshot(ticket, approvals);
   if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved. Make new tickets when it is open');
 
-  const opening = action === 'place';
-  const cost = opening ? chosen.reduce((sum, ticket) => sum + ticket.estimatedAmount, 0) : 0;
-  const spent = spentToday(approvals, now, opening ? chosen.map(ticket => ticket.proposalId) : []);
-  if (opening && !(spent + cost <= MAX_DAILY_ENTRIES)) {
-    throw new Error(`That would be $${spent + cost} of new trades today, over the $${MAX_DAILY_ENTRIES} daily limit ($${spent} already approved, $${cost} asked for). Ask Mathew which to place`);
-  }
+  // A sale is never blocked by either limit.
+  const room = action === 'place' ? requireRoom({ chosen, approvals, now, advice: 'Ask Mathew which to place' }) : {};
 
   for (const ticket of chosen) await saveApproval(dir, ticket, { request: [action, ...names].join(' ') }, now);
   return {
     approved: chosen.map(approvedOrder),
-    newTradesToday: { approved: spent + cost, limit: MAX_DAILY_ENTRIES },
+    ...room,
     next: 'Call place_option_order once per ticket with exactly its robinhoodPlace, then record-order.'
   };
 }

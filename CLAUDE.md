@@ -138,8 +138,8 @@ without Mathew asking.
   `place <TICKER>` or `close <TICKER>`. Robinhood's Trade approvals setting is off, his to
   switch; turning it on makes every order wait for him.
   The Tracker checks at 9:45 AM ET and an hour before the close.
-  Each approval covers one ticket under 15 minutes old, and new
-  trades are capped at $900 a day. The CLI only validates Robinhood snapshots, builds tickets, and
+  Each approval covers one ticket under 15 minutes old, new
+  trades are capped at $900 a day, and all open trades together at $900 (his call, 2026-12-28). The CLI only validates Robinhood snapshots, builds tickets, and
   checks approvals; it cannot place orders. Claude never places, confirms, or approves an order,
   and never connects a broker to itself. Agent instructions live in
   `workspace-code/trading-agent-v2/grok-bot/`.
