@@ -358,6 +358,12 @@ Change history:
   needs the capture's `get_option_positions` and `get_option_orders` replies. Action and
   Analysis: re-read your rules files.
 
+- **2026-12-28: news from a news-only run reaches the next picks** (Mathew's call). Before this, a
+  news-only run marked its posts as read and the next full run never saw them. Now a full run also
+  hands on approved posts from earlier live runs that no finished analysis has used. That makes a
+  daily 2 PM news-only run safe to add (section 4). Runs saved before this change are not carried.
+  Research and Analysis: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -379,6 +385,15 @@ three weekday tasks for the **Tracker Agent**, in Eastern time, all with the sam
 The code knows the 2026 and 2027 holidays and half days. Mathew also has a 10 AM run for the
 Research chain, which ends with Trading Action buying Jev's top picks. Every other agent runs
 only when he messages it or another agent hands it work.
+
+**A 2 PM news-only run (optional).** It gives the 3 PM check news from after 10 AM, so bad news can
+sell a trade the same day. It makes no picks and buys nothing. Add one weekday task for the
+**Research Agent** at 2:00 PM Eastern:
+
+> News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.
+
+If it doesn't finish before 3 PM, start it earlier. On half days the close check is at noon, before
+this run, so that check uses the 10 AM news.
 
 To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
 section 6):

@@ -47,7 +47,8 @@ broker or place an order.
 ## Run procedure
 
 1. Run `npm run analysis -- collect --research-run <id>` to read one finalized
-   local Research run. There is no Google Sheet. `--input <path>` is for
+   local Research run, plus approved posts from earlier live runs that no
+   finished analysis has used yet (`carried_runs`). There is no Google Sheet. `--input <path>` is for
    fixtures or tests.
 2. Spawn the Signal Sub-agent for every item in `input.json`.
 3. Run `npm run analysis -- signals --run <run-id>` to validate Signal judgments.
