@@ -28,7 +28,7 @@ test('the CLI screens and proposes a spread only from snapshots built from raw R
   await writeFile(join(runDir, 'jev/labels.json'), JSON.stringify({
     analysisRunId: RUN, closeCallLine: 0.6,
     labels: [{ ticker: 'BUYX', jevChoice: 'BUY', probabilities: { BUY: 0.8, SELL: 0, NO_ACTION: 0.2 },
-      closeCall: false, confirmedNews: ['https://news'], finalLabel: 'BUY' }]
+      closeCall: false, confirmedNews: ['https://news'], newConfirmedNews: ['https://news'], finalLabel: 'BUY' }]
   }));
   // Good news three days ago; the stock closed at $80 every day before today's $100.
   const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();

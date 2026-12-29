@@ -218,7 +218,7 @@ async function main() {
         analysisRunId: id,
         topPicks: top,
         note: top.length ? `Screen every top pick, and only these: ${top.map(item => `${item.ticker} ${item.label} ${item.probability}`).join(', ')}`
-          : labels ? 'No BUY or SELL past the close-call line with confirmed news behind it; nothing to screen' : 'No Jev labels yet; do not screen',
+          : labels ? 'No BUY or SELL past the close-call line with new confirmed news behind it; nothing to screen' : 'No Jev labels yet; do not screen',
         tickers: (report.summaries ?? []).map(item => ({
           ticker: item.ticker,
           jev: jev(item.ticker),

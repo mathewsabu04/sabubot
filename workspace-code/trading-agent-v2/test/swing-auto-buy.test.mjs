@@ -25,7 +25,7 @@ async function inTemp(work) {
 }
 
 const entry = (ticker, label, probability, changes = {}) => ({ ticker, jevChoice: label, finalLabel: label, closeCall: false,
-  confirmedNews: ['https://example.com/news'],
+  confirmedNews: ['https://example.com/news'], newConfirmedNews: ['https://example.com/news'],
   probabilities: { BUY: 0, SELL: 0, NO_ACTION: 0, [label]: probability, [label === 'NO_ACTION' ? 'BUY' : 'NO_ACTION']: Number((1 - probability).toFixed(2)) },
   ...changes });
 const labelsWith = (labels, changes = {}) => ({ analysisRunId: 'analysis-1', labeledAt: new Date(START - 30 * MINUTE).toISOString(),
@@ -62,7 +62,8 @@ test('no buy unless Jev backs this exact trade', () => inTemp(async dir => {
     'NO_ACTION': [labelsWith([entry('XYZ', 'NO_ACTION', 0.9)]), /Jev's label for XYZ is NO_ACTION, which does not back this bull_call_spread/],
     'the opposite label': [JEV.put, /Jev's label for XYZ is SELL, which does not back/],
     'under the 0.6 line': [labelsWith([entry('XYZ', 'BUY', 0.55)]), /does not pass the 0.6 gate/],
-    'no confirmed news': [labelsWith([entry('XYZ', 'BUY', 0.8, { confirmedNews: [] })]), /without a confirmed-news check/],
+    'no new confirmed news': [labelsWith([entry('XYZ', 'BUY', 0.8, { newConfirmedNews: [] })]), /without a check for new confirmed news/],
+    'a label from before the new-news rule': [labelsWith([entry('XYZ', 'BUY', 0.8, { newConfirmedNews: undefined })]), /without a check for new confirmed news/],
     'a fourth-best pick': [labelsWith([...better, entry('XYZ', 'BUY', 0.8)]), /XYZ is not one of Jev's top picks/],
     'no label for the stock': [labelsWith(better), /no label for XYZ/],
     'labels from another run': [{ ...JEV.call, analysisRunId: 'analysis-2' }, /different analysis run/],

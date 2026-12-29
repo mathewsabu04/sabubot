@@ -15,7 +15,7 @@ const AFTER_4_WEEKS = Date.parse('2026-12-03T15:00:00Z');
 
 /** A daily close for every calendar day from Nov 1, moving by `step` dollars a day from $100. */
 const line = step => Array.from({ length: 40 }, (_, index) => ({ date: addDays('2026-11-01', index), close: 100 + step * index }));
-const label = (ticker, jevChoice, extra = {}) => ({ ticker, jevChoice, closeCall: false, probabilities: { [jevChoice]: 0.8 }, confirmedNews: ['https://news'], ...extra });
+const label = (ticker, jevChoice, extra = {}) => ({ ticker, jevChoice, closeCall: false, probabilities: { [jevChoice]: 0.8 }, confirmedNews: ['https://news'], newConfirmedNews: ['https://news'], ...extra });
 
 async function workspace(runs) {
   const root = await mkdtemp(join(tmpdir(), 'label-scores-'));
@@ -40,10 +40,11 @@ test('the score starts at the first market close after the label, never before i
 test('every label is scored after 2 and 4 weeks, with held-back labels and NO_ACTION kept apart', async () => {
   const labels = [
     label('UPP', 'BUY'), label('DWN', 'SELL'), label('BAD', 'SELL'),
-    label('HLD', 'SELL', { confirmedNews: [] }), label('CLS', 'BUY', { closeCall: true }), label('WAI', 'NO_ACTION', { confirmedNews: [] })
+    label('HLD', 'SELL', { confirmedNews: [], newConfirmedNews: [] }), label('OLD', 'BUY', { newConfirmedNews: [] }),
+    label('CLS', 'BUY', { closeCall: true }), label('WAI', 'NO_ACTION', { confirmedNews: [], newConfirmedNews: [] })
   ];
   const { root, dir } = await workspace({ [RUN_1]: { labeledAt: '2026-11-02T15:00:00Z', labels } });
-  const closes = pricesFrom({ UPP: line(1), DWN: line(-1), BAD: line(1), HLD: line(-1), CLS: line(1), WAI: line(-1) });
+  const closes = pricesFrom({ UPP: line(1), DWN: line(-1), BAD: line(1), HLD: line(-1), OLD: line(1), CLS: line(1), WAI: line(-1) });
   try {
     const early = await scoreLabels({ root, dir, closes, now: Date.parse('2026-11-16T20:00:00Z') });
     assert.equal(early.newlyScored, 0, 'the 2-week day itself is not finished yet');
@@ -54,16 +55,17 @@ test('every label is scored after 2 and 4 weeks, with held-back labels and NO_AC
     assert.deepEqual([at.passed.BUY.calls, at.passed.BUY.right], [1, 1]);
     assert.deepEqual([at.passed.SELL.calls, at.passed.SELL.right, at.passed.SELL.rightPct], [2, 1, 50]);
     assert.deepEqual([at.heldBack.SELL.calls, at.heldBack.SELL.right, at.heldBack.BUY.calls], [1, 1, 0]);
+    assert.deepEqual([at.oldNews.BUY.calls, at.oldNews.BUY.right, at.oldNews.SELL.calls], [1, 1, 0], 'old confirmed news is scored on its own');
     assert.deepEqual([at.noAction.labels, at.noAction.rose, at.noAction.fell], [2, 1, 1], 'a close call is a NO_ACTION');
-    assert.deepEqual(at.allLabels, { labels: 6, rose: 3, rosePct: 50 });
+    assert.deepEqual(at.allLabels, { labels: 7, rose: 4, rosePct: 57 });
     assert.equal(two.summary.afterDays[28].allLabels.labels, 0);
     const saved = await readJson(scoresPath(dir));
     assert.deepEqual(saved.labels[0].moves, { 14: { to: '2026-11-16', movePct: 13.9 } }, '$101 on Nov 2 to $115 on Nov 16');
-    assert.match(two.summary.lines.join('\n'), /After 2 weeks, with confirmed news: BUY 1 of 1 right \(average move \+13\.9%\), SELL 1 of 2 right/);
+    assert.match(two.summary.lines.join('\n'), /After 2 weeks, with new confirmed news: BUY 1 of 1 right \(average move \+13\.9%\), SELL 1 of 2 right.*\nAfter 2 weeks, held back because the confirmed news was old: BUY 1 of 1 right/);
     assert.match(two.summary.lines.at(-1), /^Too few to judge: 3 of about 50 confirmed BUY or SELL calls/);
 
     const four = await scoreLabels({ root, dir, closes, now: AFTER_4_WEEKS });
-    assert.deepEqual([four.newlyScored, four.summary.afterDays[28].allLabels.labels], [6, 6]);
+    assert.deepEqual([four.newlyScored, four.summary.afterDays[28].allLabels.labels], [7, 7]);
 
     // Finished scores are kept: an outage can't erase them, and no price is asked for again.
     pricesFrom.asked.length = 0;
@@ -84,21 +86,22 @@ test('the same label on the same stock counts once per window, so daily runs do 
 });
 
 test('older labels use their request to tell confirmed from held back; gaps are reported, never guessed', async () => {
-  const old = (ticker, jevChoice) => label(ticker, jevChoice, { confirmedNews: undefined });
+  const old = (ticker, jevChoice) => label(ticker, jevChoice, { confirmedNews: undefined, newConfirmedNews: undefined });
   const { root, dir } = await workspace({
-    [RUN_1]: { labels: [old('UPP', 'BUY'), old('HLD', 'BUY'), label('005930.KS', 'BUY'), label('GAP', 'BUY'), label('OUT', 'SELL')] },
+    [RUN_1]: { labels: [old('UPP', 'BUY'), old('HLD', 'BUY'), label('OLD', 'BUY', { newConfirmedNews: undefined }), label('005930.KS', 'BUY'), label('GAP', 'BUY'), label('OUT', 'SELL')] },
     [RUN_2]: { labels: 'broken' }
   });
-  const request = (ticker, confirmed) => writeJsonAtomic(join(root, 'outputs/analysis-runs', RUN_1, `jev/${ticker}-request.json`),
-    { state: { signalNotes: [{ url: 'https://news', impact: { direction: 'bullish', strength: 3, confirmed } }] } });
+  const request = (ticker, confirmed, publishedAt = '2026-11-01T15:00:00Z') => writeJsonAtomic(join(root, 'outputs/analysis-runs', RUN_1, `jev/${ticker}-request.json`),
+    { state: { approvedPosts: [{ url: 'https://news', publishedAt }], signalNotes: [{ url: 'https://news', impact: { direction: 'bullish', strength: 3, confirmed } }] } });
   try {
     await request('UPP', true);
     await request('HLD', false);
-    const closes = pricesFrom({ UPP: line(1), HLD: line(1), GAP: line(1).filter(bar => bar.date !== '2026-11-17'), OUT: new Error('Nasdaq is down') });
+    await request('OLD', true, '2026-10-26T15:00:00Z');
+    const closes = pricesFrom({ UPP: line(1), HLD: line(1), OLD: line(1), GAP: line(1).filter(bar => bar.date !== '2026-11-17'), OUT: new Error('Nasdaq is down') });
     pricesFrom.asked.length = 0;
     const result = await scoreLabels({ root, dir, closes, now: AFTER_2_WEEKS });
     const at = result.summary.afterDays[14];
-    assert.deepEqual([at.passed.BUY.calls, at.heldBack.BUY.calls, at.allLabels.labels], [1, 1, 2]);
+    assert.deepEqual([at.passed.BUY.calls, at.oldNews.BUY.calls, at.heldBack.BUY.calls, at.allLabels.labels], [1, 1, 1, 3]);
     assert.deepEqual(result.noPrices, ['005930.KS']);
     assert.ok(!pricesFrom.asked.includes('005930.KS'), 'only plain U.S. tickers go to Nasdaq');
     const reasons = result.problems.map(item => item.reason).join('\n');

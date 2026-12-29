@@ -255,6 +255,11 @@ test('news gathering reads every filtered post about the stock since entry; labe
       { labels: [{ ticker: 'XYZ', finalLabel: 'NO_ACTION', jevChoice: 'SELL', unconfirmed: true, probabilities: {} }] });
     const held = await latestLabel({ root, plan, enteredAt: '2026-12-01T00:00:00Z' });
     assert.deepEqual([held.finalLabel, held.unconfirmed, held.jevChoice], ['NO_ACTION', true, 'SELL']);
+
+    await writeJsonAtomic(join(root, 'outputs/analysis-runs/2026-12-09T17-00-00-000Z-eeee/jev/labels.json'),
+      { labels: [{ ticker: 'XYZ', finalLabel: 'NO_ACTION', jevChoice: 'SELL', unconfirmed: false, oldNewsOnly: true, probabilities: {} }] });
+    const old = await latestLabel({ root, plan, enteredAt: '2026-12-01T00:00:00Z' });
+    assert.deepEqual([old.finalLabel, old.unconfirmed], ['SELL', undefined], 'too old to open a trade on, but confirmed news against a held one still counts');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

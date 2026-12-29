@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { spreadReplies, writeCapture } from './helpers/raw-replies.mjs';
-import { confirmingNews, jevDirection } from '../src/swing/jev.mjs';
+import { confirmingNews, jevDirection, labelBacking, newNewsSince, newsAge } from '../src/swing/jev.mjs';
 
 const execFileAsync = promisify(execFile);
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,7 +15,7 @@ const cli = join(projectRoot, 'src/swing-cli.mjs');
 const RUN = 'analysis-1';
 
 const entry = (ticker, finalLabel, probabilities, extra = {}) => ({
-  ticker, jevChoice: finalLabel, probabilities, closeCall: false, unconfirmed: false, confirmedNews: ['https://news'], finalLabel, ...extra
+  ticker, jevChoice: finalLabel, probabilities, closeCall: false, unconfirmed: false, confirmedNews: ['https://news'], newConfirmedNews: ['https://news'], finalLabel, ...extra
 });
 const labels = {
   analysisRunId: RUN, closeCallLine: 0.6,
@@ -24,7 +24,8 @@ const labels = {
     entry('SELLX', 'SELL', { BUY: 0, SELL: 0.6, NO_ACTION: 0.4 }),
     entry('NONEX', 'NO_ACTION', { BUY: 0, SELL: 0.58, NO_ACTION: 0.42 }, { jevChoice: 'SELL', closeCall: true }),
     entry('BADX', 'BUY', { BUY: 0.55, SELL: 0.05, NO_ACTION: 0.4 }),
-    entry('HELDX', 'NO_ACTION', { BUY: 0.1, SELL: 0.8, NO_ACTION: 0.1 }, { jevChoice: 'SELL', unconfirmed: true, confirmedNews: [] })
+    entry('HELDX', 'NO_ACTION', { BUY: 0.1, SELL: 0.8, NO_ACTION: 0.1 }, { jevChoice: 'SELL', unconfirmed: true, confirmedNews: [], newConfirmedNews: [] }),
+    entry('OLDX', 'NO_ACTION', { BUY: 0.9, SELL: 0, NO_ACTION: 0.1 }, { jevChoice: 'BUY', oldNewsOnly: true, newConfirmedNews: [] })
   ]
 };
 
@@ -54,17 +55,44 @@ test('only confirmed news with some effect, pointing the label\'s way, backs a B
 
   const held = jevDirection(labels, RUN, 'HELDX');
   assert.deepEqual([held.direction, held.reason], [null, 'Jev said SELL, but no confirmed news backs it']);
-  for (const confirmedNews of [undefined, []]) {
-    const unchecked = { ...labels, labels: [entry('BUYX', 'BUY', { BUY: 0.75, SELL: 0, NO_ACTION: 0.25 }, { confirmedNews })] };
-    assert.throws(() => jevDirection(unchecked, RUN, 'BUYX'), /without a confirmed-news check; run jev-labels analysis-1 again/);
+  const old = jevDirection(labels, RUN, 'OLDX');
+  assert.deepEqual([old.direction, old.reason], [null, 'Jev said BUY, but the confirmed news behind it is more than 2 trading days old']);
+  for (const newConfirmedNews of [undefined, []]) {
+    const unchecked = { ...labels, labels: [entry('BUYX', 'BUY', { BUY: 0.75, SELL: 0, NO_ACTION: 0.25 }, { newConfirmedNews })] };
+    assert.throws(() => jevDirection(unchecked, RUN, 'BUYX'), /without a check for new confirmed news; don't trade it/, 'also a labels file from before the rule');
   }
+});
+
+test('news stays new until the market has had two full trading days to react to it', () => {
+  const since = time => newNewsSince(Date.parse(time));
+  assert.equal(since('2026-12-16T15:00:00Z'), '2026-12-14', 'Wednesday 10 AM: since Monday\'s open');
+  assert.equal(since('2026-12-16T20:59:00Z'), '2026-12-14', 'still open at 3:59 PM');
+  assert.equal(since('2026-12-16T21:00:00Z'), '2026-12-15', 'Wednesday 4 PM: Wednesday was a full day too');
+  assert.equal(since('2026-12-14T15:00:00Z'), '2026-12-10', 'Monday: the weekend does not count');
+  assert.equal(since('2026-12-28T15:00:00Z'), '2026-12-23', 'Christmas does not count, and the half day before it does');
+
+  const wednesday = Date.parse('2026-12-16T15:00:00Z');
+  assert.equal(newsAge('2026-12-14T14:30:00Z', wednesday), 'new', 'Monday 9:30 AM');
+  assert.equal(newsAge('2026-12-14T14:29:00Z', wednesday), 'older', 'a minute before the open, so Monday and Tuesday were both full days');
+  assert.equal(newsAge('2026-12-12T18:00:00Z', wednesday), 'older', 'Saturday');
+  assert.equal(newsAge('2026-12-16T13:00:00Z', wednesday), 'new', 'this morning');
+  for (const missing of [undefined, null, 'soon']) assert.equal(newsAge(missing, wednesday), 'older', 'no readable time is never new');
+
+  const note = (url, direction = 'bullish', confirmed = true) => ({ url, impact: { direction, confirmed, strength: 3 } });
+  const request = { state: {
+    approvedPosts: [{ url: 'fresh', publishedAt: '2026-12-15T15:00:00Z' }, { url: 'stale', publishedAt: '2026-12-08T15:00:00Z' }, { url: 'rumor', publishedAt: '2026-12-15T15:00:00Z' }],
+    signalNotes: [note('stale'), note('fresh'), note('rumor', 'bullish', false), note('undated')]
+  } };
+  assert.deepEqual(labelBacking({ request, label: 'BUY', at: wednesday }), { confirmedNews: ['stale', 'fresh', 'undated'], newConfirmedNews: ['fresh'] });
+  assert.deepEqual(labelBacking({ request, label: 'SELL', at: wednesday }), { confirmedNews: [], newConfirmedNews: [] });
+  assert.deepEqual(labelBacking({ request: null, label: 'BUY', at: wednesday }), { confirmedNews: [], newConfirmedNews: [] });
 });
 
 test('swing screen follows the Jev label and refuses NO_ACTION; directions lists it read-only', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'swing-jev-'));
   const runDir = join(workspace, 'outputs/analysis-runs', RUN);
   await mkdir(join(runDir, 'jev'), { recursive: true });
-  const summaries = ['BUYX', 'SELLX', 'NONEX', 'HELDX'].map(ticker => ({ ticker, keyEvidence: [], evidenceAssessment: 'x', signals: { bullish: [], bearish: [] } }));
+  const summaries = ['BUYX', 'SELLX', 'NONEX', 'HELDX', 'OLDX'].map(ticker => ({ ticker, keyEvidence: [], evidenceAssessment: 'x', signals: { bullish: [], bearish: [] } }));
   await writeFile(join(runDir, 'analysis-report.json'), JSON.stringify({ run_id: RUN, source: { run_id: 'research-1' }, summaries }));
   await writeFile(join(runDir, 'jev/labels.json'), JSON.stringify(labels));
 
@@ -89,8 +117,9 @@ test('swing screen follows the Jev label and refuses NO_ACTION; directions lists
   assert.deepEqual([put.candidates[0].long.contract.slice(-9), put.candidates[0].short.contract.slice(-9)], ['P00100000', 'P00095000']);
   await assert.rejects(run('screen', RUN, 'NONEX', '--snapshot', snapshotPath), /NO_ACTION/);
   await assert.rejects(run('screen', RUN, 'HELDX', '--snapshot', snapshotPath), /No screen for HELDX: Jev said SELL, but no confirmed news backs it/);
+  await assert.rejects(run('screen', RUN, 'OLDX', '--snapshot', snapshotPath), /No screen for OLDX: Jev said BUY, but the confirmed news behind it is more than 2 trading days old/);
 
   const { tickers, topPicks } = JSON.parse((await run('directions', RUN)).stdout);
-  assert.ok(!topPicks.some(pick => pick.ticker === 'HELDX'), 'the highest probability of all, but never a pick');
-  assert.deepEqual(tickers.map(item => [item.ticker, item.jev.direction]), [['BUYX', 'call'], ['SELLX', 'put'], ['NONEX', null], ['HELDX', null]]);
+  assert.ok(!topPicks.some(pick => ['HELDX', 'OLDX'].includes(pick.ticker)), 'the highest probabilities of all, but never picks');
+  assert.deepEqual(tickers.map(item => [item.ticker, item.jev.direction]), [['BUYX', 'call'], ['SELLX', 'put'], ['NONEX', null], ['HELDX', null], ['OLDX', null]]);
 });

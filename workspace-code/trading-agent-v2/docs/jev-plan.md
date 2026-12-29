@@ -32,7 +32,7 @@ his typed `place <TICKER>`.
 The labels live in `outputs/analysis-runs/<run-id>/jev/labels.json`, next to the
 report, not inside it. `npm run swing -- screen` and `directions` read them: a final
 BUY screens a bull call spread, a final SELL a bear put spread, and NO_ACTION, a missing label, a label from
-another run, one under the 0.6 gate, or one with no confirmed news behind it is refused. Analysis (which already holds the
+another run, one under the 0.6 gate, or one with no new confirmed news behind it is refused. Analysis (which already holds the
 read-only Robinhood connector) runs the screen after Jev Label reports, not Jev Label.
 It writes the chain snapshot from `get_option_chains`, `get_option_instruments`, and `get_option_quotes`, then passes that file to `screen` and `propose`.
 Action buys the top picks once `npm run swing -- approve-buy` agrees.
@@ -65,7 +65,8 @@ longer applies; shadow mode would compare Jev against later price moves only.
    the chart-read file, and asks one Choice question: "BUY, SELL, or NO_ACTION?",
    with each option described as a situation (see "The Jev question" below). Jev
    returns a probability for each of the three. Code applies the close-call rule
-   and, since 2026-12-23, the confirmed-news rule to get the final label. All three probabilities, the final label, the Jev
+   and, since 2026-12-23, the confirmed-news rule (since 2026-12-28 that news must also be
+   new) to get the final label. All three probabilities, the final label, the Jev
    version (pinned, for example `jev-1.13.0`, never `jev-latest`) and the exact
    request payload are saved in the run folder, so any answer can be rerun.
 8. **Done in `grok-bot/jev.md`:** if Jev fails or returns anything malformed, the run stops. No fallback
@@ -117,6 +118,14 @@ floor because the shortest hold is 2 weeks and the Tracker sells at 7 days left.
 now refuses an exit date less than 7 days before expiration, so a spread under 35 days out
 is held for less than the full 28 days. Stocks with only monthly expirations will more often
 have no date in the window, and the screen then returns PASS.
+
+**New news starts a trade (2026-12-28, Mathew's decision):** the 14-day window stays, but a
+BUY or SELL needs confirmed news the market has had fewer than 2 full trading days to react
+to. Code marks each post `new` or `older`, since TypeSafe says Jev reads dates as text
+(https://docs.typesafe.ai/model-jaggedness.md). The question now says older posts weigh less
+and only make the label stronger or weaker. The three options are worded as before. Jev is
+also asked about the new posts alone, to record what the older ones added. Reviews of open
+trades keep the earlier question. README.md has the details.
 
 **Earnings practice (2026-12-23, Mathew's decision):** Jev also predicts whether a stock
 goes up or down after its earnings report, as practice only. The question and settings live

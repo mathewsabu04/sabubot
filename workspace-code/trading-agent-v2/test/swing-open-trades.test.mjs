@@ -13,7 +13,7 @@ import { CLEAR, EXP, START, enter, marketBroker, propose, snapshotOf, spreadMark
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const LABELS = { analysisRunId: 'analysis-1', labeledAt: new Date(START - 30 * MINUTE).toISOString(), closeCallLine: 0.6,
-  labels: [{ ticker: 'XYZ', jevChoice: 'BUY', finalLabel: 'BUY', closeCall: false, confirmedNews: ['https://example.com/news'],
+  labels: [{ ticker: 'XYZ', jevChoice: 'BUY', finalLabel: 'BUY', closeCall: false, confirmedNews: ['https://example.com/news'], newConfirmedNews: ['https://example.com/news'],
     probabilities: { BUY: 0.8, SELL: 0, NO_ACTION: 0.2 } }] };
 
 async function inTemp(work) {
