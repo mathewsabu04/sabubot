@@ -44,14 +44,15 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
-as soon as you type `place <TICKER>` or `close <TICKER>`, and a sale goes in without a
-message from you when one of your selling rules is hit (since 2026-12-28; take profit since
-2026-12-24). With it on, those sales wait for you in the app. Only you can change it; no
+without a message from you when Jev picks a stock or one of your selling rules is hit (since
+2026-12-28), and as soon as you type `place <TICKER>` or `close <TICKER>` for anything else.
+With it on, every order waits for you in the app. That makes it the off switch for automatic
+trading. Only you can change it; no
 agent can, and no agent can approve a waiting order for you.
 
 Know what you give up: with it on, Robinhood holds every order, whichever bot sent it.
-With it off, the 15-minute tickets, the $900 daily limit, the $300 cap, and your `place`
-message are only our own code and rules. A bot that makes a mistake or ignores its rules
+With it off, the 15-minute tickets, the $900 daily limit, the $300 cap, and the checks on
+Jev's picks are only our own code and rules. A bot that makes a mistake or ignores its rules
 could still place an order with any money in the Agentic account.
 
 Do these in order:
@@ -66,6 +67,20 @@ Do these in order:
 
 To go back, turn Trade approvals on again. Everything works the same, except that each
 order also waits for you in the app.
+
+**Grok's own check (Auto Review) can still hold an order.** It is on by default and looks at
+each action a bot is about to take. When it wants your OK, the bot shows an approval card and
+waits. If the work started from a schedule or from another bot, the card expires after 30
+minutes and nothing is bought or sold. Only you can change this. If a card for an order shows
+up, either press **Always allow**, or add these under Settings → General → Bot → Custom rules,
+set to **Allow automatically**:
+
+- Placing a two-leg option order through the Robinhood connector, right after
+  `npm run swing -- approve-buy` or `npm run swing -- approve-sale` approved that ticket.
+- Cancelling an unfilled option order that Trading Action placed itself.
+
+Auto Review can still stop an order it doesn't like, even with these rules. Don't turn it off
+completely: it also watches everything else the bots do.
 
 ## 3. Agent instructions
 
@@ -325,6 +340,17 @@ Change history:
   for it. Buys still need `place <TICKER>`. The rules, the lines, and the check times did not
   change. Action, Tracker, TA Agent and Orchestra: re-read your rules files.
 
+- **2026-12-28: Jev's top picks are bought on their own** (Mathew's call). Trading Action no
+  longer waits for `place <TICKER>`. It buys each of Jev's top three picks, best first, when the
+  new `approve-buy` command agrees: the label and the proposal are from today, the spread goes the
+  label's way, the day's new trades stay within $900, and the stock wasn't already bought or sold
+  today. The one step-up is automatic too. What Jev needs for a BUY or SELL (0.6 or higher,
+  confirmed news), the $300 cap, and the earnings rule did not change. A buy that Robinhood's
+  review warns about, or that code refuses, still needs `place <TICKER>`. Research's rules now
+  name the 10 AM schedule, and a dry run is never handed to Analysis. Check Grok's Auto Review
+  (section 2), or an approval card may hold up orders. Action, Analysis, Jev Label, Research and
+  Orchestra: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -344,14 +370,15 @@ three weekday tasks for the **Tracker Agent**, in Eastern time, all with the sam
 > nothing. Otherwise run that check from tracker.md, take profit first, and tell me what you did.
 
 The code knows the 2026 and 2027 holidays and half days. Mathew also has a 10 AM run for the
-Research chain. Every other agent runs only when he messages it or another agent hands it work.
+Research chain, which ends with Trading Action buying Jev's top picks. Every other agent runs
+only when he messages it or another agent hands it work.
 
 To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
 section 6):
 
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
-| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade; morning, before the open |
+| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade, with the market open: it buys Jev's top picks |
 | Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Days you only check open trades, before the Tracker's close check |
 | Tracker Agent | `Close check: capture a Robinhood snapshot, run exit-check, take profit first, then the health checks, and tell me.` | Any time the market is open, if you want a check outside the schedule |
 | Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the close check |
@@ -473,8 +500,8 @@ Claude. Change the status line at the top of this section.
 
 ### After the move
 
-- **Orders work the same way.** No trade is opened until you type `place <TICKER>` to Action.
-  A selling rule sells on its own; any other sale needs `close <TICKER>`. Grok Bot's own
+- **Orders work the same way.** Jev's top picks are bought and your selling rules sell on their
+  own; anything else needs `place <TICKER>` or `close <TICKER>`. Grok Bot's own
   approval cards expire after about 30 minutes, so watch your phone during a run.
 - **Rules and code changes don't reach the cloud by themselves.** After a change is
   merged, make a new `trading-code.tar.gz` (step 1) and ask one agent to unpack it over

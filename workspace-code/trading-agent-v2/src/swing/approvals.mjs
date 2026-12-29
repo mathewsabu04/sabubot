@@ -1,15 +1,18 @@
 import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
+import { jevDirection } from './jev.mjs';
+import { topPicks } from './jev-requests.mjs';
 import { dateOnly } from './plans.mjs';
 import { checkSlot, easternDate, marketOpenAt } from './robinhood-raw.mjs';
 
 /**
  * Mathew's typed "place NVDA" or "close NVDA" approves an order, so code decides which ticket it
  * means. It must match exactly one unexpired, unused ticket per stock; anything else approves
- * nothing. His one standing approval is for a sale the exit check's own rules ask for (his decision,
- * 2026-12-28), and code decides that too. These two are the only sources of `robinhoodPlace`, the
- * fields Trading Action passes to place_option_order. This code never places an order itself.
+ * nothing. He has two standing approvals (his decisions, 2026-12-28), and code decides those too: a
+ * sale the exit check's own rules ask for, and a buy of one of Jev's top picks from today. These
+ * three are the only sources of `robinhoodPlace`, the fields Trading Action passes to
+ * place_option_order. This code never places an order itself.
  */
 
 /** How long a ticket can be approved after it is made (Mathew's decision, 2026-12-16). */
@@ -85,6 +88,64 @@ const approvedOrder = ticket => ({
   robinhoodPlace: { ...ticket.robinhoodOrder, ref_id: ticket.id }
 });
 
+/**
+ * What every order without Mathew's message needs first: the newest ticket for its trade, unused and
+ * unexpired, with prices from after this stock's last order, while the market is open. `snapshotAt`,
+ * when given, must be the snapshot the ticket was made from. Returns the saved approvals.
+ */
+async function requireUsable(dir, ticket, now, snapshotAt = ticket.snapshotAt) {
+  const [tickets, approvals] = await Promise.all([readAll(dir, 'ticket-'), readAll(dir, 'approval-')]);
+  if (approvals.some(item => item.ticketId === ticket.id)) throw new Error(`The ${ticket.ticker} ticket was already approved`);
+  if (!newestTickets(tickets).some(item => item.id === ticket.id)) throw new Error(`A newer ${ticket.ticker} ticket replaced this one. Use the newest`);
+  if (!(Date.parse(ticket.expiresAt) > now)) throw new Error(`The ${ticket.ticker} ticket expired. Capture again and make a new one`);
+  if (new Date(snapshotAt).getTime() !== Date.parse(ticket.snapshotAt)) throw new Error('Pass the same snapshot the ticket was made from');
+  requireNewerSnapshot(ticket, approvals);
+  if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved. Make a new ticket when it is open');
+  return approvals;
+}
+
+/**
+ * Mathew's standing approval for buys (2026-12-28): an entry ticket may go in without his message
+ * when Jev labeled the stock BUY or SELL today, it is one of that run's top picks, and the spread
+ * goes the label's way. Its one step-up the same day is the same buy.
+ *
+ * The ticket has already checked the price, the $300 cap, buying power, earnings, and that nothing
+ * is held or working in the stock. This adds what his message used to cover: the pick is from
+ * today, the $900 daily limit holds, and a stock already bought or sold today is not bought again.
+ */
+export async function approveBuy({ dir, ticket, plan, labels, now = Date.now() }) {
+  const ask = `Show Mathew the ticket and wait for him to type place ${ticket.ticker}`;
+  if (ticket.side !== SIDES.place) throw new Error('Only a buy can use approve-buy. A sale uses approve-sale');
+  if (plan?.id !== ticket.proposalId) throw new Error('The proposal does not match this ticket');
+  const approvals = await requireUsable(dir, ticket, now);
+
+  const today = easternDate(now);
+  const isToday = time => Number.isFinite(Date.parse(time)) && easternDate(Date.parse(time)) === today;
+  if (!isToday(plan.createdAt) || !isToday(labels?.labeledAt)) {
+    throw new Error(`Only today's picks buy on their own, and this ${ticket.ticker} label or proposal is not from today. ${ask}`);
+  }
+  const { label, direction, probability } = jevDirection(labels, plan.analysisRunId, plan.ticker);
+  if (direction !== plan.type) throw new Error(`Jev's label for ${ticket.ticker} is ${label}, which does not back this ${plan.strategy}. Place nothing and tell Mathew`);
+  if (!topPicks(labels).some(pick => pick.ticker === plan.ticker)) {
+    throw new Error(`${ticket.ticker} is not one of Jev's top picks in this run. Place nothing and tell Mathew`);
+  }
+  const already = approvals.find(item => item.ticker === ticket.ticker && isToday(item.approvedAt) && item.ticketId !== ticket.retryOf);
+  if (already) {
+    throw new Error(`${ticket.ticker} already had a ${already.side === SIDES.place ? 'buy' : 'sale'} approved today, so another buy needs Mathew. ${ask}`);
+  }
+  const spent = spentToday(approvals, now, [ticket.proposalId]);
+  if (!(spent + ticket.estimatedAmount <= MAX_DAILY_ENTRIES)) {
+    throw new Error(`That would be $${spent + ticket.estimatedAmount} of new trades today, over the $${MAX_DAILY_ENTRIES} daily limit ($${spent} already approved). Place nothing and tell Mathew`);
+  }
+  await saveApproval(dir, ticket, { standing: 'JEV_PICK', label, probability, analysisRunId: plan.analysisRunId }, now);
+  return {
+    approved: [approvedOrder(ticket)],
+    jev: { label, probability },
+    newTradesToday: { approved: spent + ticket.estimatedAmount, limit: MAX_DAILY_ENTRIES },
+    next: 'Call place_option_order once with exactly robinhoodPlace, then record-order, then tell Mathew what was bought and why.'
+  };
+}
+
 const PROFIT_REASONS = ['TAKE_PROFIT', 'TAKE_PROFIT_REVIEW_SELL'];
 
 /**
@@ -94,19 +155,13 @@ const PROFIT_REASONS = ['TAKE_PROFIT', 'TAKE_PROFIT_REVIEW_SELL'];
  *
  * Two limits, because nobody looks at the price first. A sale made only to take profit must still
  * be above what the trade cost. Every other rule sells from the close check on, never in the
- * morning, when the exit check would count an opening price as that day's close. A buy, and a sale
- * no rule asks for, still need his typed message.
+ * morning, when the exit check would count an opening price as that day's close. A sale no rule asks
+ * for still needs his typed message.
  */
 export async function approveSale({ dir, ticket, check, now = Date.now() }) {
   const ask = `Show Mathew the ticket and wait for him to type close ${ticket.ticker}`;
-  if (ticket.side !== SIDES.close) throw new Error('Only a sale can go in without his message. A buy needs Mathew to type place <TICKER>');
-  const [tickets, approvals] = await Promise.all([readAll(dir, 'ticket-'), readAll(dir, 'approval-')]);
-  if (approvals.some(item => item.ticketId === ticket.id)) throw new Error(`The ${ticket.ticker} ticket was already approved`);
-  if (!newestTickets(tickets).some(item => item.id === ticket.id)) throw new Error(`A newer ${ticket.ticker} ticket replaced this one. Use the newest`);
-  if (!(Date.parse(ticket.expiresAt) > now)) throw new Error(`The ${ticket.ticker} ticket expired. Capture again and make a new one`);
-  if (new Date(check.snapshotAt).getTime() !== Date.parse(ticket.snapshotAt)) throw new Error('Pass the same snapshot the ticket was made from');
-  requireNewerSnapshot(ticket, approvals);
-  if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved. Make a new ticket when it is open');
+  if (ticket.side !== SIDES.close) throw new Error('Only a sale can use approve-sale. A buy uses approve-buy');
+  const approvals = await requireUsable(dir, ticket, now, check.snapshotAt);
 
   const position = check.positions.find(item => item.proposalId === ticket.proposalId);
   if (!position) throw new Error('This trade is not open');

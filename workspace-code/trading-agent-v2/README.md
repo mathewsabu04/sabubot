@@ -11,8 +11,8 @@ Jev (TypeSafe's decision model), run by the separate **Jev Label** Grok Bot agen
 (`grok-bot/jev.md`, `docs/jev-plan.md`). It saves its labels next to the report in
 `jev/labels.json` and needs a TypeSafe API key before it can run. The options swing
 workflow below takes its direction from that file: a final BUY screens calls, a final
-SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP. No trade is opened
-until Mathew types `place <TICKER>` in chat; his selling rules close trades on their own.
+SELL screens puts, and NO_ACTION gets no screen and no proposal. It trades through the Robinhood Trading MCP. Since
+2026-12-28 (Mathew's call) Jev's top picks are bought, and his selling rules sell, without a message from him.
 
 Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
 in the run folders. The agents run through the Claude Code skills or
@@ -94,9 +94,8 @@ Reports organize evidence for decision support. They never say buy, sell, or hol
 > probability for their label; a tie for third keeps both). Every command that reads market data needs a
 > `--snapshot` built by code from raw Robinhood replies; there is no other data source.
 > `npm run swing -- directions <analysis-run-id>` is read-only and lists each
-> ticker's signals, the direction Jev's label gives, and the top picks. Proposals go to Action for
-> review and ticket prep only; no order is placed until Mathew types `place <TICKER>`
-> to Action himself.
+> ticker's signals, the direction Jev's label gives, and the top picks. Proposals go to Action,
+> which buys the ones `approve-buy` agrees to, without a message from Mathew.
 
 Five Grok Bot agents run this workflow in this checkout, on the Mac for now (moving it to
 Grok Bot's cloud computer is in `grok-bot/SETUP.md`, section 6):
@@ -125,9 +124,9 @@ place orders.
 2. Fund the Agentic account only with money you are prepared to lose. The agent
    can trade only that account's funds.
 3. In the Robinhood app: MCP account tab → your agent → Agent Settings → Safety
-   Controls → **Trade approvals**. With it **off**, an order goes in as soon as you
-   type `place <TICKER>` in chat, or as soon as a selling rule is hit. With it on, you
-   also confirm each order in the app, sales included.
+   Controls → **Trade approvals**. With it **off**, a buy goes in as soon as Jev's pick passes
+   the checks, and a sale as soon as a selling rule is hit. With it on, every order waits
+   until you confirm it in the app.
    Read `grok-bot/SETUP.md` section 2 before turning it off: it is the only check a
    bot can't skip.
 4. Add `SWING_MAX_DEBIT_USD=<per-trade cap>` to the ignored `.env`.
@@ -233,7 +232,8 @@ place orders.
    before that post to the current stock price, so news during market hours is measured
    from the day before. If that close is missing, the line says the move is unknown. The
    second sentence is on proposals and tickets only, and uses the same math as the stop
-   review. The line is information for Mathew: it never blocks, ranks, or changes a pick.
+   review. The line is information for Mathew: it never blocks, ranks, or changes a pick, so a
+   pick that already ran up is still bought.
 
    `propose` re-reads both legs from the snapshot and refuses a spread
    that no longer fits. The saved proposal holds `strategy`, `legs.long` and
@@ -247,7 +247,7 @@ place orders.
    expiration (when the exit check would sell anyway), exits too close to earnings, and an
    invalidation on the wrong side of the stock quote. The ticket is one spread, capped by
    `SWING_MAX_DEBIT_USD`. Analysis then sends every saved proposal (ID, path,
-   short summary) to Action for review and ticket prep only.
+   short summary) to Action, which buys them.
 
    **Earnings.** Code looks up every earnings date itself (`src/swing/earnings.mjs`), from
    Nasdaq's free calendar. No agent types one. The trade must be out:
@@ -281,16 +281,27 @@ place orders.
    `position_effect`, `ratio_quantity: 1`; buy the long leg to open, sell the short
    leg to open), `direction: "debit"`, `type: "limit"`, `quantity: "1"`, `price`
    (the net price as text), `time_in_force: "gfd"` and
-   `market_hours: "regular_hours"`. Action sends you every ticket with Robinhood's
-   review, what to type, and by when (the ticket's `approval` field).
+   `market_hours: "regular_hours"`.
 
-   **Your message approves the order.** Only a sale that one of your selling rules asks for
-   goes in without one (step 4).
-   Type one of these to Action:
+   **Jev's top picks buy on their own** (2026-12-28). Action takes them best pick first:
+
+   ```sh
+   npm run swing -- approve-buy <ticket-id>
+   ```
+
+   It approves only a buy ticket for one of Jev's top picks, when the label and the proposal
+   were both made today and the spread goes the label's way. The ticket must be under 15
+   minutes old and unused, the day's new trades must stay within $900, and the stock must not
+   have been bought or sold already today. The one step-up below counts as the same buy.
+   Nothing here limits how much is in open trades at once: with a run every weekday, that is
+   whatever buying power the Agentic account has.
+
+   **Your message approves everything else:** a buy that `approve-buy` refused with "type
+   place", and a sale no selling rule asks for (step 4). Type one of these to Action:
 
    | You type | What happens |
    | --- | --- |
-   | `place NVDA` | Opens the NVDA trade it just showed you |
+   | `place NVDA` | Opens the NVDA trade it just showed you, when it did not buy on its own |
    | `place NVDA and SNPS` | Opens those two |
    | `place all` | Opens every trade it just showed you |
    | `close NVDA` | Sells the NVDA trade you hold, when no selling rule has |
@@ -302,7 +313,7 @@ place orders.
    counts; closes are never blocked). The market must be open. If any check fails,
    nothing is approved. The result's `robinhoodPlace` is the reviewed order plus
    `ref_id` (the ticket ID), so Robinhood refuses a second order from the same ticket.
-   Only `approve` and `approve-sale` return those fields. Each approval is saved as
+   Only `approve`, `approve-buy`, and `approve-sale` return those fields. Each approval is saved as
    `state/swing-paper/approval-<ticket-id>.json`. These limits are in our code and the
    agents' rules, not at Robinhood.
 
@@ -328,8 +339,7 @@ place orders.
    least a cent higher), never above it or the proposal's `maxLimit`. It refuses unless the
    earlier entry order shows cancelled, expired, or rejected with nothing filled,
    and an entry gets only one step-up. The step-up ticket goes through the same
-   review, a new `place <TICKER>` from Mathew, and `record-order` (which replaces the
-   cancelled order).
+   review, `approve-buy`, and `record-order` (which replaces the cancelled order).
 
    **Closes** are one two-leg order that closes both legs together (sell the long
    leg, buy back the short leg), `direction: "credit"`. It starts at the spread's

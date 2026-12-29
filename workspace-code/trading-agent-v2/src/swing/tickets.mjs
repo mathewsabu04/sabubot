@@ -12,8 +12,8 @@ import { priceMoveFor } from './price-move.mjs';
 /**
  * Order tickets for debit spreads. A ticket holds the exact arguments for Robinhood's order
  * review and expires after 15 minutes; the arguments for placing it come only from approvals.mjs,
- * after Mathew's "place" or "close" message, or a selling rule. This code never places, confirms, or
- * cancels an order.
+ * after Mathew's "place" or "close" message, a selling rule, or a top pick from Jev. This code never
+ * places, confirms, or cancels an order.
  */
 
 const ACTIVE = new Set(['pending', 'open', 'partially_filled', 'pending_cancel', 'pending_replace']);
@@ -190,7 +190,7 @@ export async function buildTicket({ dir, broker, plan, side, maxDebit, earnings,
   const id = randomUUID().replaceAll('-', '');
   // Exact arguments for the Action agent's Robinhood MCP calls, in the tools' own field names.
   // review_option_order takes robinhoodOrder. The fields for place_option_order come from the
-  // approve commands (approvals.mjs), once Mathew or a selling rule approves this ticket.
+  // approve commands (approvals.mjs), once Mathew or one of his standing approvals covers this ticket.
   const robinhoodOrder = {
     legs: [
       { option_id: String(plan.legs.long.instrumentId), side: opening ? 'buy' : 'sell',
