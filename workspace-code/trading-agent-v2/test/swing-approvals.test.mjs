@@ -24,8 +24,10 @@ async function inTemp(work) {
 }
 
 /** Saves a bare ticket, so tests can line up several stocks. */
-async function saveTicket(dir, number, ticker, { side = 'buy_to_open', amount = 250, at = START, proposalId = `p-${number}` } = {}) {
+async function saveTicket(dir, number, ticker, { side = 'buy_to_open', amount = 250, at = START, proposalId = `p-${number}`,
+  openTrades = { trades: [], unknown: [] } } = {}) {
   const ticket = { id: hex(number), proposalId, ticker, side, strategy: 'bull_call_spread', limit: amount / 100, estimatedAmount: amount,
+    ...(side === 'buy_to_open' ? { openTrades } : {}),
     snapshotAt: new Date(at - MINUTE).toISOString(), createdAt: new Date(at).toISOString(),
     expiresAt: new Date(at + TICKET_LIFE_MINUTES * MINUTE).toISOString(), robinhoodOrder: { price: (amount / 100).toFixed(2) } };
   await writeJsonAtomic(join(dir, `ticket-${ticket.id}.json`), ticket);
@@ -109,7 +111,7 @@ test('new trades stop at $900 a day; closes are never blocked and a new day star
   await saveTicket(dir, 4, 'DD', { amount: 100 });
   await assert.rejects(approve('place DD'), /\$1000 of new trades today, over the \$900 daily limit \(\$900 already approved, \$100 asked for\)/);
   await saveTicket(dir, 5, 'EE', { side: 'sell_to_close', amount: 400 });
-  assert.equal((await approve('close EE')).newTradesToday.approved, 900);
+  assert.equal(ids(await approve('close EE')).length, 1);
 
   const tomorrow = START + 24 * 60 * MINUTE;
   await saveTicket(dir, 6, 'DD', { amount: 100, at: tomorrow });

@@ -51,8 +51,8 @@ trading. Only you can change it; no
 agent can, and no agent can approve a waiting order for you.
 
 Know what you give up: with it on, Robinhood holds every order, whichever bot sent it.
-With it off, the 15-minute tickets, the $900 daily limit, the $300 cap, and the checks on
-Jev's picks are only our own code and rules. A bot that makes a mistake or ignores its rules
+With it off, the 15-minute tickets, the $900 daily limit, the $900 open-trades limit, the
+$300 cap, and the checks on Jev's picks are only our own code and rules. A bot that makes a mistake or ignores its rules
 could still place an order with any money in the Agentic account.
 
 Do these in order:
@@ -350,6 +350,13 @@ Change history:
   name the 10 AM schedule, and a dry run is never handed to Analysis. Check Grok's Auto Review
   (section 2), or an approval card may hold up orders. Action, Analysis, Jev Label, Research and
   Orchestra: re-read your rules files.
+
+- **2026-12-28: no more than $900 in open trades at once** (Mathew's call). That is about three
+  trades. Code adds up what every trade still held cost, plus today's buys, and refuses a new buy
+  that would go past $900, whether it comes from Jev's picks or from `place <TICKER>`. Selling a
+  trade, by rule or by hand, makes room again. Sales are never blocked. An entry ticket now also
+  needs the capture's `get_option_positions` and `get_option_orders` replies. Action and
+  Analysis: re-read your rules files.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads

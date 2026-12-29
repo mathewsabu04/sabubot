@@ -293,8 +293,12 @@ place orders.
    were both made today and the spread goes the label's way. The ticket must be under 15
    minutes old and unused, the day's new trades must stay within $900, and the stock must not
    have been bought or sold already today. The one step-up below counts as the same buy.
-   Nothing here limits how much is in open trades at once: with a run every weekday, that is
-   whatever buying power the Agentic account has.
+   All open trades together may have cost at most **$900** (2026-12-28), so a buy that would go
+   past it is refused until a trade is sold. The entry ticket's `openTrades` lists what
+   Robinhood shows is still held, at the price paid, plus buys still waiting to fill; a trade
+   you sold by hand stops counting. Every buy approved today counts too, filled or not. If the
+   account holds options that didn't come from our tickets, code can't tell their cost, so
+   `approve-buy` stops and waits for your `place <TICKER>`.
 
    **Your message approves everything else:** a buy that `approve-buy` refused with "type
    place", and a sale no selling rule asks for (step 4). Type one of these to Action:
@@ -310,7 +314,8 @@ place orders.
    which tickets they mean. Each stock must match exactly one ticket that is under
    **15 minutes** old, not used yet, and not replaced by a newer one. New trades can
    cost at most **$900 a day** in total (an approved order that never fills still
-   counts; closes are never blocked). The market must be open. If any check fails,
+   counts), and the $900 open-trades limit above applies to your message too. Closes are
+   never blocked. The market must be open. If any check fails,
    nothing is approved. The result's `robinhoodPlace` is the reviewed order plus
    `ref_id` (the ticket ID), so Robinhood refuses a second order from the same ticket.
    Only `approve`, `approve-buy`, and `approve-sale` return those fields. Each approval is saved as
