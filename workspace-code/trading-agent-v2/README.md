@@ -174,9 +174,9 @@ place orders.
    requests and labels file, so Jev Label only sends the requests:
 
    ```sh
-   npm run swing -- jev-request <analysis-run-id>   # one request per ticker: 14-day news, chart read, fixed question
-   # Jev Label sends each jev/<TICKER>-request.json and saves jev/<TICKER>-response.json
-   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call and confirmed-news rules, labels.json, top picks
+   npm run swing -- jev-request <analysis-run-id>   # one or two requests per ticker: 14-day news, chart read, fixed question
+   # Jev Label sends each jev/<name>-request.json and saves jev/<name>-response.json
+   npm run swing -- jev-labels <analysis-run-id>    # 0.6 close-call, confirmed-news and new-news rules, labels.json, top picks
    ```
 
    **Confirmed news (since 2026-12-23).** A BUY stands only when at least one bullish
@@ -184,15 +184,37 @@ place orders.
    Confirmed means the fact came from a primary source (see the confirmed rule in
    `analysis-agent/subagents/signal.md`), and the signal's strength must be at least 1.
    Otherwise the final label is NO_ACTION with `unconfirmed: true`, and `jevChoice`
-   keeps what Jev said. `labels.json` lists the backing links in `confirmedNews`. A
-   labels file from before this rule can't be screened until `jev-labels` runs again.
+   keeps what Jev said. `labels.json` lists the backing links in `confirmedNews`.
    Stop reviews on open trades still use Jev's answer as it is.
+
+   **New news starts a trade, older news changes how sure Jev is (since 2026-12-28).**
+   News is new until the stock market has had 2 full trading days to react to it
+   (`NEW_NEWS_DAYS` in `src/swing/jev.mjs`; weekends and holidays don't count). On a
+   Wednesday morning that means anything since Monday's 9:30 AM open. A BUY or SELL needs
+   at least one confirmed signal its way on a new post (`newConfirmedNews`). If all of them
+   are older, the final label is NO_ACTION with `oldNewsOnly: true`. News is judged when
+   the labels are first saved, so a run labeled days late can't trade on it.
+
+   Jev still sees all 14 days. Code marks each post `new` or `older`, because Jev is
+   unreliable with dates, and the question asks it to give older posts less weight, to use
+   them to judge how strong the label is, and to treat posts about one event as one piece of
+   news. That last part relies on Jev; code only drops the same link.
+
+   A ticker with both new and older posts is asked about twice: with all 14 days, which is
+   the label, and with the new posts alone (`jev/<TICKER>-new-request.json`), which only
+   shows what the older ones added. `conviction` in `labels.json` keeps both, with a
+   sentence such as "BUY 60% on the 3 new posts alone; the 4 older posts raised it to 72%."
+   A missing second answer is listed in `problems` and changes no label.
+
+   A labels file from before this rule can't be screened or bought; start a new Research run.
+   Open trades are not held to it: their reviews ask the earlier question, and the health
+   check reads an `oldNewsOnly` label as what Jev said.
 
    Jev Label sends you and Analysis the labels and the top picks. Analysis captures
    a Robinhood snapshot for **each of the top three picks**, quoting only strikes
    within 10% of the stock price, and finds a spread for each (the direction comes
    from the label; other tickers are not screened). There can be fewer than three,
-   because only BUY and SELL labels past the 0.6 line with confirmed news behind them
+   because only BUY and SELL labels past the 0.6 line with new confirmed news behind them
    count.
    Both commands require that snapshot. The CLI prices each leg's bid, ask, open
    interest, volume, Greeks, and `asOf` from the file. A missing file, or a missing
@@ -587,12 +609,13 @@ place orders.
    every label Jev gave, not just the ones that became trades, and rebuilds
    `state/swing-paper/label-scores.json`. It compares the first market close after the
    label with the close 2 and 4 weeks later, from Nasdaq's daily prices. BUY is right if
-   the stock rose and SELL if it fell. Labels held back for no confirmed news are scored
-   separately, to show whether that rule helps. NO_ACTION labels show what the stock did
-   and have no right or wrong. The same label on the same stock counts once per 2-week
+   the stock rose and SELL if it fell. Labels held back for no confirmed news, and for
+   confirmed news that was old, are each scored separately, to show whether those rules
+   help. Labels from before the new-news rule are sorted the same way. NO_ACTION labels
+   show what the stock did and have no right or wrong. The same label on the same stock counts once per 2-week
    (or 4-week) window. Every tally also shows how often all labeled stocks rose, because
    a BUY is easy to get right in a rising market. It says "too few to judge" until 50 BUY
-   or SELL calls with confirmed news are scored. Nothing that trades reads these scores.
+   or SELL calls with new confirmed news are scored. Nothing that trades reads these scores.
 
 ### Capturing Robinhood data (raw replies, then code builds the snapshot)
 

@@ -375,6 +375,16 @@ Change history:
   about the whole market. It can only turn a trade yellow. The gain and loss lines did not change.
   Tracker, Jev Label, Research and Action: re-read your rules files.
 
+- **2026-12-28: only new news starts a trade** (Mathew's call). A BUY or SELL now needs confirmed
+  news that the market has had fewer than 2 full trading days to react to. Jev still reads all 14
+  days of posts, but older ones only make it more or less sure. A stock with both kinds is asked
+  about twice, and Jev Label shows Mathew the score with and without the older posts, so expect a
+  few more TypeSafe calls per run. Expect fewer trades too: of the four December 3 to 15 BUYs that
+  passed the confirmed-news rule, one passes this one. The screen and `approve-buy` refuse a
+  labels file made before this rule, so start a new Research run after updating. Open trades keep
+  their rules. Update between checks, not during one. Jev Label, Analysis and Tracker: re-read
+  your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.

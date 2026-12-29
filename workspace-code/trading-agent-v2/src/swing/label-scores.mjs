@@ -1,8 +1,8 @@
 /**
  * The weekly score for every label Jev gave: what the stock did 2 and 4 weeks later (Mathew's
- * decision, 2026-12-23). Labels held back for having no confirmed news are scored beside the ones
- * that passed, so Mathew can see whether that rule helps. Record keeping only: nothing that
- * labels, screens, or trades reads these scores.
+ * decision, 2026-12-23). Labels held back for having no confirmed news, or only old confirmed news,
+ * are scored beside the ones that passed, so Mathew can see whether those rules help. Record
+ * keeping only: nothing that labels, screens, or trades reads these scores.
  *
  * A score starts at the first market close after the label was given, so a jump that came before
  * the label never counts for it. Closes come from Nasdaq; only the ticker is sent.
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { addDays, dailyCloses, daysBetween, each } from './earnings.mjs';
 import { runTime } from './health.mjs';
-import { confirmingNews } from './jev.mjs';
+import { labelBacking } from './jev.mjs';
 import { MAX_HOLD_DAYS, MIN_HOLD_DAYS } from './plans.mjs';
 import { easternDate, lastCloseBefore, sessionAfter, sessionBefore } from './robinhood-raw.mjs';
 
@@ -43,10 +43,13 @@ export function startDay(labeledAt, runId) {
   return sessionAfter(easternDate(runTime(runId)));
 }
 
-/** PASSED and HELD_BACK are BUY or SELL calls with and without confirmed news; the rest is NO_ACTION. */
-function groupOf(entry, confirmed) {
+/**
+ * A BUY or SELL call is PASSED with new confirmed news behind it, OLD_NEWS when all of its confirmed
+ * news was older, and HELD_BACK with none. The rest is NO_ACTION.
+ */
+function groupOf(entry, { confirmedNews, newConfirmedNews }) {
   if (entry.closeCall === true || !['BUY', 'SELL'].includes(entry.jevChoice)) return { group: 'NO_ACTION', call: null };
-  return { group: confirmed.length ? 'PASSED' : 'HELD_BACK', call: entry.jevChoice };
+  return { group: newConfirmedNews.length ? 'PASSED' : confirmedNews.length ? 'OLD_NEWS' : 'HELD_BACK', call: entry.jevChoice };
 }
 
 /** Every saved label, oldest first. A run that can't be read is a problem, not a silent gap. */
@@ -61,10 +64,12 @@ async function savedLabels(root, problems) {
       const mine = [];
       const start = startDay(saved.labeledAt, analysisRunId);
       for (const entry of saved.labels) {
-        // Labels from before the rule did not save their confirmed news; their request still has it.
-        const confirmed = entry.confirmedNews
-          ?? confirmingNews((await readJson(join(folder, `${entry.ticker}-request.json`)))?.state?.signalNotes, entry.jevChoice);
-        mine.push({ analysisRunId, ticker: entry.ticker, ...groupOf(entry, confirmed),
+        // Labels from before the rules did not save which confirmed news was new; their request still
+        // has the posts, so every label is sorted the same way.
+        const backing = entry.newConfirmedNews ? entry : labelBacking({
+          request: await readJson(join(folder, `${entry.ticker}-request.json`)), label: entry.jevChoice,
+          at: Date.parse(saved.labeledAt) || runTime(analysisRunId) });
+        mine.push({ analysisRunId, ticker: entry.ticker, ...groupOf(entry, backing),
           probability: entry.probabilities?.[entry.jevChoice] ?? null, start, moves: {} });
       }
       found.push(...mine);
@@ -104,6 +109,7 @@ export function tallyAt(entries, days) {
   const rose = counted.filter(entry => move(entry) > 0).length;
   return {
     passed: { BUY: calls('PASSED', 'BUY'), SELL: calls('PASSED', 'SELL') },
+    oldNews: { BUY: calls('OLD_NEWS', 'BUY'), SELL: calls('OLD_NEWS', 'SELL') },
     heldBack: { BUY: calls('HELD_BACK', 'BUY'), SELL: calls('HELD_BACK', 'SELL') },
     noAction: { labels: waited.length, rose: waited.filter(entry => move(entry) > 0).length,
       fell: waited.filter(entry => move(entry) < 0).length, averageSizePct: average(waited.map(entry => Math.abs(move(entry)))) },
@@ -119,13 +125,14 @@ const callWords = (name, { calls, right, averageMovePct }) =>
 export function scoreLines(tallies) {
   const lines = [];
   for (const days of CHECKPOINTS) {
-    const { passed, heldBack, noAction, allLabels } = tallies[days];
+    const { passed, oldNews, heldBack, noAction, allLabels } = tallies[days];
     const when = `After ${days / 7} weeks`;
     if (!allLabels.labels) {
       lines.push(`${when}: no labels are old enough to score yet.`);
       continue;
     }
-    lines.push(`${when}, with confirmed news: ${callWords('BUY', passed.BUY)}, ${callWords('SELL', passed.SELL)}.`);
+    lines.push(`${when}, with new confirmed news: ${callWords('BUY', passed.BUY)}, ${callWords('SELL', passed.SELL)}.`);
+    lines.push(`${when}, held back because the confirmed news was old: ${callWords('BUY', oldNews.BUY)}, ${callWords('SELL', oldNews.SELL)}.`);
     lines.push(`${when}, held back for no confirmed news: ${callWords('BUY', heldBack.BUY)}, ${callWords('SELL', heldBack.SELL)}.`);
     if (noAction.labels) {
       lines.push(`${when}, NO ACTION: ${noAction.labels} scored, ${noAction.rose} rose and ${noAction.fell} fell, by ${noAction.averageSizePct}% on average.`);

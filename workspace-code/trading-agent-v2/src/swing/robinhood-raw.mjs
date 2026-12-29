@@ -50,12 +50,20 @@ function isSession(date) {
   return ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) && !holidays.includes(date);
 }
 
+const OPEN_MINUTE = 9 * 60 + 30;
 const closeMinute = date => (EARLY_CLOSES.has(date) ? 13 * 60 : 16 * 60);
 
 /** True only during the NYSE regular session at this moment. */
 export function marketOpenAt(milliseconds) {
   const { date, minutes } = easternClock(milliseconds);
-  return isSession(date) && minutes >= 9 * 60 + 30 && minutes < closeMinute(date);
+  return isSession(date) && minutes >= OPEN_MINUTE && minutes < closeMinute(date);
+}
+
+/** True when this moment is at or after 9:30 AM Eastern on this YYYY-MM-DD date. An unreadable time is not. */
+export function sinceOpenOf(date, milliseconds) {
+  if (!Number.isFinite(milliseconds)) return false;
+  const clock = easternClock(milliseconds);
+  return clock.date > date || (clock.date === date && clock.minutes >= OPEN_MINUTE);
 }
 
 // The Tracker's two checks each market day (Mathew's decision, 2026-12-24): 15 minutes after the

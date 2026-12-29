@@ -206,7 +206,11 @@ function newsCheck({ plan, posts, marketPosts = [], request, response, now }) {
 
 // ---- Jev label flips ----
 
-/** The newest Jev label for this ticker from an analysis run that started after the trade was entered. */
+/**
+ * The newest Jev label for this ticker from an analysis run that started after the trade was
+ * entered. The new-news rule is only about opening a trade, so a label it held back counts here as
+ * what Jev said: confirmed news against a held trade still matters when it is a few days old.
+ */
 export async function latestLabel({ root, plan, enteredAt }) {
   const since = Date.parse(enteredAt);
   const runsDir = join(root, 'outputs/analysis-runs');
@@ -219,8 +223,8 @@ export async function latestLabel({ root, plan, enteredAt }) {
     if (entry && (!latest || at > latest.at)) latest = { at, analysisRunId: runId, entry };
   }
   if (!latest) return null;
-  const { finalLabel, jevChoice, unconfirmed, probabilities } = latest.entry;
-  return { analysisRunId: latest.analysisRunId, finalLabel, probabilities, ...(unconfirmed === true ? { unconfirmed, jevChoice } : {}) };
+  const { finalLabel, jevChoice, unconfirmed, oldNewsOnly, probabilities } = latest.entry;
+  return { analysisRunId: latest.analysisRunId, finalLabel: oldNewsOnly === true ? jevChoice : finalLabel, probabilities, ...(unconfirmed === true ? { unconfirmed, jevChoice } : {}) };
 }
 
 // ---- Chart ----

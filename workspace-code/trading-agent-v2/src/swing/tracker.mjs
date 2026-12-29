@@ -133,8 +133,9 @@ export function recoveryCheck({ plan, entry, spot, mids, today }) {
 
 // ---- Jev questions for a stop review and a take-profit review. All wording lives here; both refuse a request that differs. ----
 
-// The same label question Jev Label asks for new trades (grok-bot/jev.md). A review asks it
-// again on today's news and chart: would this still be a new trade in the same direction?
+// A review asks this on today's news and chart: would this still be a new trade in the same
+// direction? Jev Label asks new trades the same thing, plus how to weigh new and older posts
+// (jev-requests.mjs), which a held trade is not judged on.
 export const LABEL_QUESTION = {
   type: 'choice',
   instructions: `Based on \`approvedPosts\`, \`signalNotes\` and \`chartRead\`, which label fits this stock for a new swing trade held about ${HOLDING_PERIOD} (\`holdingPeriod\`)? Posts can be up to 14 days old; compare \`publishedAt\` with \`asOf\`. Judge the chart on the daily and weekly trend and the swing lean. 1-hour and 2-hour moves are short-term timing detail and are not on their own a reason to change the label.`,
