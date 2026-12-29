@@ -130,11 +130,11 @@ without Mathew asking.
   saved `jev/labels.json` (debit spreads only since 2026-12-13), and refuses
   NO_ACTION, a missing label, or one under the 0.6 gate. The Grok Bot Trading
   Action agent places two-leg spread orders through the
-  Robinhood Trading MCP in Mathew's Agentic account, only after he types
-  `place <TICKER>` (or `close <TICKER>` to sell). Since 2026-12-16 that message is the
-  only approval (Mathew's call: Robinhood's Trade approvals off, his to switch), with one
-  exception since 2026-12-24 (also his call): a take-profit sale at +50% goes in without a
-  message when `npm run swing -- approve-profit` agrees and the price is above the entry.
+  Robinhood Trading MCP in Mathew's Agentic account. A buy goes in only after he types
+  `place <TICKER>`; since 2026-12-16 that message is the only approval (Mathew's call:
+  Robinhood's Trade approvals off, his to switch). Since 2026-12-28 (also his call; take
+  profit since 2026-12-24) every selling rule sells without a message when
+  `npm run swing -- approve-sale` agrees. Any other sale needs `close <TICKER>`.
   The Tracker checks at 9:45 AM ET and an hour before the close.
   `npm run swing -- approve` matches it to one ticket under 15 minutes old and caps new
   trades at $900 a day. The CLI only validates Robinhood snapshots, builds tickets, and

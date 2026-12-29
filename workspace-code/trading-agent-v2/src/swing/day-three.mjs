@@ -3,8 +3,9 @@ import { dateOnly } from './plans.mjs';
 import { HARD_FLOOR_PCT, STOP_LOSS_PCT, TAKE_PROFIT_PCT } from './tracker.mjs';
 
 // The day-three chart read (Mathew's call, 2026-12-28). Three closes past the invalidation line
-// still sell. The chart is shown beside that EXIT so he can decide, and the journal keeps score of
-// selling that day against keeping the trade. Nothing here changes an action or an order.
+// still sell, on their own (his call later that day). The chart is shown beside that EXIT, and the
+// journal keeps score of selling that day against keeping the trade. Nothing here changes an
+// action or an order.
 
 /** Scored flags needed before the tally says anything about which choice is better. */
 export const ENOUGH_TO_JUDGE = 20;

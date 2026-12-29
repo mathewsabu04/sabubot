@@ -2,13 +2,13 @@ import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
-import { easternDate, marketOpenAt } from './robinhood-raw.mjs';
+import { checkSlot, easternDate, marketOpenAt } from './robinhood-raw.mjs';
 
 /**
  * Mathew's typed "place NVDA" or "close NVDA" approves an order, so code decides which ticket it
  * means. It must match exactly one unexpired, unused ticket per stock; anything else approves
- * nothing. The one standing approval is a take-profit sale still in profit (his decision,
- * 2026-12-24), and code decides that too. These two are the only sources of `robinhoodPlace`, the
+ * nothing. His one standing approval is for a sale the exit check's own rules ask for (his decision,
+ * 2026-12-28), and code decides that too. These two are the only sources of `robinhoodPlace`, the
  * fields Trading Action passes to place_option_order. This code never places an order itself.
  */
 
@@ -88,14 +88,18 @@ const approvedOrder = ticket => ({
 const PROFIT_REASONS = ['TAKE_PROFIT', 'TAKE_PROFIT_REVIEW_SELL'];
 
 /**
- * Mathew's standing approval for take-profit sales (2026-12-24): a close ticket may go in without
- * his message when the exit check, run on the ticket's own snapshot, says to take profit, and the
- * ticket's price is still above what the trade cost. The one step-down of a sale approved this way
- * today counts as the same sale. Every other sale, and every buy, still needs his typed message.
+ * Mathew's standing approval for sales (take profit 2026-12-24, every selling rule 2026-12-28): a
+ * close ticket may go in without his message when the exit check, run on the ticket's own snapshot,
+ * says CLOSE. The one step-down of a sale approved this way today counts as the same sale.
+ *
+ * Two limits, because nobody looks at the price first. A sale made only to take profit must still
+ * be above what the trade cost. Every other rule sells from the close check on, never in the
+ * morning, when the exit check would count an opening price as that day's close. A buy, and a sale
+ * no rule asks for, still need his typed message.
  */
-export async function approveTakeProfit({ dir, ticket, check, now = Date.now() }) {
+export async function approveSale({ dir, ticket, check, now = Date.now() }) {
   const ask = `Show Mathew the ticket and wait for him to type close ${ticket.ticker}`;
-  if (ticket.side !== SIDES.close) throw new Error('Only a sale can take profit. A buy needs Mathew to type place <TICKER>');
+  if (ticket.side !== SIDES.close) throw new Error('Only a sale can go in without his message. A buy needs Mathew to type place <TICKER>');
   const [tickets, approvals] = await Promise.all([readAll(dir, 'ticket-'), readAll(dir, 'approval-')]);
   if (approvals.some(item => item.ticketId === ticket.id)) throw new Error(`The ${ticket.ticker} ticket was already approved`);
   if (!newestTickets(tickets).some(item => item.id === ticket.id)) throw new Error(`A newer ${ticket.ticker} ticket replaced this one. Use the newest`);
@@ -107,19 +111,26 @@ export async function approveTakeProfit({ dir, ticket, check, now = Date.now() }
   const position = check.positions.find(item => item.proposalId === ticket.proposalId);
   if (!position) throw new Error('This trade is not open');
   const stepDownOf = approvals.find(item => item.ticketId === ticket.retryOf);
-  const sameSale = stepDownOf?.standing === 'TAKE_PROFIT' && easternDate(Date.parse(stepDownOf.approvedAt)) === easternDate(now);
-  const takesProfit = position.action === 'CLOSE' && position.reasons.some(reason => PROFIT_REASONS.includes(reason));
-  if (!takesProfit && !sameSale) {
-    throw new Error(`Not a take-profit sale: the exit check says ${position.action}${position.reasons.length ? ` (${position.reasons.join(', ')})` : ''}. ${ask}`);
+  const sameSale = stepDownOf?.standing && easternDate(Date.parse(stepDownOf.approvedAt)) === easternDate(now) ? stepDownOf.standing : null;
+  const reasons = position.action === 'CLOSE' ? position.reasons : [];
+  const takesProfit = sameSale === 'TAKE_PROFIT' || reasons.some(reason => PROFIT_REASONS.includes(reason));
+  const otherRules = reasons.filter(reason => !PROFIT_REASONS.includes(reason));
+  if (!takesProfit && !otherRules.length && sameSale !== 'SELL_RULE') {
+    throw new Error(`No selling rule asks for this sale: the exit check says ${position.action}${position.reasons.length ? ` (${position.reasons.join(', ')})` : ''}. ${ask}`);
   }
-  if (!(Number.isFinite(position.entry) && ticket.limit > position.entry)) {
-    throw new Error(`The sale at $${ticket.limit} is not above the entry of $${position.entry}, so it is no longer in profit. ${ask}`);
+  const profitSale = takesProfit && Number.isFinite(position.entry) && ticket.limit > position.entry;
+  const ruleSale = sameSale === 'SELL_RULE' || (otherRules.length > 0 && checkSlot(now).endsWith('close'));
+  if (!profitSale && !ruleSale) {
+    throw new Error(otherRules.length
+      ? `Too early in the day for ${otherRules.join(', ')}: before 11:00 AM ET only take profit sells on its own, and the close check handles the rest. To sell now: ${ask}`
+      : `The sale at $${ticket.limit} is not above the entry of $${position.entry}, so it is no longer in profit. ${ask}`);
   }
-  await saveApproval(dir, ticket, { standing: 'TAKE_PROFIT', reasons: position.reasons, entry: position.entry }, now);
+  await saveApproval(dir, ticket, { standing: ruleSale ? 'SELL_RULE' : 'TAKE_PROFIT', reasons: position.reasons, entry: position.entry }, now);
   return {
     approved: [approvedOrder(ticket)],
-    gainPct: Math.round((ticket.limit / position.entry - 1) * 1000) / 10,
-    next: 'Call place_option_order once with exactly robinhoodPlace, then record-order, then tell Mathew what sold and at what price.'
+    reasons: position.reasons,
+    gainPct: position.entry > 0 ? Math.round((ticket.limit / position.entry - 1) * 1000) / 10 : null,
+    next: 'Call place_option_order once with exactly robinhoodPlace, then record-order, then tell Mathew what sold, why, and at what price.'
   };
 }
 

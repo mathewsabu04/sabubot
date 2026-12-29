@@ -9,7 +9,7 @@ import { scoreLabels } from './swing/label-scores.mjs';
 import { jevDirection } from './swing/jev.mjs';
 import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
-import { approveTakeProfit, approveTickets } from './swing/approvals.mjs';
+import { approveSale, approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
 import { createSnapshotBroker } from './swing/snapshot.mjs';
 import { buildSnapshot, checkSlot, checkTimes, verifiedSnapshot } from './swing/robinhood-raw.mjs';
@@ -324,12 +324,12 @@ async function main() {
     case 'approve':
       // Mathew's typed "place NVDA" or "close NVDA": finds the one ticket it means and returns its order fields.
       return approveTickets({ dir, action: id, names: args });
-    case 'approve-profit': {
-      // Mathew's standing approval for take-profit sales still in profit. Anything else is refused.
+    case 'approve-sale': {
+      // Mathew's standing approval for a sale the exit check's rules ask for. Anything else is refused.
       const ticket = await loadTicket(id);
       const market = await broker();
       const check = await exitCheck({ dir, broker: market });
-      return approveTakeProfit({ dir, ticket, check: { ...check, snapshotAt: market.capturedAt } });
+      return approveSale({ dir, ticket, check: { ...check, snapshotAt: market.capturedAt } });
     }
     case 'check-time':
       // Read-only: today's two Tracker checks, and which one (if any) is due right now.
@@ -356,7 +356,7 @@ async function main() {
         recovery: review.position.recovery ?? { passes: false, reason: 'Recovery math needs fresh stock and option quotes' } });
       await writeJsonAtomic(join(folder, 'decision.json'), decision);
       return { ...decision, next: decision.decision === 'SELL'
-        ? `Send Action Agent: close ${review.plan.id} (stop loss, review said sell). Action runs ticket ${review.plan.id} close --snapshot <file>.`
+        ? `Send Action Agent: close ${review.plan.id} (stop loss, review said sell). Action sells it without waiting for Mathew.`
         : 'No order. Report the hold and the checks to Mathew.' };
     }
     case 'profit-request':
@@ -462,7 +462,7 @@ async function main() {
       const pattern = read?.pattern && !/^none\b/i.test(read.pattern) ? read.pattern : null;
       const record = dayThreeRecord({ plan, position, chart, pattern, now });
       await writeJsonAtomic(join(dayThreeDir(dir, plan.id), `${today}.json`), record);
-      return { ...record, next: `Still EXIT. Put line in the update, copied exactly. Mathew decides with close ${plan.ticker}.` };
+      return { ...record, next: 'Still EXIT, and the sale does not wait for this. Put line in the update, copied exactly.' };
     }
     case 'journal': {
       const journal = await buildJournal({ dir, broker: await broker() });
@@ -473,7 +473,7 @@ async function main() {
       // Record keeping only: what each labeled stock did 2 and 4 weeks later. Needs no snapshot.
       return scoreLabels({ root, dir });
     default:
-      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-profit, record-order, order-status, check-time, exit-check, day-three, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
+      throw new Error('Use snapshot, chart, evidence, directions, jev-request, jev-labels, screen, propose, proposal, ticket, approve, approve-sale, record-order, order-status, check-time, exit-check, day-three, health-request, health, stop-request, stop-review, profit-request, profit-review, journal, label-scores, earnings, earnings-request, or earnings-results (market commands need --snapshot <file>)');
   }
 }
 

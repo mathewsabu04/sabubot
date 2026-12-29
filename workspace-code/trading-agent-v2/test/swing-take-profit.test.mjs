@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { approveTakeProfit, approveTickets } from '../src/swing/approvals.mjs';
+import { approveSale, approveTickets } from '../src/swing/approvals.mjs';
 import { buildJournal, exitCheck, takeProfitDir } from '../src/swing/review.mjs';
 import { checkSlot } from '../src/swing/robinhood-raw.mjs';
 import { buildTicket, recordRobinhoodOrder } from '../src/swing/tickets.mjs';
@@ -45,7 +45,7 @@ function goodReview(plan, now) {
 const save = (dir, plan, now, decision) => writeJsonAtomic(join(takeProfitDir(dir, plan.id, checkSlot(now)), 'decision.json'), decision);
 const closeTicket = (dir, market, plan, retry = false) =>
   buildTicket({ dir, broker: marketBroker(market), plan, side: 'sell_to_close', retry, now: market.now });
-const approve = async (dir, market, ticket) => approveTakeProfit({ dir, ticket, now: market.now,
+const approve = async (dir, market, ticket) => approveSale({ dir, ticket, now: market.now,
   check: { ...await checkAll(dir, market), snapshotAt: marketBroker(market).capturedAt } });
 
 test('a take-profit review holds only when the news and the chart both back it; anything missing takes profit', () => inTemp(async dir => {
@@ -124,7 +124,7 @@ test('a take-profit sale needs no message, works once, and its step-down is the 
   const { plan } = await enter(dir, market);
   market.now = OPEN_CHECK; setMark(market, 3.1);
   let ticket = await closeTicket(dir, market, plan);
-  await assert.rejects(approve(dir, market, ticket), /Not a take-profit sale: the exit check says TAKE_PROFIT_REVIEW/, 'not before the review');
+  await assert.rejects(approve(dir, market, ticket), /No selling rule asks for this sale: the exit check says TAKE_PROFIT_REVIEW/, 'not before the review');
 
   await save(dir, plan, market.now, { decision: 'SELL', pnlPct: 55 });
   const result = await approve(dir, market, ticket);
@@ -157,22 +157,17 @@ test('with little time left +50% sells with no review, and its step-down still c
   assert.equal((await approve(dir, market, stepDown)).approved[0].limit, 2.7);
 }));
 
-test('only a take-profit sale still in profit skips the message: every other order is refused', () => inTemp(async dir => {
+test('a take-profit sale must still be in profit, and a buy or a sale no rule asks for is refused', () => inTemp(async dir => {
   const market = spreadMarket();
   const buyPlan = await propose(dir, market);
   const buy = await buildTicket({ dir, broker: marketBroker(market), plan: buyPlan, side: 'buy_to_open', maxDebit: 300, earnings: CLEAR, now: market.now });
-  await assert.rejects(approve(dir, market, buy), /Only a sale can take profit/);
+  await assert.rejects(approve(dir, market, buy), /Only a sale can go in without his message/);
 
   const { plan } = await enter(dir, market);
   market.now = OPEN_CHECK;
-  setMark(market, 0.75);
-  let ticket = await closeTicket(dir, market, plan);
-  await assert.rejects(approve(dir, market, ticket), /Not a take-profit sale: the exit check says CLOSE \(HARD_FLOOR\).*type close XYZ/);
-
   setMark(market, 2.4);
-  market.now += MINUTE;
-  ticket = await closeTicket(dir, market, plan);
-  await assert.rejects(approve(dir, market, ticket), /Not a take-profit sale: the exit check says HOLD/);
+  let ticket = await closeTicket(dir, market, plan);
+  await assert.rejects(approve(dir, market, ticket), /No selling rule asks for this sale: the exit check says HOLD.*type close XYZ/);
 
   // The review said sell, but the price fell back to the entry before the sale went in.
   await save(dir, plan, market.now, { decision: 'SELL', pnlPct: 55 });
@@ -185,7 +180,7 @@ test('only a take-profit sale still in profit skips the message: every other ord
   setMark(market, 3.1);
   market.now += MINUTE;
   ticket = await closeTicket(dir, market, plan);
-  await assert.rejects(approveTakeProfit({ dir, ticket, now: market.now,
+  await assert.rejects(approveSale({ dir, ticket, now: market.now,
     check: { ...await checkAll(dir, market), snapshotAt: new Date(market.now).toISOString() } }), /same snapshot/);
   const replaced = ticket;
   market.now += MINUTE;
