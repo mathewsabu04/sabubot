@@ -168,7 +168,9 @@ async function finalize() {
     exporter
   });
 
-  await writeJsonAtomic(join(directory, 'final-result.json'), result);
+  // `live` marks a run that moves the watermarks. Only those posts carry over to a later analysis.
+  const live = !parsed.values['dry-run'] && collection.mode === 'live';
+  await writeJsonAtomic(join(directory, 'final-result.json'), { ...result, live });
   if (!parsed.values['dry-run']) {
     const history = new Map(priorPosts.map(post => [post.post_id || post.id, post]));
     for (const post of collection.posts) history.set(post.post_id, post);

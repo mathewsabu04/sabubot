@@ -8,6 +8,7 @@ import {
   researchResultToAnalysisItems,
   sheetValuesToAnalysisItems
 } from './analysis/input.mjs';
+import { researchPosts } from './analysis/research-runs.mjs';
 import { createSignalSubagent } from './analysis/signal.mjs';
 import { createSummarySubagent, renderTickerSummaryMarkdown } from './analysis/summary.mjs';
 import { createDecisionLookup } from './judgment/file-provider.mjs';
@@ -27,7 +28,6 @@ const parsed = parseArgs({
 
 const command = parsed.positionals[0];
 const root = process.cwd();
-const researchOutputRoot = resolve(root, 'outputs/runs');
 const analysisOutputRoot = resolve(root, 'outputs/analysis-runs');
 
 function newRunId() {
@@ -65,9 +65,10 @@ async function collect() {
     source = { type: 'fixture', path: resolve(parsed.values.input) };
   } else if (parsed.values['research-run']) {
     const researchRunId = validRunId(parsed.values['research-run'], '--research-run');
-    const result = await readJson(join(researchOutputRoot, researchRunId, 'final-result.json'));
-    items = researchResultToAnalysisItems(result);
-    source = { type: 'research-run', run_id: researchRunId };
+    const posts = await researchPosts({ root, runId: researchRunId });
+    items = posts.items;
+    // Earlier live runs, such as a news-only run, whose posts no analysis had used yet.
+    source = { type: 'research-run', run_id: researchRunId, carried_runs: posts.carried };
   } else {
     throw new Error('Pass --research-run <research-run-id> (a finalized local Research run) or --input <file>');
   }

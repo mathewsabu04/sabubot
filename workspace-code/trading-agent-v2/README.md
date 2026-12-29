@@ -158,6 +158,12 @@ place orders.
    finalizing, `npm run swing -- evidence <research-run-id>` lists the approved
    posts to send to Analysis.
 
+   **News-only runs aren't skipped** (2026-12-28). A run hands on its own approved posts plus
+   those of earlier live runs, up to 14 days back, that no finished analysis has used yet.
+   So news saved by a 2 PM news-only run reaches the next morning's picks. `evidence` lists
+   those runs as `carriedRuns`, and the analysis keeps them in its `source.carried_runs`. A dry
+   run is never carried (`live` is false in its `final-result.json`).
+
 2. **Analysis** runs `npm run analysis -- collect --research-run <id>` and the
    sub-agents in `analysis-agent/SKILL.md`, then asks the technical analysis
    agent for a chart read on every ticker, which it saves with

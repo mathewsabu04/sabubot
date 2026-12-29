@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { join, resolve } from 'node:path';
-import { researchResultToAnalysisItems } from './analysis/input.mjs';
+import { researchPosts } from './analysis/research-runs.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
 import { earningsConflict, legContracts, planSpread, repriceSpread, screenSpreads } from './swing/plans.mjs';
 import { earningsFor, withEarnings } from './swing/earnings.mjs';
@@ -188,9 +188,9 @@ async function loadReview(kind, planId) {
 async function main() {
   switch (command) {
     case 'evidence': {
-      const finalized = await requireJson(join(root, 'outputs/runs', safeId(id), 'final-result.json'), 'Finalized research run not found');
-      if (finalized.run_id !== id) throw new Error('Research run ID mismatch');
-      return { researchRunId: id, approved: researchResultToAnalysisItems(finalized) };
+      // The same posts Analysis will collect: this run's, plus any from earlier runs it has not used yet.
+      const { items, carried } = await researchPosts({ root, runId: safeId(id) });
+      return { researchRunId: id, carriedRuns: carried, approved: items };
     }
     case 'directions': {
       // Read-only: report each ticker's signals and, when Jev Label has saved labels.json,
