@@ -212,12 +212,12 @@ test('news check uses fixed questions and fresh answers; no news since entry nee
   assert.equal(healthRequest({ plan, model: 'jev-1.14.0', enteredAt: '2026-12-01T00:00:00Z', posts: [], now }), null);
   assert.throws(() => healthRequest({ plan, model: 'jev-latest', enteredAt: 'x', posts, now }), /pinned/);
   const request = healthRequest({ plan, company: 'XYZ Corp', model: 'jev-1.14.0', enteredAt: '2026-12-01T00:00:00Z', posts, now });
-  assert.deepEqual(request.questions, healthQuestions('call'));
+  assert.deepEqual(request.questions, healthQuestions('call', { posts }));
   assert.match(request.questions.badNews.instructions, /`posts`/);
   assert.deepEqual(request.state.tradeReason.keyEvidence, [plan.evidence[0].detail]);
 
   const response = { answers: { thesisBroken: { type: 'noul', noul: 0.9 }, badNews: { type: 'noul', noul: 0.8 } } };
-  assert.deepEqual(newsCheck({ plan, posts, request, response, now }), { posts: 1, status: 'CHECKED', thesisBroken: 0.9, badNews: 0.8 });
+  assert.deepEqual(newsCheck({ plan, posts, request, response, now }), { posts: 1, marketPosts: 0, status: 'CHECKED', thesisBroken: 0.9, badNews: 0.8 });
   assert.equal(newsCheck({ plan, posts, request, response: null, now }).status, 'NOT_CHECKED');
   assert.equal(newsCheck({ plan, posts, request, response, now: now + 2 * DAY }).status, 'NOT_CHECKED');
   const reworded = { ...request, questions: { ...request.questions, thesisBroken: { ...request.questions.thesisBroken, instructions: 'Fine?' } } };
@@ -291,10 +291,12 @@ test('a red health check closes the spread, and the journal scores the early exi
   }
 });
 
-test('news counts as checked only when Research ran today or on the last trading day; stale news is yellow, never red', async () => {
+test('news counts as checked only when Research ran recently enough for the check; stale news is yellow, never red', async () => {
   const root = await mkdtemp(join(tmpdir(), 'health-news-age-'));
   try {
-    const monday = '2026-12-14';
+    // Monday at the 9:45 AM open check, before Research's 10 AM run, and at the 3 PM close check.
+    const monday = Date.parse('2026-12-14T14:45:00Z');
+    const mondayClose = Date.parse('2026-12-14T20:00:00Z');
     assert.deepEqual(newsFreshness(await lastResearchRun(root), monday), { researchLastRan: null, fresh: false });
 
     // Thursday's run is too old on Monday; a run folder without a final result doesn't count.
@@ -307,10 +309,17 @@ test('news counts as checked only when Research ran today or on the last trading
     // Friday's run covers Monday: the last trading day before it.
     await writeJsonAtomic(join(root, 'outputs/runs/2026-12-11T19-30-00-000Z-cccc/final-result.json'), { ranked: [] });
     assert.equal(newsFreshness(await lastResearchRun(root), monday).fresh, true);
-    assert.equal(newsFreshness(await lastResearchRun(root), '2026-12-15').fresh, false, 'Friday is too old on Tuesday');
-    // The market is closed on Friday, December 25, so Thursday's run still covers Monday.
-    assert.equal(newsFreshness({ at: '2026-12-24T15:00:00.000Z' }, '2026-12-28').fresh, true);
-    assert.equal(newsFreshness({ at: '2026-12-23T15:00:00.000Z' }, '2026-12-28').fresh, false);
+    assert.equal(newsFreshness(await lastResearchRun(root), Date.parse('2026-12-15T14:45:00Z')).fresh, false, 'Friday is too old on Tuesday');
+    // The market is closed on Friday, December 25, so Thursday's run still covers Monday's open.
+    assert.equal(newsFreshness({ at: '2026-12-24T15:00:00.000Z' }, Date.parse('2026-12-28T14:45:00Z')).fresh, true);
+    assert.equal(newsFreshness({ at: '2026-12-23T15:00:00.000Z' }, Date.parse('2026-12-28T14:45:00Z')).fresh, false);
+    // The close check asks for its own news-only run, so only a run from the last 90 minutes counts.
+    assert.equal(newsFreshness(await lastResearchRun(root), mondayClose).fresh, false, "Friday's run says nothing about Monday's news");
+    assert.equal(newsFreshness({ at: '2026-12-14T15:00:00.000Z' }, mondayClose).fresh, false, 'the 10 AM run is too old at 3 PM');
+    assert.equal(newsFreshness({ at: '2026-12-14T18:30:00.000Z' }, mondayClose).fresh, true);
+    assert.equal(newsFreshness({ at: '2026-12-14T20:04:00.000Z' }, Date.parse('2026-12-14T20:25:00Z')).fresh, true);
+    assert.deepEqual(newsFreshness(null, mondayClose), { researchLastRan: null, fresh: false });
+    assert.equal(newsFreshness({ at: '2026-12-14T15:00:00.000Z' }, Date.parse('2026-12-14T15:59:00Z')).fresh, true);
 
     const now = Date.parse('2026-12-14T19:30:00Z');
     const decide = news => decideHealth({ plan, position: position(5), chart: green, entryLine, now, news, label: null, recovery: null, previous: null });

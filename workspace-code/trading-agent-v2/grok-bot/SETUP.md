@@ -364,6 +364,17 @@ Change history:
   daily 2 PM news-only run safe to add (section 4). Runs saved before this change are not carried.
   Research and Analysis: re-read your rules files.
 
+- **2026-12-28: the Tracker says so when it couldn't look.** Three changes. (1) `exit-check`
+  refuses when the positions or orders reply is missing or a needed page wasn't saved, keeps a
+  held trade whose entry order it can't find, and lists held contracts it doesn't know. A trade
+  with no fresh price is NOT CHECKED, never green. (2) Every close
+  check gets fresh news (Mathew's call): Tracker asks Research for a news-only run and waits up to
+  20 minutes. A sale the exit check already asks for never waits. If Research doesn't finish, the
+  trades are yellow (`NEWS_STALE`) and a take-profit review sells. The stop and take-profit
+  reviews now also see approved posts that Analysis hasn't read yet. (3) Posts that name no company now reach the health check, with a third Jev question
+  about the whole market. It can only turn a trade yellow. The gain and loss lines did not change.
+  Tracker, Jev Label, Research and Action: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -386,14 +397,9 @@ The code knows the 2026 and 2027 holidays and half days. Mathew also has a 10 AM
 Research chain, which ends with Trading Action buying Jev's top picks. Every other agent runs
 only when he messages it or another agent hands it work.
 
-**A 2 PM news-only run (optional).** It gives the 3 PM check news from after 10 AM, so bad news can
-sell a trade the same day. It makes no picks and buys nothing. Add one weekday task for the
-**Research Agent** at 2:00 PM Eastern:
-
-> News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.
-
-If it doesn't finish before 3 PM, start it earlier. On half days the close check is at noon, before
-this run, so that check uses the 10 AM news.
+**No 2 PM news-only run is needed.** Since 2026-12-28 the Tracker asks Research for fresh news
+itself at every close check, half days included. If you added a 2:00 PM task for the Research Agent,
+you can delete it.
 
 To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
 section 6):
@@ -401,7 +407,7 @@ section 6):
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
 | Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade, with the market open: it buys Jev's top picks |
-| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Days you only check open trades, before the Tracker's close check |
+| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Any time you want fresh news without new trades. The Tracker asks for one itself at each close check |
 | Tracker Agent | `Close check: capture a Robinhood snapshot, run exit-check, take profit first, then the health checks, and tell me.` | Any time the market is open, if you want a check outside the schedule |
 | Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the close check |
 

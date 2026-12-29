@@ -1,18 +1,19 @@
 /**
  * Daily health check for open swing trades: green, yellow, or red.
  *
- * Four areas feed it: news since entry (Jev answers two yes/no questions), the chart (EMA
+ * Four areas feed it: news since entry (Jev answers up to three yes/no questions), the chart (EMA
  * trend and support, computed here from Robinhood daily closes), price (gain or loss), and
  * time (can the option still recover by the exit date). Jev makes the news judgments; this
  * code holds the rules that turn every answer into a color. Red sells, yellow is reported
- * only, green holds. It is read-only and never creates tickets or orders.
+ * only, green holds. With no fresh price there is no color: the trade is NOT_CHECKED. It is
+ * read-only and never creates tickets or orders.
  */
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { dateOnly } from './plans.mjs';
 import { closesPastLine } from './review.mjs';
-import { easternDate, sessionBefore } from './robinhood-raw.mjs';
+import { checkSlot, easternDate, sessionBefore } from './robinhood-raw.mjs';
 import { badNewsQuestion, recoveryCheck } from './tracker.mjs';
 import { LEVEL_BREAK, ema, keyLevel, levelsFrom, round, rsiReading, weekKey } from './chart-math.mjs';
 
@@ -22,6 +23,15 @@ export const NEWS_YES = 0.7;
 export const NEWS_NO = 0.3;
 export const LOSS_WARNING_PCT = -20;
 export const MAX_POSTS = 30;
+export const MAX_MARKET_POSTS = 30;
+export const MARKET_NEWS_DAYS = 7;
+/** How old Research's last run may be at the close check, which asks for a news-only run of its own. */
+export const CLOSE_NEWS_MINUTES = 90;
+/**
+ * Warnings that say something wasn't looked at, or that the whole market is weak. They never count
+ * as the first of the two weak checks behind WEAK_NO_RECOVERY, which sells.
+ */
+const NOT_WEAKNESS = new Set(['NEWS_STALE', 'CHART_NOT_CHECKED', 'MARKET_NEWS_AGAINST']);
 export const HISTORY_DAYS = 200;
 const RUN_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/;
 const HEALTH_DAY = /^(\d{4}-\d{2}-\d{2})\.json$/;
@@ -49,26 +59,44 @@ const mentions = (item, ticker, company) => (item.filter?.companies ?? []).some(
   (entry.ticker && String(entry.ticker).toUpperCase() === ticker) ||
   (company && String(entry.name ?? '').toLowerCase() === company.toLowerCase()));
 
-/**
- * Every post that passed Research filtering (any rank score, not only the 70+ approved
- * ones) about this stock, published after the trade was entered. Newest first, deduplicated.
- */
-export async function postsSinceEntry({ root, ticker, company, enteredAt }) {
-  const since = Date.parse(enteredAt);
+/** Research posts published after `since` that `wanted` accepts, newest first, deduplicated. */
+async function filteredPosts({ root, since, wanted, max, from = 'ranked' }) {
   const runsDir = join(root, 'outputs/runs');
   const byUrl = new Map();
   for (const runId of await list(runsDir)) {
     const result = await readJson(join(runsDir, runId, 'final-result.json'));
-    for (const item of result?.ranked ?? []) {
+    for (const item of result?.[from] ?? []) {
       const post = item.post ?? {};
       const at = Date.parse(post.posted_at);
-      if (!post.url || !post.text || !(at > since) || !mentions(item, ticker, company)) continue;
+      if (!post.url || !post.text || !(at > since) || !wanted(item)) continue;
       byUrl.set(post.url, { source: post.source_name || post.author_handle || null, publishedAt: post.posted_at,
         url: post.url, text: post.text });
     }
   }
-  return [...byUrl.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, MAX_POSTS);
+  return [...byUrl.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, max);
 }
+
+/**
+ * Every post that passed Research filtering (any rank score, not only the 70+ approved
+ * ones) about this stock, published after the trade was entered.
+ */
+export const postsSinceEntry = ({ root, ticker, company, enteredAt }) => filteredPosts({ root,
+  since: Date.parse(enteredAt), max: MAX_POSTS, wanted: item => mentions(item, ticker, company) });
+
+/**
+ * Approved posts (70+) about this stock since `since`, straight from Research. The reviews add these
+ * to the posts Analysis has read, so news from a news-only run counts before Analysis runs again.
+ */
+export const approvedPostsSince = ({ root, ticker, company, since }) => filteredPosts({ root, since,
+  max: MAX_POSTS, from: 'approved_for_export', wanted: item => mentions(item, ticker, company) });
+
+/**
+ * Posts that passed Research filtering but name no company, such as a sell-off of all AI stocks:
+ * published after the entry and in the last week, so an old scare doesn't warn for the whole hold.
+ */
+export const marketPostsSinceEntry = ({ root, enteredAt, now }) => filteredPosts({ root,
+  since: Math.max(Date.parse(enteredAt), now - MARKET_NEWS_DAYS * DAY), max: MAX_MARKET_POSTS,
+  wanted: item => !item.filter?.companies?.length });
 
 /**
  * When Research last collected news: the newest research run with a final result (live or
@@ -86,15 +114,17 @@ export async function lastResearchRun(root) {
 }
 
 /**
- * News is fresh when Research ran today or on the last trading day before today (the same window
- * as a recent TA read). Stale news turns the health check yellow (NEWS_STALE); it never sells.
+ * Whether Research ran recently enough for this check. The close check (11:00 AM Eastern on) asks
+ * for its own news-only run, so its news must be from the last CLOSE_NEWS_MINUTES. At the open
+ * check, before Research's 10 AM run, the last trading day counts. Stale news turns the health
+ * check yellow (NEWS_STALE), which never sells, and makes a take-profit review take the profit.
  */
-export function newsFreshness(lastRun, today) {
+export function newsFreshness(lastRun, now) {
   const at = lastRun ? Date.parse(lastRun.at) : NaN;
-  return {
-    researchLastRan: lastRun?.at ?? null,
-    fresh: Number.isFinite(at) && dateOnly(at) >= sessionBefore(today)
-  };
+  const recent = checkSlot(now).endsWith('open')
+    ? easternDate(at || 0) >= sessionBefore(easternDate(now))
+    : now - at <= CLOSE_NEWS_MINUTES * 60_000;
+  return { researchLastRan: lastRun?.at ?? null, fresh: Number.isFinite(at) && recent };
 }
 
 const THESIS_QUESTION = {
@@ -106,11 +136,30 @@ const THESIS_QUESTION = {
   }
 };
 
-export const healthQuestions = type => ({ thesisBroken: THESIS_QUESTION, badNews: badNewsQuestion(type, 'posts') });
+/** Asks about news for the whole market, in the direction that hurts this trade. It can only warn. */
+function marketNewsQuestion(type) {
+  const [move, example] = type === 'call'
+    ? ['fall', 'a broad sell-off of technology stocks, a higher interest rate, or a new tariff']
+    : ['rise', 'a broad rally of technology stocks, a lower interest rate, or a lifted tariff'];
+  return {
+    type: 'noul',
+    instructions: `Does a post in \`marketPosts\` report confirmed news that should make AI and technology stocks as a group ${move} over the next few weeks?`,
+    criteria: {
+      true: `A post reports confirmed news, such as ${example}, that should make AI and technology stocks as a group ${move} over the next few weeks.`,
+      false: 'Every post reports news that is unconfirmed, minor, about one company only, or points the other way.'
+    }
+  };
+}
+
+/** The fixed questions, only for the lists that hold posts: Jev is never asked about an empty list. */
+export const healthQuestions = (type, { posts = [], marketPosts = [] }) => ({
+  ...(posts.length ? { thesisBroken: THESIS_QUESTION, badNews: badNewsQuestion(type, 'posts') } : {}),
+  ...(marketPosts.length ? { marketNews: marketNewsQuestion(type) } : {})
+});
 
 /** The full Jev request for one trade's daily health check; null when there is no news since entry. */
-export function healthRequest({ plan, company, model, enteredAt, posts, now }) {
-  if (!posts.length) return null;
+export function healthRequest({ plan, company, model, enteredAt, posts, marketPosts = [], now }) {
+  if (!posts.length && !marketPosts.length) return null;
   if (!model || /-latest$/.test(model)) throw new Error('Set TYPESAFE_MODEL in .env to a pinned Jev model, never -latest');
   return {
     model,
@@ -124,29 +173,35 @@ export function healthRequest({ plan, company, model, enteredAt, posts, now }) {
         assessment: plan.rationale ?? '',
         keyEvidence: (plan.evidence ?? []).map(item => item.detail ?? String(item))
       },
-      posts
+      posts,
+      marketPosts
     },
-    questions: healthQuestions(plan.type)
+    questions: healthQuestions(plan.type, { posts, marketPosts })
   };
 }
 
-function newsCheck({ plan, posts, request, response, now }) {
-  if (!posts.length) return { status: 'NO_NEWS', posts: 0 };
-  const base = { posts: posts.length };
+function newsCheck({ plan, posts, marketPosts = [], request, response, now }) {
+  const base = { posts: posts.length, marketPosts: marketPosts.length };
+  if (!posts.length && !marketPosts.length) return { ...base, status: 'NO_NEWS' };
   if (!request || !response) return { ...base, status: 'NOT_CHECKED', reason: 'Jev health request or response is missing' };
-  if (request.state?.ticker !== plan.ticker || JSON.stringify(request.questions) !== JSON.stringify(healthQuestions(plan.type))) {
+  const sent = { posts: request.state?.posts ?? [], marketPosts: request.state?.marketPosts ?? [] };
+  const questions = healthQuestions(plan.type, sent);
+  if (request.state?.ticker !== plan.ticker || JSON.stringify(request.questions) !== JSON.stringify(questions)) {
     return { ...base, status: 'NOT_CHECKED', reason: 'Jev health request does not match this trade or the fixed questions' };
   }
   const asOf = Date.parse(request.state?.asOf);
   if (!Number.isFinite(asOf) || now - asOf > REVIEW_AGE || asOf > now + 60_000) {
     return { ...base, status: 'NOT_CHECKED', reason: 'Jev health request is more than a day old' };
   }
-  const thesis = response.answers?.thesisBroken;
-  const bad = response.answers?.badNews;
-  if (thesis?.type !== 'noul' || bad?.type !== 'noul' || !Number.isFinite(thesis.noul) || !Number.isFinite(bad.noul)) {
+  const sentUrls = new Set([...sent.posts, ...sent.marketPosts].map(post => post.url));
+  if ([...posts, ...marketPosts].some(post => !sentUrls.has(post.url))) {
+    return { ...base, status: 'NOT_CHECKED', reason: 'Research collected new posts after the Jev health request was written; run health-request and Jev Label again' };
+  }
+  const answers = Object.keys(questions).map(name => [name, response.answers?.[name]]);
+  if (answers.some(([, answer]) => answer?.type !== 'noul' || !Number.isFinite(answer.noul))) {
     return { ...base, status: 'NOT_CHECKED', reason: 'Jev health response is missing an answer' };
   }
-  return { ...base, status: 'CHECKED', thesisBroken: thesis.noul, badNews: bad.noul };
+  return { ...base, status: 'CHECKED', ...Object.fromEntries(answers.map(([name, answer]) => [name, answer.noul])) };
 }
 
 // ---- Jev label flips ----
@@ -289,7 +344,8 @@ export function entryLevel({ type, bars, enteredAt, entryPrice, spot, now }) {
 
 /**
  * The health truth table. Red when the reason for the trade looks broken; yellow when
- * something is weakening; green otherwise. Red sells, even a trade that is up.
+ * something is weakening; green otherwise. Red sells, even a trade that is up. Without a fresh
+ * stock and spread price, a trade that isn't red is NOT_CHECKED: missing data is never green.
  */
 export function decideHealth({ plan, position, chart, entryLine, news, label, recovery, previous, now }) {
   const red = [];
@@ -303,8 +359,10 @@ export function decideHealth({ plan, position, chart, entryLine, news, label, re
     else if (news.thesisBroken >= NEWS_NO) yellow.push('NEWS_UNCLEAR');
     if (news.badNews >= NEWS_YES) yellow.push('BAD_NEWS');
     else if (news.badNews >= NEWS_NO && !yellow.includes('NEWS_UNCLEAR')) yellow.push('NEWS_UNCLEAR');
+    if (news.marketNews >= NEWS_YES) yellow.push('MARKET_NEWS_AGAINST');
   } else if (news.status === 'NOT_CHECKED') {
     yellow.push('NEWS_NOT_CHECKED');
+    if (news.reason) notes.push(news.reason);
   }
   if (news.fresh === false) {
     yellow.push('NEWS_STALE');
@@ -339,18 +397,24 @@ export function decideHealth({ plan, position, chart, entryLine, news, label, re
   if (chart.daily.trend === null || chart.weekly.trend === null || chart.key.broken === null || !dailyRsi) {
     notes.push('Too little price history for part of the chart check');
   }
+  if (chart.daily.trend === null && chart.weekly.trend === null && chart.key.broken === null && !dailyRsi) {
+    yellow.push('CHART_NOT_CHECKED');
+  }
 
   const losing = position.pnlPct !== null && position.pnlPct < 0;
-  if (position.pnlPct === null) notes.push('Spread price unavailable; price and time checks skipped');
+  if (position.pnlPct === null) notes.push(`${position.entry === null ? 'Entry price unknown' : 'Spread price unavailable'}; price and time checks skipped`);
   if (position.pnlPct !== null && position.pnlPct <= LOSS_WARNING_PCT) yellow.push('LOSS_OVER_20');
   if (losing && recovery && recovery.passes === false) yellow.push('RECOVERY_DOUBTFUL');
 
   // Weak two checks running, losing money, and no realistic way back by the exit date.
-  if (!red.length && yellow.length && previous?.color === 'YELLOW' && losing && recovery?.passes === false) {
+  const wasWeak = ['YELLOW', 'NOT_CHECKED'].includes(previous?.color) &&
+    (!previous.yellow || previous.yellow.some(reason => !NOT_WEAKNESS.has(reason)));
+  if (!red.length && yellow.length && wasWeak && losing && recovery?.passes === false) {
     red.push('WEAK_NO_RECOVERY');
   }
 
-  const color = red.length ? 'RED' : yellow.length ? 'YELLOW' : 'GREEN';
+  const noPrice = position.pnlPct === null || position.spot === null;
+  const color = red.length ? 'RED' : noPrice ? 'NOT_CHECKED' : yellow.length ? 'YELLOW' : 'GREEN';
   return {
     proposalId: plan.id, ticker: plan.ticker, strategy: plan.strategy, contracts: position.contracts, type: plan.type,
     date: dateOnly(now), checkedAt: new Date(now).toISOString(), color, red, yellow,
@@ -361,7 +425,7 @@ export function decideHealth({ plan, position, chart, entryLine, news, label, re
       closesPast: entryLine.closesPast, needed: entryLine.needed, days: entryLine.days },
     recovery: recovery ?? null,
     previousColor: previous?.color ?? null, notes,
-    action: color === 'RED' ? 'SELL' : color === 'YELLOW' ? 'WATCH' : 'HOLD'
+    action: { RED: 'SELL', NOT_CHECKED: 'CHECK_AGAIN', YELLOW: 'WATCH', GREEN: 'HOLD' }[color]
   };
 }
 

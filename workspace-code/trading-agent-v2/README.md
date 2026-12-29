@@ -160,7 +160,7 @@ place orders.
 
    **News-only runs aren't skipped** (2026-12-28). A run hands on its own approved posts plus
    those of earlier live runs, up to 14 days back, that no finished analysis has used yet.
-   So news saved by a 2 PM news-only run reaches the next morning's picks. `evidence` lists
+   So news saved by a news-only run (the Tracker's at 3 PM) reaches the next morning's picks. `evidence` lists
    those runs as `carriedRuns`, and the analysis keeps them in its `source.carried_runs`. A dry
    run is never carried (`live` is false in its `final-result.json`).
 
@@ -402,8 +402,15 @@ place orders.
      volatility
    - `LEG_MISSING`: Robinhood shows one leg but not the other (`legsHeld`), usually an
      early assignment of the short leg. The Tracker tells Mathew; nothing is placed.
+   - A held trade whose entry order isn't in the snapshot stays in the list with `entry`
+     null and a note, and `untracked` lists held contracts that no recorded trade explains
    - `CLOSE_PENDING` (a close order is working; one that ended cancelled, expired, or
      rejected with nothing filled doesn't count) or `RECONCILE` (neither leg held)
+
+   **Fresh news at every close check.** After sending any sale the exit check asks for, the
+   Tracker asks Research for a news-only run and waits up to 20 minutes, then captures fresh
+   prices and does the reviews and health checks. The reviews' news is the last 14 days of
+   approved posts, including ones Analysis hasn't read yet.
 
    Every trade the exit check holds also gets a **daily health check**:
 
@@ -414,9 +421,11 @@ place orders.
    ```
 
    News is every post that passed Research filtering about the stock since the entry
-   (any rank score). Jev answers two yes/no questions: does confirmed news undercut the
-   trade's saved reason (`thesisBroken`), and is there confirmed news that hurts a bull
-   call spread (helps a bear put spread) (`badNews`). For the chart it uses TA Agent's newest saved read of the
+   (any rank score), plus last week's filtered posts that name no company (`marketPosts`).
+   Jev answers up to three yes/no questions: does confirmed news undercut the
+   trade's saved reason (`thesisBroken`), is there confirmed news that hurts a bull
+   call spread (helps a bear put spread) (`badNews`), and is there confirmed news against
+   the whole market (`marketNews`). For the chart it uses TA Agent's newest saved read of the
    ticker (`outputs/analysis-runs/*/chart-reads/<TICKER>.json` or
    `state/swing-paper/health/<id>/<date>-chart-read.json`) when its `asOf` is today or
    the last trading day and its numbers still match its raw Robinhood replies (an edited
@@ -438,9 +447,13 @@ place orders.
      1.5% of today's key level),
      `RSI_AGAINST` (daily RSI under 40 and falling for a bull call spread, over 60 and
      rising for a bear put spread), `LOSS_OVER_20`, `RECOVERY_DOUBTFUL`,
-     `NEWS_NOT_CHECKED`, or `NEWS_STALE` (Research didn't run today or on the last
-     trading day, so news since then wasn't looked at; the result's `news.researchLastRan`
-     says when it last ran)
+     `NEWS_NOT_CHECKED`, `NEWS_STALE` (Research didn't run in the last 90 minutes, so the
+     newest news wasn't looked at; before 11:00 AM Eastern the last trading day counts; the
+     result's `news.researchLastRan` says when it last ran), `MARKET_NEWS_AGAINST` (`marketNews` 0.7
+     or higher), or `CHART_NOT_CHECKED` (no price history for any of the chart). A day that
+     was yellow only for the last three never counts toward `WEAK_NO_RECOVERY`
+   - `NOT_CHECKED`: not red, but no fresh stock or spread price, or no entry price, so
+     there is no color
    - `GREEN`
 
    The entry-day level is the nearest support below the stock price at entry for a bull
@@ -483,7 +496,8 @@ place orders.
    npm run swing -- profit-review <proposal-id> --snapshot <snapshot.json>
    ```
 
-   It holds only if Research ran today or on the last trading day, Jev's label still matches
+   It holds only if Research ran in the last 90 minutes (at the open check: today or on the
+   last trading day), Jev's label still matches
    the trade at 0.6 or higher, Jev's new-bad-news answer is under 0.3, and the chart read's
    swing lean matches with the key level holding. Anything else, or anything missing, is SELL.
    A hold lasts for that check (before 11:00 AM Eastern is the open check, after it the close
@@ -593,7 +607,10 @@ Agents never type Robinhood numbers into a file. For every capture:
    `get_option_quotes-2.json`. Allowed names start with `get_equity_quotes`,
    `get_equity_historicals`, `get_option_chains`, `get_option_instruments`,
    `get_option_quotes`, `get_option_historicals`, `get_option_positions`,
-   `get_option_orders`, or `get_portfolio`.
+   `get_option_orders`, or `get_portfolio`. When a positions or orders reply has a `next`
+   value, more pages exist: call the tool again with `cursor` set to it and save each page
+   as the next number. `exit-check` refuses when a page of positions is missing, or when a
+   held trade's order is missing and more order pages exist.
 3. Run `npm run swing -- snapshot <capture-id>`. It writes
    `outputs/robinhood-snapshots/<capture-id>.json` and prints the counts, the
    buying power, `marketOpen`, and any warnings. Pass that path with `--snapshot`.

@@ -113,6 +113,8 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
     // Which Robinhood tools' replies the snapshot was built from: an empty list of positions means
     // "none held" only when the positions reply was really saved.
     replies: snapshot.rawFiles?.map(file => file.name.replace(/(-\d+)?\.json$/, '')) ?? null,
+    // Lists Robinhood has more of than the capture saved.
+    morePages: snapshot.morePages ?? [],
     clock: async () => ({ state: snapshot.marketOpen === true ? 'open' : 'closed' }),
     quotes: async symbols => {
       const wanted = new Set(String(symbols).split(','));

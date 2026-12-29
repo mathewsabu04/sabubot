@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { researchPosts } from './analysis/research-runs.mjs';
 import { readJson, writeJsonAtomic } from './storage/json-files.mjs';
@@ -7,7 +8,7 @@ import { earningsFor, withEarnings } from './swing/earnings.mjs';
 import { buildPracticeRequests, practiceResults } from './swing/earnings-practice.mjs';
 import { scoreLabels } from './swing/label-scores.mjs';
 import { jevDirection } from './swing/jev.mjs';
-import { TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
+import { NEWS_WINDOW_DAYS, TOP_PICKS, buildJevLabels, buildJevRequests, tickerNews, topPicks } from './swing/jev-requests.mjs';
 import { buildTicket, enteredAtFor, entryFor, orderStatus, recordRobinhoodOrder, requireSpread } from './swing/tickets.mjs';
 import { approveBuy, approveSale, approveTickets } from './swing/approvals.mjs';
 import { newsMove, priceMoveFor } from './swing/price-move.mjs';
@@ -18,8 +19,8 @@ import { buildJournal, exitCheck, stopReviewDir, takeProfitDir } from './swing/r
 import { dayThreeDir, dayThreeRecord } from './swing/day-three.mjs';
 import { REVIEW_AGE, decideStopReview, decideTakeProfitReview, freshSpreadQuote, reviewRequest } from './swing/tracker.mjs';
 import {
-  HISTORY_DAYS, chartCheck, chartFromRead, companyFor, decideHealth, entryLevel, healthDir, healthRecovery, healthRequest,
-  lastResearchRun, latestChartRead, latestLabel, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
+  HISTORY_DAYS, approvedPostsSince, chartCheck, chartFromRead, companyFor, decideHealth, entryLevel, healthDir, healthRecovery, healthRequest,
+  lastResearchRun, latestChartRead, latestLabel, marketPostsSinceEntry, newsCheck, newsFreshness, postsSinceEntry, previousHealth, recentRead
 } from './swing/health.mjs';
 import { dateOnly } from './swing/plans.mjs';
 
@@ -153,14 +154,19 @@ async function writeReviewRequest(kind, planId) {
   const ticket = await readJson(join(dir, `ticket-${attempt.ticketId}.json`));
   const request = reviewRequest({ plan, model: process.env.TYPESAFE_MODEL,
     enteredAt: ticket?.createdAt ?? plan.createdAt, now: Date.now() });
-  // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file.
+  // Code fills the 14-day news and TA's chart read, so Jev Label only sends the file. Posts that
+  // Research approved but Analysis hasn't read yet (a news-only run's) are added without a signal note.
   Object.assign(request.state, await tickerNews({ root, ticker: plan.ticker, asOf: request.state.asOf }));
+  const read = new Set(request.state.approvedPosts.map(post => post.url));
+  const unread = (await approvedPostsSince({ root, ticker: plan.ticker, company: await companyFor(root, plan),
+    since: Date.parse(request.state.asOf) - NEWS_WINDOW_DAYS * 86_400_000 })).filter(post => !read.has(post.url));
+  request.state.approvedPosts.push(...unread.reverse());
   const savedChart = await readJson(join(folder, 'chart-read.json'));
   request.state.chartRead = savedChart ? await checkedChart(savedChart, plan.ticker) : 'no chart data';
   const path = join(folder, 'jev-request.json');
   await writeJsonAtomic(path, request);
   return { written: path.slice(root.length + 1), ticker: plan.ticker,
-    enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length,
+    enteredAt: request.state.enteredAt, posts: request.state.approvedPosts.length, notYetAnalyzed: unread.length,
     researchLastRan: (await lastResearchRun(root))?.at ?? null,
     chartRead: request.state.chartRead === 'no chart data' ? 'missing' : 'present',
     next: `Jev Label sends it unchanged and saves jev-response.json beside it; then run ${review}.` };
@@ -371,7 +377,7 @@ async function main() {
     case 'profit-review': {
       // Past +50% with a lot of time left: HOLD for more only if the news and the chart both back it, else take profit.
       const { folder, ...review } = await loadReview('take-profit', id);
-      const decision = decideTakeProfitReview({ ...review, news: newsFreshness(await lastResearchRun(root), dateOnly(review.now)) });
+      const decision = decideTakeProfitReview({ ...review, news: newsFreshness(await lastResearchRun(root), review.now) });
       await writeJsonAtomic(join(folder, 'decision.json'), decision);
       return { ...decision, next: decision.decision === 'SELL'
         ? `Send Action Agent now: take profit ${review.plan.id} (review said sell). Action sells it without waiting for Mathew.`
@@ -383,20 +389,22 @@ async function main() {
       const now = Date.now();
       const today = dateOnly(now);
       const [enteredAt, company] = await Promise.all([enteredAtFor(dir, plan), companyFor(root, plan)]);
-      const posts = await postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt });
-      const freshness = newsFreshness(await lastResearchRun(root), today);
-      const staleNote = freshness.fresh ? {} : { newsWarning: freshness.researchLastRan
-        ? `Research last ran ${freshness.researchLastRan}, before the last trading day: news since then is not checked and health will be YELLOW (NEWS_STALE). Ask Mathew for a news-only Research run.`
-        : 'Research has never run: news is not checked and health will be YELLOW (NEWS_STALE).' };
-      const request = healthRequest({ plan, company, model: process.env.TYPESAFE_MODEL, enteredAt, posts, now });
+      const [posts, marketPosts, lastRun] = await Promise.all([
+        postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt }), marketPostsSinceEntry({ root, enteredAt, now }), lastResearchRun(root)]);
+      const freshness = newsFreshness(lastRun, now);
+      const staleNote = freshness.fresh ? {} : { newsWarning: `${freshness.researchLastRan
+        ? `Research last ran ${freshness.researchLastRan}, too long ago for this check` : 'Research has never run'}: news since then is not checked and health will be YELLOW (NEWS_STALE). If this check hasn't asked Research for fresh news yet, do that first (tracker.md, Fresh news).` };
+      const request = healthRequest({ plan, company, model: process.env.TYPESAFE_MODEL, enteredAt, posts, marketPosts, now });
+      // An earlier check's answers must not pass for answers to this request.
+      await rm(join(healthDir(dir, plan.id), `${today}-jev-response.json`), { force: true });
       if (!request) {
-        return { ticker: plan.ticker, enteredAt, posts: 0, ...freshness, ...staleNote,
+        return { ticker: plan.ticker, enteredAt, posts: 0, marketPosts: 0, ...freshness, ...staleNote,
           next: 'No news since entry in what Research collected; skip Jev and run health.' };
       }
       const path = join(healthDir(dir, plan.id), `${today}-jev-request.json`);
       await writeJsonAtomic(path, request);
       return { written: `state/swing-paper/health/${plan.id}/${today}-jev-request.json`, ticker: plan.ticker, enteredAt,
-        posts: posts.length, ...freshness, ...staleNote, next: `Jev Label sends it and saves ${today}-jev-response.json beside it; then run health.` };
+        posts: posts.length, marketPosts: marketPosts.length, ...freshness, ...staleNote, next: `Jev Label sends it and saves ${today}-jev-response.json beside it; then run health.` };
     }
     case 'health': {
       // Today's green / yellow / red health check for one open trade. Red sells.
@@ -419,8 +427,9 @@ async function main() {
         if (recentRead(candidate, today)) rejectedReads.push({ asOf: candidate.asOf, reason: error.message });
         return false;
       });
-      const [posts, label, previous, history, quotes, read, lastRun] = await Promise.all([
+      const [posts, marketPosts, label, previous, history, quotes, read, lastRun] = await Promise.all([
         postsSinceEntry({ root, ticker: plan.ticker, company, enteredAt }),
+        marketPostsSinceEntry({ root, enteredAt, now }),
         latestLabel({ root, plan, enteredAt }),
         previousHealth(dir, plan.id, today),
         activeBroker.history(plan.ticker, dateOnly(now - HISTORY_DAYS * 86_400_000)),
@@ -439,15 +448,16 @@ async function main() {
       const result = decideHealth({
         plan, position, now, label, previous, chart,
         entryLine: entryLevel({ type: plan.type, bars, enteredAt, entryPrice, spot: position.spot, now }),
-        news: { ...newsCheck({ plan, posts, now,
+        news: { ...newsCheck({ plan, posts, marketPosts, now,
           request: await readJson(join(folder, `${today}-jev-request.json`)),
-          response: await readJson(join(folder, `${today}-jev-response.json`)) }), ...newsFreshness(lastRun, today) },
+          response: await readJson(join(folder, `${today}-jev-response.json`)) }), ...newsFreshness(lastRun, now) },
         recovery: healthRecovery({ plan, position, mids: value && { long: value.long.mid, short: value.short.mid }, today })
       });
       await writeJsonAtomic(join(folder, `${today}.json`), result);
       return { ...result, next: result.color === 'RED'
         ? `Send Action Agent: close ${plan.id} (health check RED: ${result.red.join(', ')}).`
-        : result.color === 'YELLOW' ? 'No order. Tell Mathew why it is yellow; ask TA Agent for a full chart read.' : 'No order.' };
+        : result.color === 'NOT_CHECKED' ? 'No order, and no color: the gain or loss is unknown (see notes). Capture fresh replies once, build a new snapshot, and run exit-check and health again. If it is still unknown, tell Mathew NOT CHECKED and what is missing.'
+          : result.color === 'YELLOW' ? 'No order. Tell Mathew why it is yellow; ask TA Agent for a full chart read.' : 'No order.' };
     }
     case 'day-three': {
       // Three closes past the invalidation line still sell. This only adds what the chart says, and saves it for the journal.

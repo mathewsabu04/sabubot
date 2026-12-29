@@ -128,6 +128,34 @@ export function invalidationLine({ plan, bars, enteredAt, spot, now }) {
       from: easternDate(Date.parse(enteredAt)) }) };
 }
 
+/** Contracts held in the snapshot, so each recorded trade can be matched to its two legs. */
+function heldLegs(positions) {
+  const left = new Map();
+  for (const { symbol, quantity } of positions) left.set(symbol, (left.get(symbol) ?? 0) + Number(quantity));
+  return {
+    /** True when either leg of the plan is held; those legs then no longer count for another trade. */
+    take(plan) {
+      const legs = [[plan.legs.long.contract, 1], [plan.legs.short.contract, -1]]
+        .filter(([contract, sign]) => (left.get(contract) ?? 0) * sign > 0);
+      for (const [contract, sign] of legs) left.set(contract, left.get(contract) - sign);
+      return legs.length > 0;
+    },
+    rest: () => [...left].filter(([, quantity]) => quantity !== 0).map(([contract, quantity]) => ({ contract, quantity }))
+  };
+}
+
+/** Stops the check when the capture can't show what is held: an empty answer must never look like "no open trades". */
+function requireAccountReplies(broker) {
+  for (const tool of ['get_option_positions', 'get_option_orders']) {
+    if (broker.replies && !broker.replies.includes(tool)) {
+      throw new Error(`BLOCKED: the capture has no ${tool} reply, so open trades can't be checked. Capture again`);
+    }
+  }
+  if (broker.morePages?.includes('get_option_positions')) {
+    throw new Error('BLOCKED: Robinhood has more pages of get_option_positions than the capture saved, so an open trade could be missed. Save every page and build the snapshot again');
+  }
+}
+
 /**
  * Read-only check of every filled spread against its exit rules: the proposal's exit date,
  * invalidation line (three closes past it since the entry day), and expiration, plus the
@@ -135,29 +163,49 @@ export function invalidationLine({ plan, bars, enteredAt, spot, now }) {
  * -60% hard floor). At +50% with TAKE_PROFIT_REVIEW_DAYS or more to the exit date and nothing else
  * wrong, a trade gets a take-profit review at each check: HOLD keeps it until the next check, SELL
  * sells it that day even if it slips under +50% first. A spread missing one leg (early assignment
- * or a manual close) is flagged for Mathew. It never creates tickets or orders.
+ * or a manual close) is flagged for Mathew. A trade whose legs are held but whose entry order is
+ * missing from the snapshot stays in the result, with its entry price unknown; `untracked` lists
+ * held contracts that no recorded trade explains. It never creates tickets or orders.
  */
 export async function exitCheck({ dir, broker, now = Date.now() }) {
+  requireAccountReplies(broker);
   const today = dateOnly(now);
-  const byProposal = await attempts(dir);
-  const open = [];
-  for (const [proposalId, sides] of byProposal) {
+  const positions = await broker.positions();
+  const held = heldLegs(positions);
+  const found = [];
+  const missing = [];
+  for (const [proposalId, sides] of await attempts(dir)) {
     const entry = await orderFor(broker, sides.buy_to_open);
-    if (entry?.status !== 'filled') continue;
+    if (entry && entry.status !== 'filled') continue;
+    if (!entry && sides.buy_to_open?.orderId == null) continue;
     const exit = await orderFor(broker, sides.sell_to_close);
     if (exit?.status === 'filled') continue;
     const plan = await readJson(join(dir, `proposal-${proposalId}.json`));
     if (!isSpreadPlan(plan)) continue;
+    (entry ? found : missing).push({ proposalId, sides, entry, exit, plan });
+  }
+  for (const item of found) item.held = held.take(item.plan);
+  // An entry order the snapshot doesn't show is an old, finished trade unless its legs are still held.
+  const kept = [...found, ...missing.filter(item => { item.held = held.take(item.plan); return item.held; })];
+  const orderMissing = kept.find(item => item.held && (!item.entry || (item.sides.sell_to_close && !item.exit)));
+  if (orderMissing && broker.morePages?.includes('get_option_orders')) {
+    throw new Error(`BLOCKED: the ${orderMissing.plan.ticker} trade's order is not in the capture and Robinhood has more pages of get_option_orders. Save every page and build the snapshot again`);
+  }
+  const rest = held.rest();
+  const untracked = rest.length ? { untracked: rest } : {};
+
+  const open = [];
+  for (const { proposalId, sides, entry, exit, plan } of kept) {
     const review = await readJson(join(stopReviewDir(dir, proposalId), 'decision.json'));
     const health = await redHealth(dir, proposalId);
     const profitReviews = await takeProfitDecisions(dir, proposalId);
     const { enteredAt } = await entryFor(dir, plan);
-    open.push({ plan, enteredAt, entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health, profitReviews });
+    open.push({ plan, enteredAt, entryFound: Boolean(entry), entryFill: fillPrice(entry), exit, exitAttempt: sides.sell_to_close, review, health, profitReviews });
   }
-  if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [] };
+  if (!open.length) return { checkedAt: new Date(now).toISOString(), positions: [], ...untracked };
 
   const symbols = new Set(open.flatMap(item => [item.plan.ticker, ...legContracts(item.plan)]));
-  const [positions, quotes] = await Promise.all([broker.positions(), broker.quotes([...symbols].join(','))]);
+  const quotes = await broker.quotes([...symbols].join(','));
   const historyStart = dateOnly(now - 14 * DAY);
   const tickers = [...new Set(open.map(item => item.plan.ticker))];
   const histories = new Map(await Promise.all(tickers.map(async ticker =>
@@ -167,7 +215,7 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
     rules: { takeProfitPct: TAKE_PROFIT_PCT, stopLossPct: STOP_LOSS_PCT, hardFloorPct: HARD_FLOOR_PCT,
       takeProfitReviewDays: TAKE_PROFIT_REVIEW_DAYS,
       measuredOn: 'the spread mark (midpoint of its net bid and ask) against the net entry fill' },
-    positions: open.map(({ plan, enteredAt, entryFill, exit, exitAttempt, review, health, profitReviews }) => {
+    positions: open.map(({ plan, enteredAt, entryFound, entryFill, exit, exitAttempt, review, health, profitReviews }) => {
       const contracts = contractsOf(plan);
       const longHeld = heldQuantity(positions, contracts.long) >= 1;
       const shortHeld = heldQuantity(positions, contracts.short) <= -1;
@@ -206,7 +254,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
       if (spot === null) notes.push('Fresh stock quote unavailable');
       notes.push(...line.notes);
       if (pct === null) {
-        notes.push(entryFill === null ? 'Entry fill price unknown; stop and take profit not checked'
+        notes.push(!entryFound ? 'The entry order is not in the snapshot, so its price is unknown; stop and take profit not checked'
+          : entryFill === null ? 'Entry fill price unknown; stop and take profit not checked'
           : 'Fresh quotes for both legs unavailable; stop and take profit not checked');
       }
       if (review?.decision === 'HOLD') notes.push(`Stop held once on ${review.decidedAt.slice(0, 10)}; the ${HARD_FLOOR_PCT}% floor still applies`);
@@ -241,7 +290,8 @@ export async function exitCheck({ dir, broker, now = Date.now() }) {
                     ? 'Filled entry but neither leg is in the snapshot; check the Agentic account'
                     : null
       };
-    })
+    }),
+    ...untracked
   };
 }
 

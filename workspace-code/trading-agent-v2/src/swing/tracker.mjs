@@ -284,7 +284,7 @@ export function decideTakeProfitReview({ plan, position, news, request, response
     news: news?.fresh === true
       ? { passes: true, reason: `Research last ran ${news.researchLastRan}` }
       : { passes: false, reason: news?.researchLastRan
-        ? `Research last ran ${news.researchLastRan}, before the last trading day, so newer news was not looked at`
+        ? `Research last ran ${news.researchLastRan}, too long ago for this check, so newer news was not looked at`
         : 'Research has never run, so news was not looked at' },
     jev: jevCheck({ plan, request, response, now }),
     chart: chartCheck({ plan, chart, spot: position.spot, now })
