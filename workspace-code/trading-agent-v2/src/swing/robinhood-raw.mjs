@@ -153,6 +153,17 @@ export function records(value) {
   return [];
 }
 
+/** Robinhood puts a cursor in `next` when a list has more pages. */
+const nextPage = value => value?.data?.next || value?.next || null;
+
+/** Tools whose list was not read to its end: every saved reply still points to another page. */
+function unreadPages(files) {
+  return ['get_option_positions', 'get_option_orders'].filter(tool => {
+    const pages = files.filter(file => file.tool === tool);
+    return pages.length > 0 && pages.every(page => nextPage(page.data));
+  });
+}
+
 /** Reads every reply file in one capture folder. An unknown file name or non-JSON file stops the build. */
 export async function readRawCapture(folder) {
   let names;
@@ -486,6 +497,10 @@ export function buildSnapshotFromRaw({ files, captureId, capturedAt, hints = new
   const { expirations, chainSymbols } = chainsOf(of('get_option_chains'));
   const instruments = instrumentsOf(of('get_option_instruments'), chainSymbols, hints);
   const buyingPower = buyingPowerOf(of('get_portfolio'), warnings);
+  const morePages = unreadPages(files);
+  for (const tool of morePages) {
+    warnings.push(`${tool} has more pages than the capture saved${tool === 'get_option_orders' ? '; if exit-check then says a trade\'s order is missing' : ''}: call it again with cursor set to the reply's next value, save that reply as the next number (-1, -2, ...), and build the snapshot again`);
+  }
   return {
     source: 'robinhood-mcp',
     capturedAt,
@@ -499,6 +514,7 @@ export function buildSnapshotFromRaw({ files, captureId, capturedAt, hints = new
     history: historyOf(of('get_equity_historicals'), of('get_option_historicals'), instruments),
     positions: positionsOf(of('get_option_positions'), instruments),
     orders: ordersOf(of('get_option_orders'), instruments),
+    ...(morePages.length ? { morePages } : {}),
     warnings
   };
 }

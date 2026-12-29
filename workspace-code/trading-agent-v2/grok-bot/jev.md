@@ -36,8 +36,8 @@ Health check (from the Tracker Agent):
 
 When the Tracker Agent sends "Health check <proposal-id>, request <file>", the request is already complete: the Tracker's `npm run swing -- health-request` filled in the posts and fixed questions. Do not change anything in it.
 1. Send it with the curl command above, but with `--data @<that file> -o <same path with -jev-request.json replaced by -jev-response.json>`.
-2. Check the response has `answers.thesisBroken` and `answers.badNews`, each a noul. If the call fails or the response is anything else, tell the Tracker Agent and Mathew the exact error. Never retry more than once, and never edit the saved response.
-3. Reply to the Tracker Agent with the two noul values. Do not decide anything; the Tracker's `health` command does.
+2. Check the response has one noul in `answers` for each question in the request (`thesisBroken` and `badNews` for news about the stock, `marketNews` for news about the whole market; a request can have some or all of them). If the call fails or the response is anything else, tell the Tracker Agent and Mathew the exact error. Never retry more than once, and never edit the saved response.
+3. Reply to the Tracker Agent with those noul values. Do not decide anything; the Tracker's `health` command does.
 
 Earnings practice (no money, no trades):
 
