@@ -1,5 +1,5 @@
 /**
- * The 10:00 AM iron condor answer: is SPY calm, and is QQQ calm? Calm means the 9 and 20 EMA on the
+ * The iron condor answer, an early look at 9:45 AM and the real one at 10:00 AM: is SPY calm, and is QQQ calm? Calm means the 9 and 20 EMA on the
  * 5-minute chart are flat and close together, and the price has stayed near VWAP since the open. While `rsiDecides` is false (Mathew's choice for paper trading, 2026-12-30),
  * RSI is only recorded: a reading outside its range is noted but never causes a SKIP. The limits live in config/condor-ta.json.
  */
@@ -92,13 +92,13 @@ export function freshQuote({ snapshot, symbol, maxQuoteAgeMinutes, now }) {
 }
 
 /** One symbol's readings from the saved replies. Throws, saying why, when they are missing or old. */
-export function symbolReadings({ files, snapshot, symbol, date, priorSession, settings, now }) {
+export function symbolReadings({ files, snapshot, symbol, date, priorSession, settings, notBefore, now }) {
   const { price, at, asOf } = freshQuote({ snapshot, symbol, maxQuoteAgeMinutes: settings.maxQuoteAgeMinutes, now });
   const five = finishedBars(barsFor(files, symbol, '5minute'), '5minute', at);
   const hourly = finishedBars(barsFor(files, symbol, 'hour'), 'hour', at);
   const todays = five.filter(bar => bar.date === date);
   const expected = Math.floor((easternClock(at).minutes - OPEN_MINUTE) / 5);
-  if (expected < (minuteOf(settings.startTime) - OPEN_MINUTE) / 5) throw new Error(`the last candle before ${settings.startTime} had not finished when the price was saved; capture again`);
+  if (expected < (minuteOf(notBefore) - OPEN_MINUTE) / 5) throw new Error(`the last candle before ${notBefore} had not finished when the price was saved; capture again`);
   if (todays.length !== expected || todays[0].minutes !== OPEN_MINUTE) {
     throw new Error(`${todays.length} finished 5-minute candles from today, ${expected} expected`);
   }
@@ -123,8 +123,8 @@ export function linesNow(level, price) {
 }
 
 /**
- * One symbol's condor answer. `checked` is true once it got a real reading, and that answer stands
- * for the day; one that failed on data can be tried again until the window ends.
+ * One symbol's condor answer, from prices no older than `notBefore`. `checked` is true once it got a
+ * real reading, and that answer stands until the next check; one that failed on data can be retried.
  */
 export function condorAnswer({ symbol, level, captureId, ...input }) {
   const skip = (checked, code, text) => ({ decision: 'SKIP', checked, reasons: [{ code, text }] });
@@ -140,4 +140,13 @@ export function condorAnswer({ symbol, level, captureId, ...input }) {
   } catch (error) {
     return skip(false, 'DATA_MISSING', `${symbol}: ${error.message}`);
   }
+}
+
+/**
+ * A 9:45 answer as it is saved. Condors only open after 10:00, so it is always a SKIP, with what it
+ * would have been in `earlyDecision`. A 9:45 GO can then never open a condor if the 10:00 check fails.
+ */
+export function earlyLook(answer, condorTime) {
+  const said = answer.reasons.map(reason => reason.text).join('; ');
+  return { ...answer, decision: 'SKIP', earlyDecision: answer.decision, reasons: [{ code: 'EARLY_LOOK', text: `Decided at ${condorTime}. Early look: ${answer.decision}. ${said}` }] };
 }

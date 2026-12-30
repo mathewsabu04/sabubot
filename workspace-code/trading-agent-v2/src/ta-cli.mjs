@@ -4,7 +4,7 @@ import { readJson } from './storage/json-files.mjs';
 import { buildSnapshotFromRaw, capturePath, easternClock, isSession, readRawCapture, sessionBefore } from './swing/robinhood-raw.mjs';
 import { SYMBOLS, dailyPath, readDailyResult, validateDailyResult, writeDailyResult } from './condor/daily-result.mjs';
 import { levelsResult } from './condor/ta-levels.mjs';
-import { condorAnswer } from './condor/ta-calm.mjs';
+import { condorAnswer, earlyLook } from './condor/ta-calm.mjs';
 import { putSpreadAnswer } from './condor/ta-put-spread.mjs';
 
 const root = process.cwd();
@@ -24,7 +24,8 @@ function checkSettings(settings) {
       typeof calm?.rsiDecides !== 'boolean' || !counts.every(value => Number.isInteger(value) && value > 0) ||
       !['strict', 'loose'].includes(put?.dipRule) || !Array.isArray(put?.requiredSignals) ||
       !put.requiredSignals.every(name => ['ema', 'rsi', 'dip'].includes(name)) ||
-      ![calm.startTime, calm.endTime].every(value => /^\d\d:\d\d$/.test(value ?? ''))) {
+      ![calm.startTime, calm.condorTime, calm.endTime].every(value => /^\d\d:\d\d$/.test(value ?? '')) ||
+      !(calm.startTime <= calm.condorTime && calm.condorTime < calm.endTime)) {
     throw new Error('config/condor-ta.json is missing a setting or has one it does not understand');
   }
   return settings;
@@ -47,7 +48,9 @@ async function savedCalm() {
   const saved = await readJson(dailyPath(root, date, 'calm'));
   return saved ? validateDailyResult(saved, { check: 'calm', date }) : null;
 }
-const settled = calm => calm !== null && SYMBOLS.every(symbol => calm.symbols[symbol].checked && calm.putSpread?.[symbol]?.checked);
+/** Whether an answer already got a real reading in this check, which began at minute `from`. */
+const stands = (answer, from) => answer?.checked === true && easternClock(Date.parse(answer.checkedAt)).minutes >= from;
+const settled = (calm, from) => calm !== null && SYMBOLS.every(symbol => stands(calm.symbols[symbol], from) && stands(calm.putSpread?.[symbol], from));
 const lines = (answers, name) => SYMBOLS.map(symbol => `${symbol} ${name}: ${answers[symbol].decision}. ${answers[symbol].reasons.map(reason => reason.text).join('; ')}`);
 
 async function main() {
@@ -67,15 +70,21 @@ async function main() {
   if (!['levels', 'calm'].includes(command)) throw new Error('Usage: npm run ta -- <day | levels <capture-id> | calm <capture-id> | show>');
   if (!isSession(date)) throw new Error(`The market is closed on ${date}; nothing to check`);
   const calm = await savedCalm();
-  if (settled(calm)) throw new Error("Today's 10:00 AM check is done and stands for the day; nothing was changed");
+  const { startTime, condorTime, endTime } = settings.calm;
+  const final = minutes >= minuteOf(condorTime);
+  const from = final ? minuteOf(condorTime) : start;
   if (command === 'calm' && (minutes < start || minutes >= end)) {
-    throw new Error(`The 10:00 AM check runs from ${settings.calm.startTime} to ${settings.calm.endTime} Eastern; nothing was written, so today counts as SKIP unless it runs in that time`);
+    throw new Error(`The calm checks run from ${startTime} to ${endTime} Eastern; nothing was written, so today counts as SKIP unless one runs in that time`);
+  }
+  if (command === 'calm' && settled(calm, from)) {
+    throw new Error(final ? `Today's ${condorTime} check is done and stands for the day; nothing was changed`
+      : `The ${startTime} check is done; nothing was changed. The next one is at ${condorTime}`);
   }
   const { files, snapshot, optionsError } = await capture(captureId);
   const common = { files, snapshot, captureId, date, priorSession: sessionBefore(date), now };
   if (command === 'levels') {
     if (calm && SYMBOLS.some(symbol => calm.symbols[symbol].checked)) {
-      throw new Error('The 10:00 AM check already used the levels for one symbol, so they stay as they are');
+      throw new Error('A calm check already used the levels for one symbol, so they stay as they are');
     }
     const result = levelsResult({ ...common, symbols: SYMBOLS, settings: settings.levels });
     if (optionsError) result.optionsError = optionsError;
@@ -83,17 +92,29 @@ async function main() {
     return { written: path.slice(root.length + 1), lines: lines(result.symbols, 'levels'), ...(optionsError ? { optionsError } : {}), symbols: result.symbols };
   }
   const levels = await readDailyResult({ root, check: 'levels', now });
-  const answers = (previous, answer) => Object.fromEntries(SYMBOLS.map(symbol => [symbol, previous?.[symbol]?.checked ? previous[symbol] : answer(symbol)]));
+  const checkedAt = new Date(now).toISOString();
+  // `keep` says what to do when a new reading fails on data: a put spread keeps its 9:45 answer, but
+  // a condor never does, because it opens after 10:00 and needs that check.
+  const answers = (previous, answer, keep) => Object.fromEntries(SYMBOLS.map(symbol => {
+    const before = previous?.[symbol];
+    if (stands(before, from)) return [symbol, before];
+    const fresh = { ...answer(symbol), checkedAt };
+    return [symbol, keep && !fresh.checked && before?.checked ? before : fresh];
+  }));
+  const condor = symbol => {
+    const answer = condorAnswer({ ...common, symbol, level: levels.symbols[symbol], settings: settings.calm, notBefore: final ? condorTime : startTime });
+    return final ? answer : earlyLook(answer, condorTime);
+  };
   const result = {
-    schemaVersion: 1, check: 'calm', date, createdAt: new Date(now).toISOString(), settings: { condor: settings.calm, putSpread: settings.putSpread },
-    symbols: answers(calm?.symbols, symbol => condorAnswer({ ...common, symbol, level: levels.symbols[symbol], settings: settings.calm })),
-    putSpread: answers(calm?.putSpread, symbol => putSpreadAnswer({ ...common, symbol, settings: settings.putSpread, maxQuoteAgeMinutes: settings.calm.maxQuoteAgeMinutes }))
+    schemaVersion: 1, check: 'calm', date, createdAt: checkedAt, settings: { condor: settings.calm, putSpread: settings.putSpread },
+    symbols: answers(calm?.symbols, condor, false),
+    putSpread: answers(calm?.putSpread, symbol => putSpreadAnswer({ ...common, symbol, settings: settings.putSpread, maxQuoteAgeMinutes: settings.calm.maxQuoteAgeMinutes }), true)
   };
   const path = await writeDailyResult({ root, result });
   return { written: path.slice(root.length + 1), lines: [...lines(result.putSpread, 'put spread'), ...lines(result.symbols, 'condor')],
     ...(optionsError ? { optionsError } : {}), putSpread: result.putSpread, condor: result.symbols,
-    next: settled(result) ? 'Done for today. Never run it again to get a different answer.'
-      : `At least one answer could not be checked. Fix the cause above and run calm once more with a new capture before ${settings.calm.endTime} Eastern. Answers already given stay.` };
+    next: !settled(result, from) ? `At least one answer could not be checked. Fix the cause above and run calm once more with a new capture before ${final ? endTime : condorTime} Eastern. Answers already given stay.`
+      : final ? 'Done for today. Never run it again to get a different answer.' : `Done until the ${condorTime} check, which decides the condors.` };
 }
 
 try {

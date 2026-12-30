@@ -596,11 +596,12 @@ the next year's dates from the links beside each entry.
 
 ### TA Agent
 
-Add two weekday tasks, Monday to Friday, in Eastern time:
+Add three weekday tasks, Monday to Friday, in Eastern time:
 
 | Time (Eastern) | Message |
 | --- | --- |
 | 9:00 AM | `Scheduled levels check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:00 AM levels check in technicals.md.` |
+| 9:45 AM | `Scheduled 9:45 AM check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:45 AM check in technicals.md.` |
 | 10:00 AM | `Scheduled 10 AM check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 10:00 AM check in technicals.md.` |
 
 The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.

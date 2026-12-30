@@ -50,7 +50,7 @@ spans one, so they never skip it. Missing or
 thin findings are refused, not read as calm. A later run can turn GO into SKIP, never the reverse.
 
 **The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
-`calm <capture-id>` (10:00 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
+`calm <capture-id>` (9:45 AM for put spreads, 10:00 AM for condors), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
 
 **The paper trades** use `npm run condor` for put credit spreads and condors: `ready`,
 `snapshot <capture-id>`, `open <put_spread|condor> <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and

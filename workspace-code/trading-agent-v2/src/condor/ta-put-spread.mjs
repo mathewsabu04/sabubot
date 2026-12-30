@@ -1,5 +1,5 @@
 /**
- * The 10:00 AM put credit spread answer: is this stock holding or rising? Support must hold, and
+ * The put credit spread answer, given at 9:45 AM and checked again at 10:00 AM: is this stock holding or rising? Support must hold, and
  * the 9 EMA must be above the 20 on the daily chart (Mathew's choice for paper trading, 2026-12-30).
  * RSI turning up from low, a dip toward the 20-day average, and a fresh 1-hour cross are recorded.
  * `requiredSignals` and `signalsNeeded` can make RSI and the dip count again. Uses the daily and 1-hour charts. The limits live in config/condor-ta.json.
