@@ -105,7 +105,7 @@ test('a real condor warns before its 3:00 PM close, then repeats every 5 minutes
 
 test('when Robinhood does not match the record, Mathew is told and no close is asked for', async () => {
   const both = heldFor(spread());
-  for (const [positions, code] of [[both.slice(0, 1), 'LEG_MISSING'], [[], 'NOT_HELD'], [heldFor(spread(), { quantity: '2' }), 'WRONG_QUANTITY'],
+  for (const [positions, code] of [[both.slice(0, 1), 'LEG_MISSING'], [heldFor(spread(), { quantity: '2' }), 'WRONG_QUANTITY'],
     [heldFor(spread(), { pending_assignment_quantity: '1' }), 'ASSIGNMENT']]) {
     const { run } = await day([spread()]);
     const result = await run('11:00', { ...LOSS, positions });
@@ -113,6 +113,15 @@ test('when Robinhood does not match the record, Mathew is told and no close is a
     assert.match(result.tell[0], /STOP_LOSS exit was hit, but I did not ask for a close/);
     assert.deepEqual((await run('11:05', { ...LOSS, positions })).tell, []);
   }
+});
+
+test('a trade closed in the app goes to Action first, and two real trades are judged one by one', async () => {
+  const { run } = await day([spread(), condor()]);
+  const result = await run('11:00', { ...LOSS, positions: heldFor(condor()) });
+  assert.match(result.tellAction[0], /put_spread-real.*closed in the app/);
+  assert.deepEqual(result.closes.map(item => item.tradeId), [condor().id]);
+  assert.equal(result.tell.length, 1);
+  assert.match(result.tell[0], /condor-real hit its loss exit/);
 });
 
 test('an option nobody recorded is reported, and other tickers are left alone', () => {

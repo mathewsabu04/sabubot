@@ -58,7 +58,7 @@ export function comparePositions({ trades, pending = [], held, symbols }) {
     if (moving.length) add('ASSIGNMENT', `Robinhood shows an ${moving.join(' and ')} in progress on one of its options`);
     else if (ids.every(id => !held.has(id))) {
       if (lastClose(trade)?.orderId) add('CLOSE_NOT_RECORDED', 'Robinhood no longer shows it, and a close order was placed. Trading Action has to record the fill');
-      else add('NOT_HELD', 'our records say it is open, but Robinhood shows none of its options');
+      else add('NOT_HELD', 'our records say it is open, but Robinhood shows none of its options. If it was closed in the app, Trading Action has to record that');
     } else if (ids.some(id => !held.has(id))) add('LEG_MISSING', 'Robinhood shows only part of the spread');
     else if (wrong.length) add('WRONG_QUANTITY', 'Robinhood shows a different number of contracts than our records');
   }
@@ -80,7 +80,7 @@ export function comparePositions({ trades, pending = [], held, symbols }) {
 }
 
 /** These only need Trading Action to read the orders again, so Mathew hears of them only if they last. */
-export const FOR_ACTION = ['CLOSE_NOT_RECORDED', 'FILL_NOT_RECORDED'];
+export const FOR_ACTION = ['CLOSE_NOT_RECORDED', 'NOT_HELD', 'FILL_NOT_RECORDED'];
 
 const money = perShare => `$${Math.round(perShare * 100)}`;
 const WHY = { STOP_LOSS: 'hit its loss exit', TIME: 'has to close before it expires' };
