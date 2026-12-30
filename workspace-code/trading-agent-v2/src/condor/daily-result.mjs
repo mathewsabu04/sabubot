@@ -7,6 +7,9 @@ import { easternDate } from '../swing/robinhood-raw.mjs';
 export const CHECKS = Object.freeze(['research', 'levels', 'calm']);
 export const SYMBOLS = Object.freeze(['SPY', 'QQQ']);
 const DECISIONS = ['GO', 'SKIP'];
+// Where each strategy's answers sit in a result. `symbols` was there first, so it stays the condor's.
+const ANSWERS = Object.freeze({ condor: 'symbols', putSpread: 'putSpread' });
+export const STRATEGIES = Object.freeze(Object.keys(ANSWERS));
 
 export const dailyDir = (root, date) => join(root, 'state/condor', date);
 export const dailyPath = (root, date, check) => join(dailyDir(root, date), `${check}.json`);
@@ -21,12 +24,17 @@ export function validateDailyResult(result, { check, date }) {
   if (result.date !== date) fail(`it is dated ${result.date}`);
   const created = Date.parse(result.createdAt);
   if (!Number.isFinite(created) || easternDate(created) !== date) fail('it was not created that day');
-  for (const symbol of SYMBOLS) {
-    const item = result.symbols?.[symbol];
-    if (!DECISIONS.includes(item?.decision)) fail(`${symbol} has no GO or SKIP`);
-    if (!Array.isArray(item.reasons) || !item.reasons.length ||
-        item.reasons.some(reason => !/^[A-Z][A-Z0-9_]*$/.test(reason?.code ?? '') || typeof reason.text !== 'string' || !reason.text.trim())) {
-      fail(`${symbol} needs reasons with a code and text`);
+  for (const field of Object.values(ANSWERS)) {
+    // Only the condor answer is required: the levels file has none for put spreads.
+    if (field !== 'symbols' && !Object.hasOwn(result, field)) continue;
+    const where = field === 'symbols' ? '' : `${field} `;
+    for (const symbol of SYMBOLS) {
+      const item = result[field]?.[symbol];
+      if (!DECISIONS.includes(item?.decision)) fail(`${where}${symbol} has no GO or SKIP`);
+      if (!Array.isArray(item.reasons) || !item.reasons.length ||
+          item.reasons.some(reason => !/^[A-Z][A-Z0-9_]*$/.test(reason?.code ?? '') || typeof reason.text !== 'string' || !reason.text.trim())) {
+        fail(`${where}${symbol} needs reasons with a code and text`);
+      }
     }
   }
   return result;
@@ -39,13 +47,22 @@ export async function writeDailyResult({ root, result }) {
   return path;
 }
 
-/** Today's result of one check. A missing, old, or damaged file comes back as SKIP for both symbols. */
+/** One strategy's answer for one symbol, from a result readDailyResult gave. No answer is a SKIP. */
+export function answerFor(result, strategy, symbol) {
+  if (!Object.hasOwn(ANSWERS, strategy)) throw new Error(`Unknown strategy: ${strategy} (use ${STRATEGIES.join(' or ')})`);
+  if (!SYMBOLS.includes(symbol)) throw new Error(`Unknown symbol: ${symbol}`);
+  return result[ANSWERS[strategy]]?.[symbol] ??
+    { decision: 'SKIP', reasons: [{ code: 'NO_RESULT', text: `The ${result.check} result has no ${strategy} answer for ${symbol}` }] };
+}
+
+/** Today's result of one check. A missing, old, or damaged file comes back as SKIP for every trade. */
 export async function readDailyResult({ root, check, now = Date.now() }) {
   const date = easternDate(now);
   try {
     return validateDailyResult(await readJson(dailyPath(root, date, check)), { check, date });
   } catch (error) {
     const skip = () => ({ decision: 'SKIP', reasons: [{ code: 'NO_RESULT', text: error.message }] });
-    return { schemaVersion: 1, check, date, createdAt: null, symbols: Object.fromEntries(SYMBOLS.map(symbol => [symbol, skip()])) };
+    const all = () => Object.fromEntries(SYMBOLS.map(symbol => [symbol, skip()]));
+    return { schemaVersion: 1, check, date, createdAt: null, symbols: all(), putSpread: all() };
   }
 }

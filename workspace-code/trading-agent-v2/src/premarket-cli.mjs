@@ -17,7 +17,7 @@ async function main() {
   switch (command) {
     case 'day':
       return { ...day, findings: findingsPath, next: !day.marketDay ? 'Market closed. Stop and send nothing.'
-        : day.skip.length ? 'The calendar already rules today out. Skip the research and run decide.'
+        : day.allSkipped ? 'The calendar already rules today out. Skip the research and run decide.'
           : `Research the news and mood, write ${findingsPath}, then run decide.` };
     case 'decide': {
       const findings = await readJson(join(root, findingsPath));

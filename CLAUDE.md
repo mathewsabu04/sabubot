@@ -33,7 +33,8 @@ cross-linked knowledge and is read in Obsidian.
 > group" scam links. Both skills enforce this — keep it intact.
 
 **Changing to daily iron condors (Mathew's call, 2026-12-29).** On Grok Bot, Research now runs
-before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), and the Analysis
+before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), once for same-day
+condors and, since 2026-12-30, once for put credit spreads about 2 weeks out, and the Analysis
 and Jev Label agents are retired. Action opens and closes
 paper condors only and places no orders. Notes in this file about Jev's picks, automatic buying,
 and selling rules describe the old system, saved in
