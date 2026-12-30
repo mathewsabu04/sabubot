@@ -52,7 +52,7 @@ async function today(root, now) {
   const looks = checks.filter(check => check.real && !check.real.unread).map(check => check.at);
   const watchReal = pending.length > 0 || real.trades.some(trade => !trade.exit
     || (easternDate(Date.parse(trade.exit.closedAt)) === date && !looks.some(at => at > trade.exit.closedAt)));
-  return { date, minutes, folder, runs, checks, alerts, watchReal, pending, open: running.filter(trade => trade.expiration >= date),
+  return { date, minutes, folder, runs, checks, alerts, watchReal, pending, tickets: real.pending, open: running.filter(trade => trade.expiration >= date),
     expired: running.filter(trade => !trade.blocked && trade.expiration < date).map(trade => trade.id),
     trades: all.filter(trade => (trade.exit ? easternDate(Date.parse(trade.exit.closedAt)) === date : trade.expiration >= date)),
     marketOpen: isSession(date) && minutes >= 570 && minutes < closeMinute(date), minutesLeft: closeMinute(date) - minutes };
@@ -162,7 +162,7 @@ async function checkPositions({ root, captureId, day, symbols }) {
  * What to say about real money now. Each alert is logged when it is given, so it repeats on time
  * however often checks run. `tellAction` lines go to Trading Action at every check.
  */
-async function realAlerts({ day, real, closing, settings, now }) {
+async function realAlerts({ day, real, closing, config, settings, now }) {
   if (!real) return { tell: [], tellAction: [] };
   const tell = [];
   const say = async (key, text, everyMinutes) => {
@@ -195,6 +195,8 @@ async function realAlerts({ day, real, closing, settings, now }) {
   for (const { trade, reason, at, natural } of closing) {
     if (reason === 'TAKE_PROFIT' || real.problems.some(item => item.tradeId === trade.id)) continue;
     await say(`${trade.id}:${reason}`, closeAlert({ trade, reason, natural, minutesWaiting: minutesSince(at, now), expiresToday: trade.expiration === day.date,
+      // Robinhood raised an alert on this close, or Mathew set closes back to asking.
+      needsAnswer: config.real?.closeApproval === 'ask' || day.tickets.some(item => item.side === 'close' && item.tradeId === trade.id && item.state === 'WAITING_FOR_APPROVAL' && item.preview?.alert === true),
       checkTheApp: trade.expiration === day.date && day.minutesLeft <= settings.realCheckAppMinutesBeforeClose }), every(trade));
   }
   return { tell, tellAction: real.problems.filter(item => FOR_ACTION.includes(item.code)).map(item => item.text) };
@@ -272,7 +274,7 @@ export async function runCheck({ root, captureId, config, settings, now }) {
         : `${trade.id} went ${unwatched} minutes without a price check. It is being watched again.`);
     }
   }
-  const alerts = await realAlerts({ day, real, closing, settings, now });
+  const alerts = await realAlerts({ day, real, closing, config, settings, now });
   return { checkedAt: iso(now), trades: trades.map(({ tradeId, mark, natural, profitNow, spot, exit, newWarnings, problem: why }) =>
     ({ tradeId, mark, natural, profitNow, spot, exit, newWarnings, ...(why ? { problem: why } : {}) })),
   ...(chart?.problem ? { chartProblem: chart.problem } : {}), ...(real ? { real } : {}), closes, tell: [...alerts.tell, ...tell], tellAction: alerts.tellAction,

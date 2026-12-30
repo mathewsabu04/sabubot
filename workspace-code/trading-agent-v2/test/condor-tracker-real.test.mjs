@@ -94,6 +94,16 @@ test('a real loss exit is closed without asking, Mathew is told once, and again 
   assert.match((await run('11:20')).tell[0], /20 minutes ago and is STILL OPEN.*A close order is in at \$140/);
 });
 
+test('when Action has to ask before a close, the alert says it needs his answer', async () => {
+  const { root, run } = await day([spread()]);
+  const id = randomUUID();
+  const save = (step, value) => writeFile(join(root, 'state/condor-real', `${step}-${id}.json`), JSON.stringify(value));
+  await save('ticket', { schemaVersion: 1, real: true, id, side: 'close', tradeId: spread().id, strategy: 'put_spread', symbol: 'SPY', expiration: '2027-01-08', price: 1.4,
+    reason: { code: 'STOP_LOSS', text: '' }, createdAt: iso(at('10:59')), expiresAt: iso(at('11:14')), cancelAfterMinutes: 2 });
+  await save('preview', { ok: true, alert: true, at: iso(at('10:59')) });
+  assert.match((await run('11:00', LOSS)).tell[0], /needs your answer/);
+});
+
 test('a real profit exit is asked for only while the price is there', async () => {
   const { root, run } = await day([spread()]);
   const hit = await run('11:00', { short: ['0.12', '0.13'] });
