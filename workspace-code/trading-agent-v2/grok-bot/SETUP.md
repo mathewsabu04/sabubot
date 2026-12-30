@@ -644,9 +644,9 @@ To see the paper results at any time: `npm run condor -- results`.
    such as `usage 37`. Its report at the end of the day then shows what the day used.
 
 **Real trades.** While one is open, each check also compares Robinhood's list of positions with our
-records. When a real trade hits its loss or time exit, the Tracker tells you at once and repeats it
-every 15 minutes, or every 5 minutes on the day the trade expires, until it is closed. **Nothing closes it
-until you approve.** These times are the `real...` settings in `config/condor-tracker.json`.
+records. When a real trade hits an exit, the Tracker tells Action to close it, and Action does that
+without asking you. For a loss or time exit the Tracker also messages you once. If the trade is still
+open, it messages again every 10 minutes, or every 5 on the day the trade expires. These times are the `real...` settings in `config/condor-tracker.json`.
 
 **How often it checks.** Grok starts a schedule at most every 5 minutes, and a busy Grok can start
 it late or skip it. When a trade gets close to its loss exit, one run keeps checking about every

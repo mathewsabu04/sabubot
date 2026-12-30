@@ -9,8 +9,7 @@
   "nearStrikePercent": 0.3,
   "chartEveryMinutes": 30,
   "tellAfterMinutesUnwatched": 15,
-  "realAlertMinutes": 15,
+  "realAlertMinutes": 10,
   "realAlertMinutesLastDay": 5,
-  "realCloseWarningMinutes": 15,
-  "realCloseYourselfMinutesBeforeClose": 40
+  "realCheckAppMinutesBeforeClose": 40
 }

@@ -81,17 +81,17 @@ test('a real trade that matches Robinhood is watched quietly, and positions are 
   assert.deepEqual([result.real.problems, result.closes, result.tell, result.tellAction], [[], [], [], []]);
 });
 
-test('a real loss exit alerts at once and every 15 minutes, asks for the close every check, and stands', async () => {
+test('a real loss exit is closed without asking, Mathew is told once, and again if it stays open', async () => {
   const { root, run, save } = await day([spread()]);
   const hit = await run('11:00', LOSS);
   assert.equal(hit.closes[0].message, `Close ${spread().id}: STOP_LOSS`);
-  assert.match(hit.tell[0], /^REAL MONEY: .* hit its loss exit\. It costs \$137 per contract to buy back, and you collected \$40\. No close order is in/);
+  assert.match(hit.tell[0], /^REAL MONEY: .* hit its loss exit\. It costs \$137 per contract to buy back, and you collected \$40\. I told Trading Action to close it now/);
   assert.equal((await trackerExit(root, spread())).reason, 'STOP_LOSS');
   const quiet = await run('11:05');
   assert.deepEqual([quiet.closes.length, quiet.tell], [1, []]);
-  await run('11:10');
+  assert.match((await run('11:10')).tell[0], /10 minutes ago and is STILL OPEN.*No close order is in/);
   await save([spread({ orders: [{ ticketId: 't', orderId: 'o', side: 'close', price: '1.40', placedAt: iso(at('11:12')), status: 'WORKING' }] })]);
-  assert.match((await run('11:15')).tell[0], /15 minutes ago and is still open.*A close order is in at \$140/);
+  assert.match((await run('11:20')).tell[0], /20 minutes ago and is STILL OPEN.*A close order is in at \$140/);
 });
 
 test('a real profit exit is asked for only while the price is there', async () => {
@@ -103,16 +103,14 @@ test('a real profit exit is asked for only while the price is there', async () =
   assert.deepEqual((await run('11:05')).closes, []);
 });
 
-test('a real condor warns before its 3:00 PM close, then repeats every 5 minutes until it is closed, even at the end of the day', async () => {
+test('a real condor closes at 3:00 PM, then alerts every 5 minutes while it stays open, even at the end of the day', async () => {
   const { run, start } = await day([condor()]);
-  assert.doesNotMatch((await run('14:40')).tell.join(), /has to close/);
-  assert.match((await run('14:45')).tell[0], /has to close in 15 minutes/);
-  assert.deepEqual((await run('14:50')).tell, []);
+  assert.deepEqual((await run('14:55')).closes, []);
   for (const clock of ['15:00', '15:05', '15:15', '15:20', '15:45', '15:50']) {
     const result = await run(clock);
     assert.match(result.closes[0].message, /TIME$/);
-    assert.match(result.tell[0], /has to close before it expires.*expires today/, clock);
-    assert.equal(/Close it yourself/.test(result.tell[0]), clock >= '15:20', clock);
+    assert.match(result.tell[0], clock === '15:00' ? /to close it now/ : /STILL OPEN.*expires today/, clock);
+    assert.equal(/Open the Robinhood app/.test(result.tell[0]), clock >= '15:20', clock);
   }
   assert.equal((await start('15:55')).do, 'CAPTURE');
 });

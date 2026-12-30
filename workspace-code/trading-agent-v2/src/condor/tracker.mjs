@@ -29,7 +29,7 @@ const minutesSince = (from, now) => Math.round((now - Date.parse(from)) / 60_000
 export function validateSettings(settings) {
   for (const key of ['scheduleMinutes', 'secondsBetweenChecks', 'checksPerRun', 'closeWatchChecksPerRun', 'closeWatchStopShare',
     'nearStrikePercent', 'reportMinutesBeforeClose', 'chartEveryMinutes', 'tellAfterMinutesUnwatched',
-    'realAlertMinutes', 'realAlertMinutesLastDay', 'realCloseWarningMinutes', 'realCloseYourselfMinutesBeforeClose']) {
+    'realAlertMinutes', 'realAlertMinutesLastDay', 'realCheckAppMinutesBeforeClose']) {
     if (!(Number.isFinite(settings?.[key]) && settings[key] > 0)) throw new Error(`config/condor-tracker.json: ${key} must be a number above 0`);
   }
   if (settings.scheduleMinutes < 5) throw new Error('config/condor-tracker.json: Grok Bot runs a schedule at most every 5 minutes; raise checksPerRun to check more often');
@@ -195,11 +195,7 @@ async function realAlerts({ day, real, closing, settings, now }) {
   for (const { trade, reason, at, natural } of closing) {
     if (reason === 'TAKE_PROFIT' || real.problems.some(item => item.tradeId === trade.id)) continue;
     await say(`${trade.id}:${reason}`, closeAlert({ trade, reason, natural, minutesWaiting: minutesSince(at, now), expiresToday: trade.expiration === day.date,
-      closeItYourself: trade.expiration === day.date && day.minutesLeft <= settings.realCloseYourselfMinutesBeforeClose }), every(trade));
-  }
-  for (const trade of day.open.filter(item => item.real && !closing.some(entry => entry.trade.id === item.id))) {
-    const left = -minutesSince(trade.closeBy, now);
-    if (left <= settings.realCloseWarningMinutes) await say(`${trade.id}:SOON`, `REAL MONEY: ${trade.id} has to close in ${left} minutes. Trading Action will ask you to approve the close, so be ready to answer.`, 1440);
+      checkTheApp: trade.expiration === day.date && day.minutesLeft <= settings.realCheckAppMinutesBeforeClose }), every(trade));
   }
   return { tell, tellAction: real.problems.filter(item => FOR_ACTION.includes(item.code)).map(item => item.text) };
 }
@@ -253,7 +249,7 @@ export async function runCheck({ root, captureId, config, settings, now }) {
     }
     const saved = await readJson(exitPath(root, trade), null);
     if (trade.real && (item.exit || saved)) {
-      // A real profit exit counts only while the price is there: Mathew approves the close, and it may have moved back by then.
+      // A real profit exit counts only while the price is there: it may have moved back before the close is placed.
       const exit = saved ?? (item.exit === 'TAKE_PROFIT' ? { reason: item.exit, at: iso(now) }
         : await recordExit(exitPath(root, trade), { tradeId: trade.id, reason: item.exit, at: iso(now), captureId, spot: item.spot, mark: item.mark, natural: item.natural }));
       closing.push({ trade, reason: exit.reason, at: exit.at, natural: item.natural });

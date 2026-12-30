@@ -85,18 +85,21 @@ export const FOR_ACTION = ['CLOSE_NOT_RECORDED', 'NOT_HELD', 'FILL_NOT_RECORDED'
 const money = perShare => `$${Math.round(perShare * 100)}`;
 const WHY = { STOP_LOSS: 'hit its loss exit', TIME: 'has to close before it expires' };
 
-/** The message for a real trade that must close: what happened, what it costs now, and where the close stands. */
-export function closeAlert({ trade, reason, natural, minutesWaiting = 0, expiresToday = false, closeItYourself = false }) {
+/**
+ * The message for a real trade that must close. Trading Action closes it without asking (Mathew's
+ * decision, 2026-12-30), so the first one only tells him. A later one means the close is not working.
+ */
+export function closeAlert({ trade, reason, natural, minutesWaiting = 0, expiresToday = false, checkTheApp = false }) {
+  const cost = `${natural == null ? 'There is no fresh price' : `It costs ${money(natural)} per contract to buy back`}, and you collected ${money(trade.credit)}.`;
+  if (minutesWaiting < 1) return `REAL MONEY: ${trade.id} ${WHY[reason]}. ${cost} I told Trading Action to close it now. You don't need to do anything.`;
   const order = lastClose(trade);
   const state = order?.orderId && !/cancel|reject|fail|expire/i.test(order.status ?? '')
-    ? `A close order is in at ${money(Number(order.price))} and is not recorded as filled`
-    : 'No close order is in at Robinhood yet';
-  // Two closes at once could leave a new position behind.
-  const now = closeItYourself ? ' Close it yourself in the Robinhood app now. If a close order is already waiting there, cancel that one first.' : '';
-  return `REAL MONEY: ${trade.id} ${WHY[reason]}${minutesWaiting > 0 ? ` ${minutesWaiting} minutes ago and is still open` : ''}. `
-    + `${natural == null ? 'There is no fresh price' : `It costs ${money(natural)} per contract to buy back`}, and you collected ${money(trade.credit)}. ${state}. `
-    + 'Nothing here closes it until you answer Trading Action and approve the close.'
-    + (expiresToday ? ' It expires today, and Robinhood may start closing it on its own 30 minutes before the market closes.' : '') + now;
+    ? `A close order is in at ${money(Number(order.price))} and is not recorded as filled.`
+    : 'No close order is in at Robinhood yet.';
+  return `REAL MONEY: ${trade.id} ${WHY[reason]} ${minutesWaiting} minutes ago and is STILL OPEN. ${cost} ${state} I told Trading Action again. Check its chat.`
+    + (expiresToday ? ' It expires today, and Robinhood may start closing it on its own 30 minutes before the market closes.' : '')
+    // Two closes at once could leave a new position behind.
+    + (checkTheApp ? ' Open the Robinhood app now. If you close it yourself, first cancel any close order that is waiting there.' : '');
 }
 
 /** Whether to say this again: at once the first time, then every `everyMinutes`. */

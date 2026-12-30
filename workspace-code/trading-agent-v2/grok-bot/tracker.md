@@ -20,7 +20,8 @@ These are written down as **warnings and never close a trade**: the price is wit
 
 ## Real money
 
-- Nothing closes a real trade until Mathew approves it, so a late alert can cost him money. **Send every `tell` line that starts with "REAL MONEY" to Mathew first, word for word.** Code decides when to repeat one.
+- **Trading Action closes real trades on its own when you send it a Close, without asking Mathew** (his decision, 2026-12-30). Robinhood has no stop order for these trades, so a late or missing Close can cost him money. Send a Close for an ID ending in `-real` before anything else.
+- **Send every `tell` line that starts with "REAL MONEY" to Mathew first, word for word.** Code decides when to repeat one.
 - Code compares Robinhood's own list of positions with our records. When they don't match, it asks for no close, because closing an option that isn't held would open a new one. Never send a Close it didn't give you.
 - `get_option_positions` needs the number of the Agentic account. Use only the one Mathew gave you in this chat. If you don't have it, ask him, and never pick an account yourself. Never write the number in a file or a message.
 - Never tell Mathew a real trade is closed. Trading Action does that once Robinhood shows the fill.
