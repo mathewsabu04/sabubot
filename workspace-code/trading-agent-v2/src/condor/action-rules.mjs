@@ -34,11 +34,13 @@ export function validateConfig(config) {
     for (const key of keys) if (!(Number.isFinite(from?.[key]) && from[key] > 0)) fail(`${where}${key} must be a number above 0`);
   };
   if (![config?.condor?.realMoney, config?.putSpread?.realMoney].every(value => typeof value === 'boolean')) fail('condor and putSpread each need realMoney true or false');
-  above0(config, '', ['contracts', 'width', 'maxBidAskCost', 'maxQuoteAgeMinutes', 'timeExitMinutesBeforeClose', 'weeklyLossLimit']);
+  above0(config, '', ['contracts', 'width', 'maxBidAskCost', 'maxQuoteAgeMinutes', 'maxTaAgeMinutes', 'timeExitMinutesBeforeClose', 'weeklyLossLimit']);
   if (!Number.isInteger(config.contracts)) fail('contracts must be a whole number');
   if (!(Number.isFinite(config.feePerContract) && config.feePerContract >= 0)) fail('feePerContract must be 0 or more');
   if (!Array.isArray(config.symbols) || !config.symbols.length || config.symbols.some(symbol => !/^[A-Z]{1,6}$/.test(symbol))) fail('symbols must be a list of tickers');
-  if (minutesOf(config.entryWindow?.from) >= minutesOf(config.entryWindow?.to)) fail('entryWindow must start before it ends');
+  for (const [name, { entryWindow }] of [['condor', config.condor], ['putSpread', config.putSpread]]) {
+    if (minutesOf(entryWindow?.from) >= minutesOf(entryWindow?.to)) fail(`${name}.entryWindow must start before it ends`);
+  }
   above0(config.real, 'real.', ['weeklyLossLimit']);
   for (const key of ['openApproval', 'closeApproval']) if (!['ask', 'auto'].includes(config.real[key])) fail(`real.${key} must be "ask" or "auto"`);
   if ((config.condor.realMoney || config.putSpread.realMoney) && config.contracts !== 1) fail('contracts must be 1 while real money is on');

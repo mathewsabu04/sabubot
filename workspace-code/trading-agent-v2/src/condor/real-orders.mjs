@@ -285,8 +285,8 @@ export const openTicket = locked(async ({ root, config, strategy, symbol, feed, 
   const waiting = state.pending.find(ticket => ticket.side === 'open' && ticket.symbol === symbol && ticket.strategy === strategy);
   if (waiting) return { decision: 'ALREADY_ASKED', ticket: shown(waiting, state, now) };
   const date = easternDate(now);
-  const timing = entryTimeProblem(config, now);
-  const gate = (await readGates({ root, strategy, symbols: [symbol], now }))[symbol];
+  const timing = entryTimeProblem(config, strategy, now);
+  const gate = (await readGates({ root, config, strategy, symbols: [symbol], now }))[symbol];
   const stop = [...(timing ? [timing] : []), ...gate.reasons];
   if (stop.length) return refuse(...stop);
   if (state.trades.some(trade => trade.symbol === symbol && trade.strategy === strategy && trade.date === date)) {

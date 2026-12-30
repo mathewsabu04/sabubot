@@ -2,7 +2,7 @@
   "symbols": ["SPY", "QQQ"],
   "contracts": 1,
   "width": 3,
-  "entryWindow": { "from": "10:00", "to": "10:45" },
+  "maxTaAgeMinutes": 30,
   "timeExitMinutesBeforeClose": 45,
   "maxBidAskCost": 0.10,
   "maxQuoteAgeMinutes": 5,
@@ -10,6 +10,7 @@
   "weeklyLossLimit": 600,
   "real": { "weeklyLossLimit": 600, "openApproval": "auto", "closeApproval": "auto" },
   "condor": {
+    "entryWindow": { "from": "10:00", "to": "10:45" },
     "realMoney": false,
     "realVariant": "d10-tp50",
     "realTimeExitMinutesBeforeClose": 60,
@@ -20,6 +21,7 @@
     ]
   },
   "putSpread": {
+    "entryWindow": { "from": "09:45", "to": "10:30" },
     "realMoney": false,
     "minDays": 10,
     "targetDays": 14,

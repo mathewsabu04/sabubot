@@ -64,12 +64,13 @@ async function account({ config = on, power = '1050.00' } = {}) {
     const { path } = await buildSnapshot({ root, captureId: id, capturedAt: iso(now - age) });
     return readMarket({ root, path, now });
   };
-  bot.go = async (condor = {}, spread = {}) => {
+  bot.go = async (condor = {}, spread = {}, clock = '10:01') => {
     const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
     const both = item => ({ SPY: item, QQQ: item });
-    const write = (check, clock, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date, createdAt: iso(at(clock)), symbols, putSpread } });
+    const write = (check, time, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date, createdAt: iso(at(time)), symbols, putSpread } });
     await write('research', '08:45', both(go), both(go));
-    await write('calm', '10:01', both({ ...go, support: 595, resistance: 605, expectedMove: { low: 595.5, high: 604.5 }, ...condor }), both({ ...go, support: 583, ...spread }));
+    const checkedAt = iso(at(clock));
+    await write('calm', clock, both({ ...go, checkedAt, support: 595, resistance: 605, expectedMove: { low: 595.5, high: 604.5 }, ...condor }), both({ ...go, checkedAt, support: 583, ...spread }));
   };
   bot.open = async (strategy, symbol, now, extra = {}) => real.openTicket({ root, config, strategy, symbol, feed: await bot.feed(now, extra), watched: true, now });
   bot.close = async (id, now, { asked, ...extra } = {}) => real.closeTicket({ root, config, id, asked, feed: await bot.feed(now, extra), now });
@@ -528,4 +529,14 @@ test('a lock left by a run that died is taken over once', async () => {
   assert.equal(tries.filter(Boolean).length, 1);
   assert.ok(JSON.parse(await readFile(join(root, 'once.json'), 'utf8')).number);
   assert.deepEqual((await readdir(root)).filter(name => name.endsWith('.tmp')), []);
+});
+
+test('real put spreads open from the 9:45 check, real condors only from the 10:00 one', async () => {
+  const bot = await account({ config: auto });
+  await bot.go({}, {}, '09:46');
+  assert.equal(code(await bot.open('condor', 'SPY', at('09:50'))), 'OUTSIDE_ENTRY_TIME');
+  assert.equal((await bot.open('put_spread', 'SPY', at('09:50'))).decision, 'PREVIEW');
+  assert.equal(code(await bot.open('condor', 'QQQ', at('10:05'))), 'TA_TOO_EARLY');
+  await bot.go();
+  assert.equal((await bot.open('condor', 'QQQ', at('10:05'))).decision, 'PREVIEW');
 });
