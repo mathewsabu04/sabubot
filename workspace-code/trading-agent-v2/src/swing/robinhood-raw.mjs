@@ -133,7 +133,7 @@ function toolOf(name) {
 }
 
 /** An MCP reply may arrive wrapped as { content: [{ type: 'text', text }] } or { structuredContent }. */
-function unwrap(value, file) {
+export function unwrap(value, file) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     if (value.structuredContent && typeof value.structuredContent === 'object') return unwrap(value.structuredContent, file);
     if (Array.isArray(value.content) && value.content.length && value.content.every(item => item?.type === 'text')) {

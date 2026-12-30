@@ -201,6 +201,9 @@ test('a preview Robinhood does not accept ends the ticket, but an alert never bl
   const { ticket } = await bot.open('put_spread', 'QQQ', now);
   await writeCapture(bot.root, ticket.ticketId, { 'review_option_order.json': { isError: true, content: 'needs margin' } });
   assert.match((await real.recordPreview({ root: bot.root, config: on, id: ticket.ticketId, now })).problem, /needs margin/);
+  const other = (await bot.open('condor', 'SPY', now)).ticket;
+  await writeCapture(bot.root, other.ticketId, { 'review_option_order.json': { content: [{ type: 'text', text: 'Multi-leg is not available on this account' }] } });
+  assert.match((await real.recordPreview({ root: bot.root, config: on, id: other.ticketId, now })).problem, /refused it.*not available/, 'an error that comes back as plain text');
 
   const id = await bot.openFilled('put_spread', 'SPY', now);
   const close = await bot.close(id, at('11:00'), { asked: true });
@@ -218,6 +221,11 @@ test('a test preview works with real money off and can never be placed', async (
   }
   await assert.rejects(bot.approve('place real SPY', now), /No SPY ticket is waiting/);
   assert.equal((await real.status({ root: bot.root, config: base, now })).pending.length, 0);
+  // The test asks what the account accepts, so a trade that pays too little today must not hide the answer.
+  const strict = { ...base, putSpread: { ...base.putSpread, minCreditToRisk: 0.9 }, condor: { ...base.condor, minCredit: 2 }, maxBidAskCost: 0.001 };
+  for (const strategy of ['put_spread', 'condor']) {
+    assert.equal((await real.testTicket({ root: bot.root, config: strict, strategy, symbol: 'QQQ', feed: await bot.feed(now), now })).decision, 'PREVIEW_ONLY');
+  }
 });
 
 test('$600 a week fits two trades, buying power covers the second, and his words name the right one', async () => {

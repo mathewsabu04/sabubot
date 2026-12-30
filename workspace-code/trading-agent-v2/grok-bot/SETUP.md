@@ -704,7 +704,7 @@ you keep Trade approvals off.
    | Every 15 minutes from 9:52 AM to 3:52 PM | `Scheduled real check: do "The real check" in action.md. If no real trade or ticket is open, stop and send nothing.` |
    | 3:00 PM, 3:10 PM, and 3:20 PM | `Scheduled real close: do "The real check" in action.md. A real condor must close now.` |
 
-5. During market hours, type `test real preview` to Action. It should say Robinhood accepted both kinds.
+5. Between 9:35 AM and 3:30 PM Eastern, type `test real preview` to Action. It should say Robinhood accepted both kinds.
    If it shows an alert or an error, stop there and leave real money off.
 6. Let the paper trades open and close at least once with live prices, so a mistake shows up there first.
 7. In `config/condor.json`, change `"realMoney": false` to `true` under `putSpread`, `condor`, or both.
