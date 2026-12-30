@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "calm": {
+    "startTime": "09:45",
+    "endTime": "10:15",
+    "maxQuoteAgeMinutes": 5,
+    "rsi5m": { "min": 40, "max": 60 },
+    "rsi1h": { "min": 40, "max": 60 },
+    "emaMaxGapPct": 0.1,
+    "emaMaxSlopePct": 0.1,
+    "emaSlopeBars": 3,
+    "freshCrossBars": 6
+  },
+  "levels": {
+    "dailySessions": 60,
+    "twoHourBars": 80,
+    "pivotBars": 2,
+    "linesPerSide": 3
+  }
+}
