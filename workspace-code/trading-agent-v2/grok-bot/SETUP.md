@@ -426,6 +426,11 @@ Change history:
   covers both and replaces $600 a day. Trades it stops are saved, and the Tracker follows them.
   Action: re-read `action.md`.
 
+- **2026-12-30: put spreads open earlier** (Mathew's call). TA checks at 9:45 AM and again at 10:00.
+  Action opens put spreads from 9:50 AM and condors still after 10:00, with a second try at 10:20, on
+  paper and with real money. If you already made Action's 10:05 and 10:25 tasks, replace them with the
+  9:50, 10:05, and 10:20 ones in section 7. TA and Action: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -610,12 +615,13 @@ To see today's answers at any time: `npm run ta -- show`.
 
 ### Action Agent
 
-1. Add three weekday tasks, Monday to Friday, in Eastern time:
+1. Add four weekday tasks, Monday to Friday, in Eastern time:
 
    | Time (Eastern) | Message |
    | --- | --- |
-   | 10:05 AM | `Scheduled open: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md.` |
-   | 10:25 AM | `Scheduled second try: do the 10:25 step in action.md. If nothing is new, send nothing.` |
+   | 9:50 AM | `Scheduled put spreads: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md for put spreads only.` |
+   | 10:05 AM | `Scheduled condors: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md for condors only.` |
+   | 10:20 AM | `Scheduled second try: do the 10:20 step in action.md. If nothing is new, send nothing.` |
    | 3:15 PM | `Scheduled close: do the 3:15 PM step in action.md. Leave put spreads open unless check says CLOSE. If no trade is open, send nothing.` |
 
 2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
@@ -691,7 +697,7 @@ you keep Trade approvals off.
 
    | Time (Eastern) | Message |
    | --- | --- |
-   | Every 15 minutes from 10:02 AM to 3:47 PM | `Scheduled real check: do "The real check" in action.md. If no real trade or ticket is open, stop and send nothing.` |
+   | Every 15 minutes from 9:52 AM to 3:52 PM | `Scheduled real check: do "The real check" in action.md. If no real trade or ticket is open, stop and send nothing.` |
    | 3:00 PM, 3:10 PM, and 3:20 PM | `Scheduled real close: do "The real check" in action.md. A real condor must close now.` |
 
 5. During market hours, type `test real preview` to Action. It should say Robinhood accepted both kinds.

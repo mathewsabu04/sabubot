@@ -182,12 +182,13 @@ async function day() {
     await writeCapture(root, id, replies({ time, ...options }));
     return (await cli(time, 'snapshot', id)).snapshot;
   };
-  const answers = async ({ on = date, condorCheck = {}, spreadCheck = {} } = {}) => {
+  const answers = async ({ on = date, condorCheck = {}, spreadCheck = {}, clock = '10:01' } = {}) => {
     const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
     const both = item => ({ SPY: item, QQQ: item });
-    const write = (check, clock, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date: on, createdAt: new Date(at(clock, on)).toISOString(), symbols, putSpread } });
+    const write = (check, time, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date: on, createdAt: new Date(at(time, on)).toISOString(), symbols, putSpread } });
     await write('research', '08:45', both(go), both(go));
-    await write('calm', '10:01', both({ ...go, ...lines, signals: { ema: true }, ...condorCheck }), both({ ...go, support: 583, signals: { rsi: true }, ...spreadCheck }));
+    const checkedAt = new Date(at(clock, on)).toISOString();
+    await write('calm', clock, both({ ...go, checkedAt, ...lines, signals: { ema: true }, ...condorCheck }), both({ ...go, checkedAt, support: 583, signals: { rsi: true }, ...spreadCheck }));
   };
   return { root, cli, capture, answers };
 }
@@ -204,8 +205,9 @@ test('a full paper day: skip without checks, open both trades once, watch, close
   assert.equal(code((await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0]), 'NO_LEVELS');
 
   await answers();
-  assert.equal((await cli(at('09:59'), 'ready')).canOpenNow, false);
-  assert.equal(code((await cli(at('10:46'), 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
+  assert.deepEqual((await cli(at('09:59'), 'ready')).canOpenNow, { put_spread: true, condor: false });
+  assert.deepEqual((await cli(at('09:44'), 'ready')).canOpenNow, { put_spread: false, condor: false });
+  assert.equal(code((await cli(at('10:31'), 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
   const put = await cli(open, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);
   assert.deepEqual([put.results[0].decision, put.results[0].trade.signals, put.limits.room], ['OPENED', { rsi: true }, 333.84]);
   const opened = await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot);
@@ -282,4 +284,28 @@ test('a condor nobody closed is settled from the closing price, never from befor
   await assert.rejects(cli(at('16:30'), 'close', id, '--snapshot', after), /Use settle/);
   const settled = await cli(at('16:30'), 'settle', id, '--snapshot', after);
   assert.deepEqual([settled.debit, settled.profit, settled.reasons[0].code], [1.5, -110.16, 'NOT_CLOSED_IN_TIME']);
+});
+
+test('a put spread can open right after the 9:45 check; a condor waits for the 10:00 one', async () => {
+  const { cli, capture, answers } = await day();
+  await answers({ clock: '09:46' });
+  const early = at('09:50');
+  let snapshot = await capture(early, 'open-1', { time: early, rows: [...todays, ...later] });
+  assert.equal(code((await cli(early, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
+  assert.equal((await cli(early, 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0].decision, 'OPENED');
+  // With no second check, the 9:45 answer never opens a condor.
+  const open = at('10:05');
+  const stale = (await cli(open, 'ready')).condor.SPY;
+  assert.deepEqual([stale.decision, code(stale)], ['SKIP', 'TA_TOO_EARLY']);
+  assert.equal((await cli(at('10:17'), 'ready')).put_spread.QQQ.reasons[0].code, 'TA_TOO_OLD');
+  // A put spread answer kept from 9:46 in a file written at 10:01 still has its own age.
+  const kept = new Date(at('09:46')).toISOString();
+  await answers({ spreadCheck: { checkedAt: kept } });
+  assert.equal((await cli(at('10:20'), 'ready')).put_spread.QQQ.reasons[0].code, 'TA_TOO_OLD');
+  await answers({ condorCheck: { checkedAt: undefined } });
+  assert.equal(code((await cli(open, 'ready')).condor.SPY), 'NO_CHECK_TIME');
+  await answers({ clock: '10:01' });
+  snapshot = await capture(open, 'open-2', { time: open, rows: [...todays, ...later] });
+  assert.equal((await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0].decision, 'OPENED');
+  assert.equal((await cli(at('10:32'), 'ready')).condor.SPY.reasons[0].code, 'TA_TOO_OLD');
 });

@@ -40,13 +40,12 @@ function parse(argv) {
 
 const market = path => readMarket({ root, path, now });
 const marketOpen = () => marketOpenAt(now);
-const timingProblem = config => entryTimeProblem(config, now);
 
 async function ready(config) {
-  const timing = timingProblem(config);
+  const timing = Object.fromEntries(STRATEGIES.map(strategy => [strategy, entryTimeProblem(config, strategy, now)]));
   const gates = Object.fromEntries(await Promise.all(STRATEGIES.map(async strategy =>
-    [strategy, await readGates({ root, strategy, symbols: config.symbols, now })])));
-  return { date, paper: true, canOpenNow: !timing, ...(timing ? { timing } : {}), ...gates,
+    [strategy, await readGates({ root, config, strategy, symbols: config.symbols, now })])));
+  return { date, paper: true, canOpenNow: Object.fromEntries(STRATEGIES.map(strategy => [strategy, !timing[strategy]])), timing, ...gates,
     putSpreadExpiration: expirationRange(date, config), limits: weekStatus({ trades: await readTrades(root), config, date }) };
 }
 
@@ -56,8 +55,8 @@ const PICK = { condor: pickCondor, put_spread: pickPutSpread };
 async function openTrades(config, strategy, symbol, flags) {
   if (!STRATEGIES.includes(strategy)) throw new Error(`Name the trade first: ${STRATEGIES.join(' or ')}`);
   if (!config.symbols.includes(symbol)) throw new Error(`Name one of ${config.symbols.join(', ')}`);
-  const gate = (await readGates({ root, strategy, symbols: [symbol], now }))[symbol];
-  const timing = timingProblem(config);
+  const gate = (await readGates({ root, config, strategy, symbols: [symbol], now }))[symbol];
+  const timing = entryTimeProblem(config, strategy, now);
   const stop = [...(timing ? [timing] : []), ...gate.reasons];
   const feed = stop.length ? null : await market(flags.snapshot);
   const results = [];

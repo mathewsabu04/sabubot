@@ -4,7 +4,7 @@ import { readJson } from '../storage/json-files.mjs';
 import { easternClock, isSession, verifiedSnapshot } from '../swing/robinhood-raw.mjs';
 import { createSnapshotBroker } from '../swing/snapshot.mjs';
 import { reason } from './action-gate.mjs';
-import { minutesOf } from './action-rules.mjs';
+import { minutesOf, rulesFor } from './action-rules.mjs';
 
 /** Prices, positions, and orders from one snapshot, after checking it against its raw replies. */
 export async function readMarket({ root, path, now }) {
@@ -22,11 +22,11 @@ export async function readMarket({ root, path, now }) {
   };
 }
 
-/** Why nothing may be opened at this moment, or null. */
-export function entryTimeProblem(config, now) {
+/** Why this kind of trade may not be opened at this moment, or null. */
+export function entryTimeProblem(config, strategy, now) {
   const { date, minutes } = easternClock(now);
   if (!isSession(date)) return reason('NO_SESSION', `The market is closed on ${date}`);
-  const { from, to } = config.entryWindow;
-  if (minutes < minutesOf(from) || minutes > minutesOf(to)) return reason('OUTSIDE_ENTRY_TIME', `New trades open only from ${from} to ${to} Eastern`);
+  const { from, to } = rulesFor(config, strategy).entryWindow;
+  if (minutes < minutesOf(from) || minutes > minutesOf(to)) return reason('OUTSIDE_ENTRY_TIME', `A ${strategy === 'condor' ? 'condor' : 'put spread'} opens only from ${from} to ${to} Eastern`);
   return null;
 }
