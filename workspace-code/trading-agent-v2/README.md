@@ -58,6 +58,21 @@ thin findings are refused, not read as calm. A later run can turn GO into SKIP, 
 limits stopped in `blocked/` beside it. The rules and limits are in `config/condor.json`, and
 Action's own rules in `grok-bot/action.md`. No order is sent to Robinhood.
 
+**Real trades** (Mathew's call, 2026-12-30) use `npm run real`: `status`, `test` and `open`
+`<put_spread|condor> <SYMBOL>`, `close <trade-id>`, `previewed <ticket-id>`, `approve <Mathew's words>`,
+`auto <ticket-id>`, `placed <ticket-id> <order-id>`, `sync`, `stop`, and `resume`. Each kind is off until Mathew sets its `realMoney` in
+`config/condor.json`, and code refuses to open one unless `src/condor/tracker.mjs` exports `REAL_CHECKS`.
+No command sends an order: `auto` prints the fields for one order, once, after Robinhood's saved preview
+accepted that ticket and the account was read again. Action places it. Mathew chose automatic opens and
+closes on 2026-12-30 (`real.openApproval`, `real.closeApproval`); set to `"ask"`, or when Robinhood raises
+an alert on a close, only his typed `place real SPY` or `close real SPY` approves (`approve`). Deciding
+steps run one at a time (`src/condor/lock.mjs`). `sync` stops new trades by itself when an order is
+unclear or the account and the records differ; only `resume real trades` starts them again. Real trades
+have their own $600 weekly limit (`real.weeklyLossLimit`), counted from real fills.
+`src/condor/real-orders.mjs` keeps every step of a ticket as one file in `state/condor-real/`, and
+`readReal(root)` gives the filled trades in the same shape as the paper ones. Setup is in
+`grok-bot/SETUP.md` section 7.
+
 **The Tracker's price checks** use `npm run condor-tracker`: `start` (what this run must fetch),
 `check <capture-id>` (which trades to close, and whether to look again), `usage <number>`,
 `report` (the day), and `scorecard` (results by strategy and TA signal, blocked trades apart). It

@@ -33,13 +33,16 @@ export function validateConfig(config) {
   const above0 = (from, where, keys) => {
     for (const key of keys) if (!(Number.isFinite(from?.[key]) && from[key] > 0)) fail(`${where}${key} must be a number above 0`);
   };
-  if (config?.mode !== 'paper') fail('mode must be "paper". This code has no way to trade real money');
+  if (![config?.condor?.realMoney, config?.putSpread?.realMoney].every(value => typeof value === 'boolean')) fail('condor and putSpread each need realMoney true or false');
   above0(config, '', ['contracts', 'width', 'maxBidAskCost', 'maxQuoteAgeMinutes', 'timeExitMinutesBeforeClose', 'weeklyLossLimit']);
   if (!Number.isInteger(config.contracts)) fail('contracts must be a whole number');
   if (!(Number.isFinite(config.feePerContract) && config.feePerContract >= 0)) fail('feePerContract must be 0 or more');
   if (!Array.isArray(config.symbols) || !config.symbols.length || config.symbols.some(symbol => !/^[A-Z]{1,6}$/.test(symbol))) fail('symbols must be a list of tickers');
   if (minutesOf(config.entryWindow?.from) >= minutesOf(config.entryWindow?.to)) fail('entryWindow must start before it ends');
-  above0(config.condor, 'condor.', ['minCredit']);
+  above0(config.real, 'real.', ['weeklyLossLimit']);
+  for (const key of ['openApproval', 'closeApproval']) if (!['ask', 'auto'].includes(config.real[key])) fail(`real.${key} must be "ask" or "auto"`);
+  if ((config.condor.realMoney || config.putSpread.realMoney) && config.contracts !== 1) fail('contracts must be 1 while real money is on');
+  above0(config.condor, 'condor.', ['minCredit', 'realTimeExitMinutesBeforeClose']);
   above0(config.putSpread, 'putSpread.', ['minDays', 'targetDays', 'maxDays', 'maxDelta', 'minCreditToRisk', 'maxOpen']);
   const { minDays, targetDays, maxDays, maxDelta } = config.putSpread;
   if (!(minDays <= targetDays && targetDays <= maxDays) || maxDelta >= 0.5) fail('putSpread needs minDays, targetDays, maxDays in order and maxDelta below 0.5');
@@ -56,6 +59,7 @@ export function validateConfig(config) {
     }
     if (!ids.size) fail(`${name}.variants must list at least one version`);
   }
+  if (!config.condor.variants.some(variant => variant.id === config.condor.realVariant)) fail('condor.realVariant must name one of the condor versions');
   return config;
 }
 
@@ -85,6 +89,12 @@ function wingFor(options, sold, side, config) {
   return wing ? { wing } : { problem: skip('NO_WING', `No fresh quote for the $${strike} ${sold.option_type} that protects the $${sold.strike} ${sold.option_type}`) };
 }
 
+/** The buyback prices that close a trade: the one that keeps its profit share, and its stop. */
+export function exitPrices(credit, { takeProfitFraction, stopMultiple }) {
+  const keep = Number((credit * (1 - takeProfitFraction) * 100).toFixed(6));
+  return { takeProfit: Math.max(0.01, Math.floor(keep) / 100), stop: cents(credit * stopMultiple) };
+}
+
 /** Credit, take profit, and stop for picked legs, or why the prices don't work. */
 function priced({ legs, price, variant, config, minCredit, tooLittle }) {
   const prices = tradePrices(legs);
@@ -93,10 +103,7 @@ function priced({ legs, price, variant, config, minCredit, tooLittle }) {
   if (prices.mid - prices.credit > config.maxBidAskCost + 1e-9) {
     return skip('GAP_TOO_WIDE', `The bid-ask gap would cost $${dollars((prices.mid - prices.credit) * 100)} to get in, over the $${dollars(config.maxBidAskCost * 100)} limit`);
   }
-  // What buying it back may cost to keep that share of the credit as profit.
-  const keep = Number((prices.credit * (1 - variant.takeProfitFraction) * 100).toFixed(6));
-  const takeProfit = Math.max(0.01, Math.floor(keep) / 100);
-  const stop = cents(prices.credit * variant.stopMultiple);
+  const { takeProfit, stop } = exitPrices(prices.credit, variant);
   if (stop >= config.width) {
     return skip('STOP_CANNOT_WORK', `The stop would be $${dollars(stop * 100)}, but this trade can never cost more than $${config.width * 100}, so the stop would never trigger`);
   }

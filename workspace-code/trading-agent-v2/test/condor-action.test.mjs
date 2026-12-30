@@ -136,7 +136,7 @@ test('the weekly limit: this week\'s losses plus all open risk, condor copies on
 });
 
 test('config refuses real money and bad numbers; a trade opens and closes only once', async () => {
-  assert.throws(() => validateConfig({ ...config, mode: 'live' }), /no way to trade real money/);
+  assert.throws(() => validateConfig({ ...config, contracts: 2, condor: { ...config.condor, realMoney: true } }), /contracts must be 1/);
   assert.throws(() => validateConfig({ ...config, weeklyLossLimit: null }), /weeklyLossLimit/);
   assert.throws(() => validateConfig({ ...config, putSpread: { ...config.putSpread, minDays: 30 } }), /in order/);
   const root = await mkdtemp(join(tmpdir(), 'condor-'));

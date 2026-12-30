@@ -13,6 +13,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { readBlocked, readTrades } from '../condor/action-trades.mjs';
+import { realLegs } from '../condor/real-orders.mjs';
 import { occSymbol, optionRoot } from './snapshot.mjs';
 
 export const RAW_DIR = 'outputs/robinhood-raw';
@@ -157,6 +158,8 @@ export function records(value) {
     if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
       for (const key of ['results', 'chains', 'instruments', 'quotes', 'historicals', 'positions', 'orders', 'items']) {
         if (Array.isArray(inner[key])) return inner[key];
+        // Robinhood's schemas allow null for an empty list. A reply without the list at all is not empty.
+        if (inner[key] === null) return [];
       }
     }
     return [value];
@@ -492,6 +495,10 @@ function ordersOf(files, instruments) {
       orders.push({ id: String(id), underlying: optionRoot(legs[0].contract),
         legs: legs.map(({ contract, side, positionEffect }) => ({ contract, side, positionEffect })),
         ...(direction ? { direction } : {}),
+        ...(blank(item.created_at) ? {} : { createdAt: String(item.created_at) }),
+        ...(blank(item.type) ? {} : { type: String(item.type).toLowerCase() }),
+        ...(blank(item.price) ? {} : { limitPrice: num(item.price, `order ${id} price`, name) }),
+        ...(blank(item.quantity) ? {} : { quantity: num(item.quantity, `order ${id} quantity`, name) }),
         status: String(item.state ?? item.status ?? ''), filledPrice, filledQuantity });
     }
   }
@@ -549,7 +556,7 @@ async function proposalHints(root) {
       if (leg?.instrumentId && fields) hints.set(String(leg.instrumentId), fields);
     }
   }
-  for (const { legs } of [...await readTrades(root), ...await readBlocked(root)]) {
+  for (const legs of [...[...await readTrades(root), ...await readBlocked(root)].map(trade => trade.legs), ...await realLegs(root)]) {
     for (const leg of Object.values(legs)) if (leg.instrumentId) hints.set(String(leg.instrumentId), parseOcc(leg.contract));
   }
   return hints;

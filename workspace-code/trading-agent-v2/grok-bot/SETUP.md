@@ -42,8 +42,9 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 `place_crypto_order`, `exercise_option`, `cancel_option_exercise`,
 `decline_trade_approval`).
 
-> **While the condors are on paper, no agent may place an order.** The rest of this section is about
-> the old automatic trading. Section 7 says what to switch off.
+> **No agent may place an order until you turn real money on.** Then only Trading Action may, and only
+> orders that `npm run real` allows. The rest of this section is about the old automatic trading. Section 7 says what to switch
+> off, and how real money works now.
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
@@ -606,7 +607,7 @@ The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.
 
 To see today's answers at any time: `npm run ta -- show`.
 
-### Action Agent (paper only)
+### Action Agent
 
 1. Add three weekday tasks, Monday to Friday, in Eastern time:
 
@@ -618,8 +619,8 @@ To see today's answers at any time: `npm run ta -- show`.
 
 2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
    option orders automatically. Paper trades don't need them.
-3. Suggested: turn Robinhood's **Trade approvals** back on while the trades are on paper. Then a bot
-   that breaks its rules still can't trade without you.
+3. Robinhood's **Trade approvals** stays off (your choice, 2026-12-30). So until you turn real money on, a
+   bot that breaks its rules could still trade. Delete every old task (sections 2 and 4) to lower that risk.
 
 To see the paper results at any time: `npm run condor -- results`.
 
@@ -647,3 +648,66 @@ only if the 1-minute timing test works.
 
 To see how the checks are really running: `npm run condor-tracker -- report`. To see results by
 strategy and by TA signal, with blocked trades apart: `npm run condor-tracker -- scorecard`.
+
+### Turning on real money (your choices, 2026-12-30)
+
+Real put spreads and condors are **off** until you do this. Each kind has its own switch. Once a kind is
+on, it **opens and closes by itself**, and nobody asks you first: not Grok, and not Robinhood, because
+you keep Trade approvals off.
+
+**Read this first:**
+
+- **The code is the last check.** It allows $600 a week, one order at a time, only the exact options it
+  checked, and limit prices only. It stops opening trades when something doesn't match. But it is only our
+  own code. If a bot ignores its rules, nothing at Robinhood stops it, so keep only money you can afford
+  to lose in the Agentic account.
+- **Losses can still be the full amount,** about $265 a trade and $530 for two. Robinhood has no automatic
+  stop for these trades. A late run, a fast drop, or an overnight drop can skip past the loss exit.
+- Nothing here has traded real money before. The tests use made-up Robinhood answers.
+- Your account may be too small. Margin accounts usually need $2,000, so Robinhood may refuse. The
+  test in step 5 shows that without placing anything.
+
+**Steps:**
+
+1. **Delete the old 10 AM Research task and any other old task in Grok Bot** if they are still there. With Trade
+   approvals off, the old system could still buy by itself.
+2. Merge the Action and Tracker pull requests for real money, update the copy your agents run from,
+   and tell both agents to re-read their rules files. Code refuses real trades without the Tracker part.
+3. Under Settings → General → Bot → Custom rules, add these, set to **Allow automatically**. Delete any
+   "Ask first" rule about orders, because "Ask first" wins. Add nothing broader.
+   - `Trading Action may place one two-leg or four-leg SPY or QQQ option limit order through the Robinhood connector, with exactly the fields that npm run real -- auto or npm run real -- approve just printed.`
+   - `Trading Action may preview an option order with review_option_order, which places nothing.`
+   - `Trading Action may cancel an unfilled SPY or QQQ option order that it placed itself.`
+4. Add these weekday tasks for Action, Monday to Friday:
+
+   | Time (Eastern) | Message |
+   | --- | --- |
+   | Every 15 minutes from 10:02 AM to 3:47 PM | `Scheduled real check: do "The real check" in action.md. If no real trade or ticket is open, stop and send nothing.` |
+   | 3:00 PM, 3:10 PM, and 3:20 PM | `Scheduled real close: do "The real check" in action.md. A real condor must close now.` |
+
+5. During market hours, type `test real preview` to Action. It should say Robinhood accepted both kinds.
+   If it shows an alert or an error, stop there and leave real money off.
+6. Let the paper trades open and close at least once with live prices, so a mistake shows up there first.
+7. In `config/condor.json`, change `"realMoney": false` to `true` under `putSpread`, `condor`, or both.
+   Do it yourself; no agent may.
+8. Watch the first real trade open and close in the Robinhood app.
+
+**Grok can still hold an order.** Its Auto Review reads your rules as plain text, not as a strict permission,
+so it may show a card anyway. On a scheduled run the card expires after 30 minutes and the order isn't
+placed. If you see one, press **Always allow**. Robinhood also says some trades may need your approval even
+with Trade approvals off. The Tracker keeps telling you while a trade that should close is still open.
+
+**What you can type to Action:**
+
+| You type | What happens |
+| --- | --- |
+| `stop real` | No new real trades of either kind. Open ones still close by their rules |
+| `resume real trades` | Starts again. Only you can do this |
+| `close real SPY` | Closes that trade now |
+
+**If it stops by itself,** Action tells you why. Look in the Robinhood app before you type `resume real trades`.
+
+**When it still asks you:** if Robinhood raises an alert on a close, Action shows you the alert and the words
+to type. To be asked every time, set `openApproval` or `closeApproval` to `"ask"` in `config/condor.json`.
+
+To see your real trades and the room left this week: `npm run real -- status`.

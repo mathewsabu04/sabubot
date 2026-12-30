@@ -6,6 +6,7 @@
   "description": "AI-infrastructure X research and triage pipeline",
   "scripts": {
     "condor": "node --env-file-if-exists=.env src/condor-cli.mjs",
+    "real": "node src/real-cli.mjs",
     "test": "node --test",
     "condor-tracker": "node src/condor-tracker-cli.mjs",
     "research": "node --env-file-if-exists=.env src/cli.mjs",
