@@ -34,6 +34,7 @@ export function validateSettings(settings) {
   }
   if (settings.scheduleMinutes < 5) throw new Error('config/condor-tracker.json: Grok Bot runs a schedule at most every 5 minutes; raise checksPerRun to check more often');
   minutesOf(settings.firstCheck);
+  minutesOf(settings.earliestReport);
   return settings;
 }
 
@@ -88,6 +89,8 @@ export async function startRun({ root, settings, now }) {
     plan = last && now - Date.parse(last.at) < settings.secondsBetweenChecks * 500
       ? { do: 'STOP', why: 'Another run checked a moment ago' } : { do: 'CAPTURE' };
   } else if (!day.trades.length) plan = { do: 'STOP', why: 'No trade is open' };
+  // New trades can open all morning, so a morning with nothing open is not the end of the day.
+  else if (day.marketOpen && day.minutes < minutesOf(settings.earliestReport)) plan = { do: 'STOP', why: 'Nothing is open now, but new trades may still open' };
   else plan = wrappedUp ? { do: 'STOP', why: 'Today is finished' } : { do: 'REPORT' };
   const runId = `tracker-${iso(now).replace(/[:.]/g, '-')}`;
   await appendJsonLine(logPath(day.folder, 'runs'), { runId, at: iso(now), do: plan.do });

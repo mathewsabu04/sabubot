@@ -154,12 +154,30 @@ test('the report shows real gaps, missed runs, late-stop cost and usage, then th
   await run('10:22', { short: ['0.80', '0.82'] });
   await saveExit({ root, trade: (await readTrades(root))[0], debit: 1.54, reasons: [], now: at('10:23') });
   await recordUsage({ root, percent: '34.5', now: at('10:24') });
-  assert.equal((await start('10:25')).do, 'REPORT');
+  assert.match((await start('10:25')).why, /new trades may still open/);
   const report = await makeReport({ root, settings, now: at('10:25') });
   assert.deepEqual([report.trades[0].typicalMinutes, report.trades[0].longestMinutes, report.trades[0].pastStopDollars], [5, 22, 31]);
   assert.deepEqual([report.runs.scheduledSlots, report.runs.slotsWithNoRun, report.usage.used], [7, 3, 4.5]);
   assert.match(report.lines.join('\n'), /longest wait 22 minutes[\s\S]*\$31\.00 past the loss exit/);
-  assert.equal((await start('10:30')).why, 'Today is finished');
+  assert.equal((await start('12:15')).why, 'Today is finished');
+});
+
+test('a trade that opens late in the morning is watched, and the day still ends with one report', async () => {
+  for (const { entryWindow } of [config.condor, config.putSpread]) assert.ok(entryWindow.to < settings.earliestReport, 'the report waits until no more trades can open');
+  const { root, run, start } = await day();
+  await run('10:00');
+  await saveExit({ root, trade: (await readTrades(root))[0], debit: 0.2, reasons: [], now: at('10:01') });
+  assert.equal((await start('10:05')).do, 'STOP');
+  const late = trade({ id: `${date}-QQQ-condor-d10-tp50`, openedAt: new Date(at('11:57')).toISOString() });
+  await saveEntry(root, late);
+  const first = await run('12:00');
+  assert.deepEqual([first.trades.map(item => item.tradeId), first.tell], [[late.id], []]);
+  await saveExit({ root, trade: late, debit: 0.2, reasons: [], now: at('12:01') });
+  assert.equal((await start('12:10')).do, 'STOP');
+  assert.equal((await start('12:15')).do, 'REPORT');
+  const report = await makeReport({ root, settings, now: at('12:15') });
+  assert.equal(report.trades.find(item => item.tradeId === late.id).longestMinutes, 3);
+  assert.equal((await start('12:20')).why, 'Today is finished');
 });
 
 test('no trades, a closed market, and bad settings', async () => {

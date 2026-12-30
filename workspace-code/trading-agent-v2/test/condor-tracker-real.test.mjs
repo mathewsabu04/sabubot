@@ -187,8 +187,8 @@ test('after a real close, one look confirms nothing is left, then the day can en
   assert.deepEqual(Object.keys(step), ['captureId', 'positions']);
   const left = await run('12:06', { positions: heldFor(closed).slice(0, 1) });
   assert.match(left.tell[0], /SPY option that expires 2027-01-08 that no record explains/);
-  assert.equal((await start('12:10')).do, 'REPORT');
-  const report = await makeReport({ root, settings, now: at('12:10') });
+  assert.equal((await start('12:15')).do, 'REPORT');
+  const report = await makeReport({ root, settings, now: at('12:15') });
   assert.equal(report.trades[0].real, true);
   assert.match(report.lines.join('\n'), /REAL MONEY 2026-12-30-SPY-put_spread-real/);
   const card = await scorecard({ root });

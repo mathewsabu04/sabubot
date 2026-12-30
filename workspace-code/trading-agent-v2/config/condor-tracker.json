@@ -1,5 +1,6 @@
 {
   "firstCheck": "09:45",
+  "earliestReport": "12:15",
   "reportMinutesBeforeClose": 20,
   "scheduleMinutes": 5,
   "secondsBetweenChecks": 60,
