@@ -623,12 +623,12 @@ To see today's answers at any time: `npm run ta -- show`.
 
 To see the paper results at any time: `npm run condor -- results`.
 
-### Tracker Agent (paper only)
+### Tracker Agent
 
 1. Delete its 9:45 AM, 12:00 PM, and 3:00 PM tasks from the old strategy.
 2. Start a **new, empty chat** for it if you can. A bot rereads its chat on every run, so a long one
    uses much more of your Grok plan at about 70 runs a day. (Users report this; it isn't in Grok's docs.)
-3. Add one weekday task, Monday to Friday, **every 5 minutes from 9:45 AM to 3:45 PM Eastern**, with
+3. Add one weekday task, Monday to Friday, **every 5 minutes from 9:45 AM to 3:55 PM Eastern**, with
    this message:
 
    > Scheduled trade check: do "Every scheduled run" in tracker.md. If start says STOP, end the run
@@ -636,8 +636,16 @@ To see the paper results at any time: `npm run condor -- results`.
 
    It starts before new trades open because put credit spreads stay open overnight. It runs past
    3:15 PM so that a late or skipped run still closes what has to close, and to send the day's report.
-4. On the first day, tell it your Grok usage number before the first check and after the last one,
+4. **Before real money is turned on,** tell it in its chat which account to look at: "Use my Agentic
+   account, number ..., for get_option_positions." Robinhood asks for the number on every look. Don't
+   put it in a file. Its rules let it read positions and never place an order.
+5. On the first day, tell it your Grok usage number before the first check and after the last one,
    such as `usage 37`. Its report at the end of the day then shows what the day used.
+
+**Real trades.** While one is open, each check also compares Robinhood's list of positions with our
+records. When a real trade hits its loss or time exit, the Tracker tells you at once and repeats it
+every 15 minutes, or every 5 minutes on the day the trade expires, until it is closed. **Nothing closes it
+until you approve.** These times are the `real...` settings in `config/condor-tracker.json`.
 
 **How often it checks.** Grok starts a schedule at most every 5 minutes, and a busy Grok can start
 it late or skip it. When a trade gets close to its loss exit, one run keeps checking about every

@@ -1,6 +1,6 @@
 /**
- * How the paper trades have done, by strategy and by the TA signals each one was opened on. Trades
- * the weekly limit or the put spread cap blocked are scored the same way, but always kept apart.
+ * How the trades have done, by strategy and by the TA signals each one was opened on. Trades
+ * the weekly limit or the put spread cap blocked are scored the same way, but always kept apart, and so are real-money trades.
  */
 const round = value => Number(value.toFixed(2));
 const money = value => `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`;
@@ -36,12 +36,14 @@ function bySignal(trades) {
 
 export function buildScorecard(trades) {
   const section = list => Object.fromEntries(groupBy(list, nameOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group) }]));
-  const taken = section(trades.filter(trade => !trade.blocked));
+  const real = section(trades.filter(trade => trade.real));
+  const taken = section(trades.filter(trade => !trade.blocked && !trade.real));
   const blocked = section(trades.filter(trade => trade.blocked));
   const line = (name, item) => `${name}: ${item.finished} finished, ${item.wins} won, ${money(item.total)} in total${item.finished < ENOUGH ? ' (too few to judge)' : ''}.`;
   return {
-    taken, blocked,
+    real, taken, blocked,
     lines: [
+      ...Object.entries(real).map(([name, item]) => line(`REAL MONEY ${name}`, item)),
       ...Object.entries(taken).map(([name, item]) => line(name, item)),
       ...Object.entries(blocked).map(([name, item]) => line(`${name}, blocked by a limit`, item)),
       ...Object.entries(taken).flatMap(([name, item]) => Object.entries(item.signals).flatMap(([signal, values]) =>

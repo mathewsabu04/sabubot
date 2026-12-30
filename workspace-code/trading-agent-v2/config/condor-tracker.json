@@ -8,5 +8,9 @@
   "closeWatchStopShare": 0.7,
   "nearStrikePercent": 0.3,
   "chartEveryMinutes": 30,
-  "tellAfterMinutesUnwatched": 15
+  "tellAfterMinutesUnwatched": 15,
+  "realAlertMinutes": 15,
+  "realAlertMinutesLastDay": 5,
+  "realCloseWarningMinutes": 15,
+  "realCloseYourselfMinutesBeforeClose": 40
 }
