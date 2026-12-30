@@ -82,7 +82,7 @@ The rules are the paper rules, with these differences:
 
 ### Test the account first (Mathew types `test real preview`)
 
-This shows whether Robinhood accepts these orders in his account. It places nothing and works while real money is off. During market hours, make a real capture for SPY for each kind, run `npm run real -- test put_spread SPY --snapshot <file>` and `npm run real -- test condor SPY --snapshot <file>`, and do step 2 below with each ticket. Tell Mathew for each kind whether Robinhood accepted it, with any alert word for word. A test ticket can never be placed.
+This shows whether Robinhood accepts these orders in his account. It places nothing and works while real money is off. It works at any time from 9:35 AM to 3:30 PM, also before any trade opens, and changes nothing for the day's trades. First call `get_accounts` and tell him the Agentic account's `type` and `option_level`: it needs `margin` or `limited_margin`, and `option_level_3`. Then make a real capture for SPY for each kind, run `npm run real -- test put_spread SPY --snapshot <file>` and `npm run real -- test condor SPY --snapshot <file>`, and do step 2 below with each ticket. Tell Mathew for each kind whether Robinhood accepted it, with any alert word for word. A test ticket can never be placed. If a test answers `SKIP`, nothing was previewed: say that kind is not tested yet, and try again 10 minutes later.
 
 ### Every real order, step by step
 

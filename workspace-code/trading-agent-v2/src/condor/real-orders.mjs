@@ -20,7 +20,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
-import { RAW_DIR, easternClock, easternDate, marketOpenAt } from '../swing/robinhood-raw.mjs';
+import { RAW_DIR, easternClock, easternDate, marketOpenAt, unwrap } from '../swing/robinhood-raw.mjs';
 import { readGates, reason } from './action-gate.mjs';
 import { entryTimeProblem } from './action-market.mjs';
 import { STRATEGIES, exitPrices, exitSignal, maxLoss, minutesOf, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
@@ -233,13 +233,16 @@ async function pickReal({ config, strategy, symbol, gate, feed, now }) {
 
 /**
  * A ticket that can only be previewed, to learn whether Robinhood accepts this kind of order in the
- * account. It works with real money off and ignores Research and TA, because nothing can come of it.
+ * account. It works with real money off and ignores Research, TA, and how well the trade pays, because
+ * nothing can come of it.
  */
 export async function testTicket({ root, config, strategy, symbol, feed, now }) {
   nameTrade(config, strategy, symbol);
   const last = (await feed.quote(symbol))?.last;
   const gate = { support: last - 0.01, resistance: last + 0.01, expectedMove: { low: last, high: last } };
-  const picked = await pickReal({ config, strategy, symbol, gate, feed, now });
+  const anyPrice = { ...config, maxBidAskCost: config.width, putSpread: { ...config.putSpread, minCreditToRisk: 0 },
+    condor: { ...config.condor, minCredit: 0, variants: config.condor.variants.map(variant => ({ ...variant, deltaTolerance: 0.1 })) } };
+  const picked = await pickReal({ config: anyPrice, strategy, symbol, gate, feed, now });
   if (!picked.ok) return refuse(...picked.reasons);
   return { decision: 'PREVIEW_ONLY', ticket: await saveTicket(root, { side: 'open', trade: picked.trade, price: picked.price, extra: { test: true, trade: picked.trade }, state: null, feed, now }) };
 }
@@ -398,6 +401,8 @@ export const recordPreview = locked(async ({ root, config, id, now }) => {
   const text = await readFile(join(root, path), 'utf8').catch(() => { throw new Error(`Save Robinhood's whole review_option_order reply as ${path} first`); });
   let reply;
   try { reply = JSON.parse(text); } catch { throw new Error(`${path} is not JSON. Save the reply exactly as it came back`); }
+  // The connector may wrap the reply as text. An error's text isn't JSON, so an error stays as it is and is refused.
+  if (reply?.isError !== true) try { reply = unwrap(reply, path); } catch { reply = { isError: true, content: reply.content }; }
   const problem = previewProblem(reply, ticket);
   const alert = !problem && Object.keys((reply?.data ?? reply).order_checks).length > 0;
   await writeOnce(root, 'preview', id, { at: iso(now), ok: !problem, ...(problem ? { problem } : {}), alert, file: path, sha256: createHash('sha256').update(text).digest('hex') }, 'This ticket was already previewed');

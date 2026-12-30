@@ -15,7 +15,8 @@ export function readPositions(files) {
   if (pages.every(({ data }) => data?.data?.next || data?.next)) return { problem: 'the list of positions has more pages that were not saved' };
   const held = new Map();
   for (const { name, data } of pages) {
-    // An error reply must never look like "nothing is held".
+    // An error reply must never look like "nothing is held". Robinhood's schema does allow null for an empty list.
+    if (data?.data?.positions === null) continue;
     if (!Array.isArray(data?.data?.positions ?? data?.positions ?? data?.results)) return { problem: `${name} is not a list of positions` };
     for (const item of records(data)) {
       const quantity = Number(item?.quantity);
