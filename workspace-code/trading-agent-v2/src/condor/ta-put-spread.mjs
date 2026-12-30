@@ -1,5 +1,5 @@
 /**
- * The put credit spread answer, given at 9:45 AM and checked again at 10:00 AM: is this stock holding or rising? Support must hold, and
+ * The put credit spread answer, given every 5 minutes from 9:50 AM to noon: is this stock holding or rising? Support must hold, and
  * the 9 EMA must be above the 20 on the daily chart (Mathew's choice for paper trading, 2026-12-30).
  * RSI turning up from low, a dip toward the 20-day average, and a fresh 1-hour cross are recorded.
  * `requiredSignals` and `signalsNeeded` can make RSI and the dip count again. Uses the daily and 1-hour charts. The limits live in config/condor-ta.json.
@@ -100,16 +100,25 @@ export function putSpreadFromFiles({ files, snapshot, symbol, date, priorSession
   if (daily.length < settings.dailySessions) throw new Error(`only ${daily.length} daily bars, ${settings.dailySessions} needed`);
   if (hourly.findLast(bar => bar.date < easternDate(at))?.date !== priorSession) throw new Error(`the hourly bars before today don't reach ${priorSession}`);
   if (hourly.length < MIN_HOURLY) throw new Error(`only ${hourly.length} hourly bars, ${MIN_HOURLY} needed`);
-  return { priceAsOf: asOf, ...putSpreadReadings({ daily, hourly, price, settings }) };
+  return { priceAsOf: asOf, dayFinal: emaOutOfReach({ daily, price, settings }), ...putSpreadReadings({ daily, hourly, price, settings }) };
 }
 
-/** One symbol's put spread answer. `checked` works as in the condor answer. */
+// The daily EMAs include the price now, so a big enough rise could still lift the 9 above the 20.
+// A 2% rise during one morning is rare, so a gap that even this would not close is final for the day.
+const RISE_BY_NOON = 0.02;
+
+/** Whether the required daily EMA signal is out of reach today. */
+export function emaOutOfReach({ daily, price, settings }) {
+  return settings.requiredSignals.includes('ema') && !emaSide([...daily.map(bar => bar.close), price * (1 + RISE_BY_NOON)]).above;
+}
+
+/** One symbol's put spread answer. `checked` and `dayFinal` work as in the condor answer. */
 export function putSpreadAnswer({ symbol, captureId, ...input }) {
   try {
-    const { signals, ...readings } = putSpreadFromFiles({ symbol, ...input });
-    return { ...judgePutSpread({ ...readings, signals }, input.settings), checked: true, rawCapture: captureId,
+    const { signals, dayFinal, ...readings } = putSpreadFromFiles({ symbol, ...input });
+    return { ...judgePutSpread({ ...readings, signals }, input.settings), checked: true, dayFinal, rawCapture: captureId,
       support: readings.support.next, signals, readings };
   } catch (error) {
-    return { decision: 'SKIP', checked: false, reasons: [{ code: 'DATA_MISSING', text: `${symbol}: ${error.message}` }] };
+    return { decision: 'SKIP', checked: false, dayFinal: false, reasons: [{ code: 'DATA_MISSING', text: `${symbol}: ${error.message}` }] };
   }
 }

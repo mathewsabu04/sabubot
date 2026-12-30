@@ -1,9 +1,7 @@
 {
   "schemaVersion": 1,
   "calm": {
-    "startTime": "09:45",
-    "condorTime": "10:00",
-    "endTime": "10:30",
+    "startTime": "09:50",
     "maxQuoteAgeMinutes": 5,
     "rsiDecides": false,
     "rsi5m": { "min": 40, "max": 60 },
