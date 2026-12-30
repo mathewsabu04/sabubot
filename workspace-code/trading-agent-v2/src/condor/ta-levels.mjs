@@ -19,7 +19,7 @@ export function turningPoints(bars, side) {
 }
 
 /** The nearest lows below and highs above a price, nearest first. */
-function around(points, price, count) {
+export function around(points, price, count) {
   const nearest = (values, compare) => [...new Set(values.map(value => round(value)))].sort(compare).slice(0, count);
   return {
     support: nearest(points.lows.filter(value => value < price), (a, b) => b - a),

@@ -39,7 +39,8 @@ export function barsFor(files, symbol, interval) {
           start, date: interval === 'day' ? String(bar.begins_at).slice(0, 10) : clock.date, minutes: clock.minutes,
           high: price(bar.high_price ?? bar.high, label('high_price'), name),
           low: price(bar.low_price ?? bar.low, label('low_price'), name),
-          close: price(bar.close_price ?? bar.close, label('close_price'), name)
+          close: price(bar.close_price ?? bar.close, label('close_price'), name),
+          volume: Number.isFinite(Number(bar.volume ?? NaN)) ? Number(bar.volume) : null
         });
       }
     }

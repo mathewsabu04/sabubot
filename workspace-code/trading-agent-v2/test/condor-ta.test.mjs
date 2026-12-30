@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import test from 'node:test';
-import { judgeCalm, calmReadings } from '../src/condor/ta-calm.mjs';
+import { calmReadings, judgeCalm, linesNow, vwapReading } from '../src/condor/ta-calm.mjs';
+import { judgePutSpread, putSpreadReadings, supportState } from '../src/condor/ta-put-spread.mjs';
 import { pricedInMove, turningPoints } from '../src/condor/ta-levels.mjs';
 import { barsFor, finishedBars, twoHourBars } from '../src/condor/ta-bars.mjs';
-import { dailyPath, readDailyResult } from '../src/condor/daily-result.mjs';
+import { answerFor, dailyPath, readDailyResult } from '../src/condor/daily-result.mjs';
 import { easternClock, isSession } from '../src/swing/robinhood-raw.mjs';
 
 const settings = JSON.parse(await readFile(new URL('../config/condor-ta.json', import.meta.url), 'utf8'));
@@ -17,14 +18,14 @@ const DAY = '2027-03-02'; // a Tuesday, winter time, long enough into 2027 for a
 const at = (time, date = DAY) => Date.parse(`${date}T${time}:00-05:00`);
 const iso = ms => new Date(ms).toISOString();
 
-const quiet = { emaGapPct: 0.02, emaSlopePct: -0.01, spreading: false, barsSinceCross: 12, rsi5m: 52, rsi1h: 55 };
+const quiet = { emaGapPct: 0.02, emaSlopePct: -0.01, spreading: false, barsSinceCross: 12, rsi5m: 52, rsi1h: 55, vwapFurthestPct: 0.1 };
 const judge = (extra, rsiDecides = true) => judgeCalm({ ...quiet, ...extra }, { ...settings.calm, rsiDecides });
 const codes = result => result.reasons.map(reason => reason.code);
 
 test('calm readings are GO, and each limit skips on its own', () => {
   assert.equal(judge().decision, 'GO');
   for (const [extra, code] of [[{ emaGapPct: -0.11 }, 'EMA_APART'], [{ emaSlopePct: 0.2 }, 'EMA_NOT_FLAT'],
-    [{ barsSinceCross: 2, spreading: true }, 'FRESH_CROSS'], [{ rsi5m: 61 }, 'RSI_5M'], [{ rsi1h: 39.9 }, 'RSI_1H']]) {
+    [{ barsSinceCross: 2, spreading: true }, 'FRESH_CROSS'], [{ rsi5m: 61 }, 'RSI_5M'], [{ rsi1h: 39.9 }, 'RSI_1H'], [{ vwapFurthestPct: 0.21 }, 'AWAY_FROM_VWAP']]) {
     assert.deepEqual([judge(extra).decision, codes(judge(extra))], ['SKIP', [code]]);
   }
   assert.equal(judge({ rsi5m: 40, rsi1h: 60, emaGapPct: 0.1 }).decision, 'GO', 'a reading on the limit still counts as calm');
@@ -43,9 +44,59 @@ test('a steady climb reads as a trend and a flat wobble reads as calm', () => {
   const read = move => calmReadings({ fiveMinute: Array.from({ length: 100 }, (_, i) => move(i)), hourly: Array.from({ length: 80 }, (_, i) => move(i)), price: move(100), settings: settings.calm });
   const climb = read(i => 600 + i * 0.5);
   assert.ok(climb.emaGapPct > 0.1 && climb.emaSlopePct > 0.1 && climb.rsi5m > 90);
-  assert.equal(judgeCalm(climb, settings.calm).decision, 'SKIP');
+  assert.equal(judgeCalm({ ...climb, vwapFurthestPct: 0 }, settings.calm).decision, 'SKIP');
   const wobble = read(i => 600 + (i % 4 < 2 ? 0.2 : -0.2));
   assert.ok(Math.abs(wobble.rsi5m - 50) < 10 && Math.abs(wobble.emaGapPct) < 0.02);
+});
+
+test('VWAP weighs price by volume and reports the furthest close from it', () => {
+  const bar = (price, volume) => ({ high: price, low: price, close: price, volume });
+  const reading = vwapReading([bar(600, 300), bar(606, 100)]);
+  assert.equal(reading.vwap, 601.5);
+  assert.equal(reading.vwapFurthestPct, 0.748);
+  assert.throws(() => vwapReading([bar(600, 0)]), /no volume/);
+});
+
+test('at 10:00 the condor uses the nearest 9:00 lines the price has not passed', () => {
+  const level = { previousDay: { low: 595, high: 602 }, daily: { support: [590], resistance: [606, 610] }, twoHour: { support: [598, 594], resistance: [603] } };
+  assert.deepEqual(linesNow(level, 600), { support: 598, resistance: 602 });
+  assert.deepEqual(linesNow(level, 604), { support: 598, resistance: 606 });
+  assert.deepEqual(linesNow(level, 620), { support: 598, resistance: null });
+});
+
+// 60 days: a low at 590 well before the end, then a price path the test chooses.
+const dailyPath60 = tail => [...Array.from({ length: 60 - tail.length }, (_, i) => (i === 40 ? 590 : 600 + (i % 2))), ...tail]
+  .map((close, i) => ({ date: `d${i}`, close, high: close + 1, low: close - 1 }));
+
+test('support holds until a close or the price now is clearly below it', () => {
+  const state = (tail, price) => supportState({ daily: dailyPath60(tail), price, settings: settings.putSpread });
+  assert.deepEqual([state([599, 597, 595, 594, 595], 596).tested, state([599, 597, 595, 594, 595], 596).holds], [589, true]);
+  assert.equal(state([599, 597, 595, 594, 595], 587).holds, true, 'within the 0.5% allowance');
+  assert.equal(state([599, 597, 595, 594, 595], 585).holds, false);
+  assert.equal(state([599, 597, 580, 594, 595], 596).holds, false, 'a recent close below still counts after a bounce');
+});
+
+test('the put spread needs support plus two signals, and a required signal can be set', () => {
+  const holds = { tested: 589, next: 589, holds: true, lowestClose: 594 };
+  const judged = (signals, support = holds, extra = {}) => judgePutSpread({ aboveAveragePct: 0.5, rsi: { hourly: 46, hourlyLow: 38 }, support,
+    signals: { ema: false, rsi: false, dipStrict: false, dipLoose: false, ...signals } }, { ...settings.putSpread, ...extra });
+  assert.equal(judged({ ema: true, dipLoose: true }).decision, 'GO');
+  assert.deepEqual(codes(judged({ ema: true })), ['FEW_SIGNALS']);
+  assert.deepEqual(codes(judged({ ema: true, dipLoose: true }, holds, { dipRule: 'strict' })), ['FEW_SIGNALS']);
+  assert.deepEqual(codes(judged({ ema: true, rsi: true }, { ...holds, holds: false })), ['SUPPORT_BROKE']);
+  assert.deepEqual(codes(judged({ ema: true, rsi: true }, { ...holds, next: null })), ['NO_LINE']);
+  assert.deepEqual(codes(judged({ rsi: true, dipLoose: true }, holds, { requiredSignals: ['ema'] })), ['NO_REQUIRED_SIGNAL']);
+  assert.equal(judged({ ema: true }, holds, { requiredSignals: ['ema'], signalsNeeded: 1 }).decision, 'GO');
+});
+
+test('the RSI signal needs a low reading first and then a turn up', () => {
+  const read = tail => putSpreadReadings({ daily: dailyPath60([]), price: tail.at(-1), settings: settings.putSpread,
+    hourly: [...Array.from({ length: 60 }, (_, i) => 600 + (i % 2)), ...tail.slice(0, -1)].map(close => ({ close })) });
+  const turned = read([598, 596, 594, 592, 590, 593, 597]);
+  assert.ok(turned.rsi.hourlyLow <= 40);
+  assert.equal(turned.signals.rsi, true);
+  assert.equal(read([598, 596, 594, 592, 590, 588]).signals.rsi, false, 'still falling');
+  assert.equal(read([600, 601, 600, 601]).signals.rsi, false, 'never low');
 });
 
 test('turning points, two-hour bars, and finished candles', () => {
@@ -91,11 +142,11 @@ function sessions(count) {
 async function project() {
   const root = await mkdtemp(join(tmpdir(), 'condor-ta-'));
   await cp(resolve('config/condor-ta.json'), join(root, 'config/condor-ta.json'));
-  const save = async (captureId, { time, price = 600, today = [], drop = [] }) => {
+  const save = async (captureId, { time, price = 600, today = [], drop = [], optionTime = time }) => {
     const folder = join(root, 'outputs/robinhood-raw', captureId);
     await mkdir(folder, { recursive: true });
     const write = (name, results) => writeFile(join(folder, name), JSON.stringify({ data: { results } }));
-    const row = (ms, close, size) => ({ begins_at: iso(ms), close_price: String(close), high_price: String(close + size), low_price: String(close - size) });
+    const row = (ms, close, size) => ({ begins_at: iso(ms), close_price: String(close), high_price: String(close + size), low_price: String(close - size), volume: 1000 });
     const all = (interval, bars) => ['SPY', 'QQQ'].map(symbol => ({ symbol, interval, ...(interval === 'day' ? {} : { bounds: 'regular' }), bars }));
     const days = sessions(80);
     const wave = [0, 2, 4, 2, 0, -2, -4, -2];
@@ -107,6 +158,12 @@ async function project() {
       ...today.map((close, i) => row(at('09:30') + i * 300_000, close, 0.1))]));
     await write('get_equity_quotes.json', ['SPY', 'QQQ'].map(symbol => ({ quote: { symbol, last_trade_price: '600', venue_last_trade_time: iso(at('16:00', days.at(-1))),
       last_non_reg_trade_price: String(price), venue_last_non_reg_trade_time: iso(at(time)) } })));
+    if (!drop.includes('options')) {
+      const strike = Math.round(price);
+      const legs = ['SPY', 'QQQ'].flatMap(symbol => ['call', 'put'].map(type => ({ id: `${symbol}-${type}`, chain_symbol: symbol, expiration_date: DAY, type, strike_price: String(strike) })));
+      await write('get_option_instruments.json', legs);
+      await write('get_option_quotes.json', legs.map(({ id }) => ({ quote: { instrument_id: id, bid_price: '1.90', ask_price: '2.10', updated_at: iso(at(optionTime)) } })));
+    }
     return captureId;
   };
   const ta = async (time, ...args) => {
@@ -121,65 +178,94 @@ async function project() {
   };
   return { root, save, ta };
 }
-const CALM = [600.2, 600.2, 599.8, 600];
+const CALM = [600.2, 600.2, 599.8, 599.8, 600, 600, 600];
 
-test('9:00 levels then 9:45 calm: both files are written and calm is GO', async () => {
+const CLIMB = [601, 603, 604, 606, 607, 608, 609];
+
+test('9:00 levels then the 10:00 check: both answers are written with what Action needs', async () => {
   const { root, save, ta } = await project();
-  await save('levels-1', { time: '08:59', price: 601 });
+  await save('levels-1', { time: '08:59', price: 601, optionTime: '08:59' });
   const first = await ta('09:00', 'levels', 'levels-1');
   assert.equal(first.error, undefined);
   const levels = first.symbols.SPY;
   assert.equal(levels.decision, 'GO');
-  assert.ok(levels.support < 601 && levels.resistance > 601);
-  assert.deepEqual([levels.previousDay.high, levels.previousDay.low, levels.overnightMove.points], [603, 597, 1]);
-  assert.equal(levels.pricedInMove, null);
+  assert.deepEqual([levels.previousDay.high, levels.previousDay.low, levels.overnightMove.points, levels.pricedInMove.points], [603, 597, 1, 4]);
   assert.equal(levels.support, Math.max(597, ...levels.daily.support, ...levels.twoHour.support));
 
-  await save('calm-1', { time: '09:45', today: CALM });
-  const calm = await ta('09:46', 'calm', 'calm-1');
-  assert.deepEqual([calm.symbols.SPY.decision, calm.symbols.QQQ.decision], ['GO', 'GO'], calm.lines.join(' '));
-  assert.equal((await readDailyResult({ root, check: 'calm', now: at('10:00') })).symbols.SPY.decision, 'GO');
-  assert.match((await ta('09:50', 'calm', 'calm-1')).error, /stands for the day/);
-  assert.match((await ta('09:50', 'levels', 'levels-1')).error, /stands for the day/);
+  await save('ten-1', { time: '10:00', today: CALM });
+  const ten = await ta('10:01', 'calm', 'ten-1');
+  assert.equal(ten.error, undefined);
+  assert.deepEqual([ten.condor.SPY.decision, ten.condor.QQQ.decision], ['GO', 'GO'], ten.lines.join(' '));
+  const saved = await readDailyResult({ root, check: 'calm', now: at('10:10') });
+  const condor = answerFor(saved, 'condor', 'SPY');
+  assert.deepEqual([condor.expectedMove.low, condor.expectedMove.high, condor.expectedMove.points], [596, 604, 4]);
+  assert.ok(condor.support < 600 && condor.resistance > 600);
+  assert.equal(condor.signals.ema && condor.signals.vwap, true);
+  const put = answerFor(saved, 'putSpread', 'SPY');
+  assert.equal(put.checked, true);
+  assert.ok(put.support < 600);
+  assert.deepEqual(Object.keys(put.signals).sort(), ['dipLoose', 'dipStrict', 'ema', 'rsi']);
+  assert.match((await ta('10:05', 'calm', 'ten-1')).error, /stands for the day/);
+  assert.match((await ta('10:05', 'levels', 'levels-1')).error, /stands for the day/);
 });
 
-test('missing levels, stale prices, and the wrong time of day never give GO', async () => {
+test('bad data never gives GO, one answer never blocks the other, and answers already given stay', async () => {
   const { root, save, ta } = await project();
-  await save('good', { time: '09:45', today: CALM });
-  let calm = await ta('09:46', 'calm', 'good');
-  assert.deepEqual(codes(calm.symbols.SPY), ['NO_LEVELS']);
-  assert.match(calm.next, /could not be checked/);
+  await save('good', { time: '10:00', today: CALM });
+  let ten = await ta('10:01', 'calm', 'good');
+  assert.deepEqual(codes(ten.condor.SPY), ['NO_LEVELS']);
+  assert.equal(ten.putSpread.SPY.checked, true, 'the put spread does not need the 9:00 levels');
+  assert.match(ten.next, /could not be checked/);
+  const kept = ten.putSpread.SPY;
 
-  await save('no-daily', { time: '09:45', drop: ['day'] });
-  assert.deepEqual(codes((await ta('09:46', 'levels', 'no-daily')).symbols.QQQ), ['DATA_MISSING']);
-  assert.equal((await ta('09:47', 'levels', 'good')).symbols.QQQ.decision, 'GO', 'levels can be fixed before the calm check has its answer');
-
-  assert.match((await ta('09:52', 'calm', 'good')).symbols.SPY.reasons[0].text, /not from the last 5 minutes/);
-  await save('early', { time: '09:44', today: CALM });
-  assert.match((await ta('09:46', 'calm', 'early')).symbols.SPY.reasons[0].text, /9:40 candle had not finished/);
-  await save('gap', { time: '09:45', today: CALM.slice(0, 2) });
-  assert.match((await ta('09:46', 'calm', 'gap')).symbols.SPY.reasons[0].text, /2 finished 5-minute candles from today, 3 expected/);
-  calm = await ta('09:47', 'calm', 'good');
-  assert.equal(calm.symbols.SPY.decision, 'GO', 'a data problem can be fixed inside the window');
+  await save('no-daily', { time: '10:00', drop: ['day'] });
+  assert.deepEqual(codes((await ta('10:02', 'levels', 'no-daily')).symbols.QQQ), ['DATA_MISSING']);
+  assert.equal((await ta('10:03', 'levels', 'good')).symbols.QQQ.decision, 'GO', 'levels can be fixed before the condor has its answer');
+  const text = async (time, id) => (await ta(time, 'calm', id)).condor.SPY.reasons[0].text;
+  assert.match(await text('10:07', 'good'), /not from the last 5 minutes/);
+  await save('early', { time: '09:59', today: CALM });
+  assert.match(await text('10:01', 'early'), /last candle before 10:00 had not finished/);
+  await save('gap', { time: '10:00', today: CALM.slice(0, 4) });
+  assert.match(await text('10:01', 'gap'), /4 finished 5-minute candles from today, 6 expected/);
+  await save('no-options', { time: '10:00', today: CALM, drop: ['options'] });
+  assert.match(await text('10:01', 'no-options'), /expected move is unknown/);
+  await save('old-options', { time: '10:00', today: CALM, optionTime: '09:40' });
+  assert.match(await text('10:01', 'old-options'), /too old for the expected move/);
+  ten = await ta('10:02', 'calm', 'good');
+  assert.equal(ten.condor.SPY.decision, 'GO', 'a data problem can be fixed inside the window');
+  assert.deepEqual(ten.putSpread.SPY, kept);
 
   await rm(dailyPath(root, DAY, 'calm'));
-  assert.match((await ta('09:44', 'calm', 'good')).error, /runs from 09:45 to 10:15/);
-  assert.match((await ta('10:15', 'calm', 'good')).error, /runs from 09:45 to 10:15/);
+  assert.match((await ta('09:59', 'calm', 'good')).error, /runs from 10:00 to 10:30/);
+  assert.match((await ta('10:30', 'calm', 'good')).error, /runs from 10:00 to 10:30/);
+  await ta('10:01', 'calm', 'no-daily');
+  const failed = await readDailyResult({ root, check: 'calm', now: at('10:02') });
+  assert.deepEqual(codes(answerFor(failed, 'putSpread', 'QQQ')), ['DATA_MISSING']);
 });
 
-test('a sharp open is SKIP with the reasons, and a price past every line has no level', async () => {
+test('a sharp open skips the condor with the reasons, and a price past every line has no level', async () => {
   const { save, ta } = await project();
   await save('morning', { time: '09:00' });
   await ta('09:01', 'levels', 'morning');
-  await save('jump', { time: '09:45', price: 606, today: [603, 605, 606, 606] });
-  const { SPY } = (await ta('09:46', 'calm', 'jump')).symbols;
+  await save('jump', { time: '10:00', price: 609, today: CLIMB });
+  const { SPY } = (await ta('10:01', 'calm', 'jump')).condor;
   assert.equal(SPY.decision, 'SKIP');
-  assert.ok(codes(SPY).includes('EMA_APART') && SPY.rsiNotes.length > 0);
+  for (const code of ['PAST_LEVELS', 'EMA_APART', 'AWAY_FROM_VWAP']) assert.ok(codes(SPY).includes(code), code);
+  assert.ok(SPY.rsiNotes.length > 0);
 
   const other = await project();
   await other.save('high', { time: '09:00', price: 650 });
   const { symbols } = await other.ta('09:01', 'levels', 'high');
   assert.deepEqual([symbols.SPY.decision, symbols.SPY.resistance, codes(symbols.SPY)[0]], ['SKIP', null, 'NO_LINE']);
+});
+
+test('a damaged setting stops the check instead of loosening it', async () => {
+  const { root, save, ta } = await project();
+  await save('good', { time: '10:00', today: CALM });
+  const broken = structuredClone(settings);
+  broken.putSpread.signalsNeeded = '2';
+  await writeFile(join(root, 'config/condor-ta.json'), JSON.stringify(broken));
+  assert.match((await ta('10:01', 'calm', 'good')).error, /does not understand/);
 });
 
 test('the test day is a winter market day', () => assert.equal(easternClock(at('09:45')).minutes, 585));
