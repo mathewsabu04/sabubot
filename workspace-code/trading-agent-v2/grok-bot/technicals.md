@@ -16,16 +16,16 @@ Pick a new capture ID for each check, such as `levels-2027-01-05T14-00-00Z` (let
 1. Save, for SPY and QQQ:
    - `get_equity_quotes.json`: the latest quotes.
    - `get_equity_historicals-1.json`: `interval` `day`, `start_time` 120 days ago.
-   - `get_equity_historicals-2.json`: `interval` `hour`, `bounds` `regular`, `start_time` 35 days ago.
+   - `get_equity_historicals-2.json`: `interval` `hour`, `bounds` `regular`, `start_time` 60 days ago.
    - For the priced-in move only: `get_option_chains-1.json` and `-2` (`underlying_symbol` SPY, then QQQ), then `get_option_instruments` for each with `expiration_dates` set to today and `state` `active` (number the files; follow `next` only until you have the strike closest to the price), then `get_option_quotes.json` for the call and the put at that strike for both symbols (four `instrument_ids`). If options fail twice, leave their files out. The levels still work without them.
 2. Run `npm run ta -- levels <capture-id>`. Code writes `state/condor/<date>/levels.json`.
-3. If a symbol says `DATA_MISSING`, read the reason, save fresh replies under a new capture ID, and run it once more. If it still fails, report it: that symbol is not traded today.
+3. If a symbol says `DATA_MISSING`, read the reason, save fresh replies under a new capture ID, and run it once more. If it says there are too few bars, use an earlier `start_time` for those bars. If it still fails, report it: that symbol gets no condor today. Put spreads don't need the levels.
 
 Send Mathew one short message: for each symbol, support, resistance, yesterday's high and low, the overnight move, and the priced-in move. Before the open, the option prices are from the last session, so say "as of" with the time in `pricedInMove.asOf`.
 
 ## Every 5 minutes, 9:50 to 11:55 AM: both trades
 
-1. Run `npm run ta -- due`. It lists in `check` which trades can still open today. **If the list is empty, end the run at once and send nothing.** That is normal once everything has opened, was tried, or can't pass today. If `levelsMissing` is true, do the 9:00 levels check first.
+1. Run `npm run ta -- due`. It lists in `check` which trades can still open today. **If the list is empty, end the run at once and send nothing.** That is normal once everything has opened, was tried, or can't pass today. If `levelsMissing` is true, do the 9:00 levels check first, once. If the levels fail again, go on with step 2: put spreads don't need them.
 2. Save only the replies it lists in `replies`, only for the symbols it names, under a new capture ID. Work fast, because the prices must be under 5 minutes old. **Get the quotes first:**
    - `quotes`: `get_equity_quotes.json`.
    - `fiveMinute`: `get_equity_historicals-1.json`, `interval` `5minute`, `bounds` `regular`, `start_time` 7 days ago.

@@ -10,7 +10,7 @@ import { emaOutOfReach, judgePutSpread, putSpreadReadings, supportState } from '
 import { pricedInMove, turningPoints } from '../src/condor/ta-levels.mjs';
 import { barsFor, finishedBars, twoHourBars } from '../src/condor/ta-bars.mjs';
 import { answerFor, dailyPath, readDailyResult, writeDailyResult } from '../src/condor/daily-result.mjs';
-import { easternClock, isSession } from '../src/swing/robinhood-raw.mjs';
+import { closeMinute, easternClock, isSession } from '../src/swing/robinhood-raw.mjs';
 
 const settings = JSON.parse(await readFile(new URL('../config/condor-ta.json', import.meta.url), 'utf8'));
 const run = promisify(execFile);
@@ -312,6 +312,27 @@ test('a sharp open skips the condor with the reasons, and a price past every lin
   await other.save('high', { time: '09:00', price: 650 });
   const { symbols } = await other.ta('09:01', 'levels', 'high');
   assert.deepEqual([symbols.SPY.decision, symbols.SPY.resistance, codes(symbols.SPY)[0]], ['SKIP', null, 'NO_LINE']);
+});
+
+test('the days technicals.md asks for are enough on every market day, holidays included', async () => {
+  const rules = await readFile(resolve('grok-bot/technicals.md'), 'utf8');
+  const daysBack = interval => [...rules.matchAll(new RegExp(`\`interval\` \`${interval}\`.*?\`start_time\` (\\d+) days ago`, 'g'))].map(match => Number(match[1]));
+  const [levelsHours, checkHours] = daysBack('hour');
+  const dayBefore = (date, back) => iso(Date.parse(`${date}T00:00:00Z`) - back * 86_400_000).slice(0, 10);
+  // On 2026-12-30, 35 days of real hourly bars made 67 two-hour bars: 3 on a full day, 2 on a half day.
+  const fullDays = (date, back) => Array.from({ length: back - 1 }, (_, i) => dayBefore(date, i + 1)).filter(day => isSession(day));
+  const twoHour = (date, back) => fullDays(date, back).reduce((sum, day) => sum + (closeMinute(day) < 960 ? 2 : 3), 0);
+  assert.equal(twoHour('2026-12-30', 36), 67);
+  let checked = 0;
+  for (let date = '2026-12-30'; date <= '2027-12-31'; date = dayBefore(date, -1)) {
+    if (!isSession(date)) continue;
+    checked += 1;
+    assert.ok(twoHour(date, levelsHours) >= settings.levels.twoHourBars + 10, `two-hour bars on ${date}`);
+    assert.ok(fullDays(date, checkHours).length * 5 >= 50, `hourly bars on ${date}`);
+    for (const back of daysBack('day')) assert.ok(fullDays(date, back).length >= Math.max(settings.levels.dailySessions, settings.putSpread.dailySessions) + 10, `daily bars on ${date}`);
+    for (const back of daysBack('5minute')) assert.ok(fullDays(date, back).length >= 2, `5-minute bars on ${date}`);
+  }
+  assert.ok(checked > 250);
 });
 
 test('a damaged setting stops the check instead of loosening it', async () => {
