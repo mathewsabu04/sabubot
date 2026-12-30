@@ -18,6 +18,39 @@ Nothing in this project posts to Discord or uses the Hermes agent. Reports stay
 in the run folders. The agents run through the Claude Code skills or
 the Grok Bot agents in `grok-bot/`.
 
+> **Changing to daily iron condors (Mathew's call, 2026-12-29).** Research now runs before the open
+> and answers trade or skip for SPY and QQQ (next section). Analysis and Jev Label are retired. The
+> sections on the old Research collection, Analysis, and the options swing workflow describe the
+> old debit-spread system. Its code is still here because the Tracker and Action code uses parts of
+> it, and a full copy is in the branch `saved/spreads-with-analysis-and-jev-2026-12-29`.
+
+## Pre-market research
+
+```text
+npm run premarket -- day      # is the market open, and is Fed, inflation, or jobs news due today?
+npm run premarket -- decide   # reads outputs/premarket/<date>/findings.json and saves trade or skip
+npm run premarket -- show     # today's saved answer
+```
+
+The Research Agent (`grok-bot/research.md`) reads the news and the mood and writes `findings.json`.
+Code makes the decision (`src/condor/premarket.mjs`), from 8:30 to 9:45 AM Eastern only. A symbol is
+a SKIP on any of these: a Fed, inflation, or jobs day; a half day; major news or a major event; a
+mood that is strongly one-sided, up or down; or a move of 1% or more before the open. Missing or
+thin findings are refused, not read as calm. A later run can turn GO into SKIP, never the reverse.
+
+**The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
+`calm <capture-id>` (9:45 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
+
+**The paper condors** use `npm run condor`, from the Action pull request: `ready`,
+`snapshot <capture-id>`, `open <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
+`results`. Trades are saved in `state/condor/<date>/trades/`, and Action's rules are in
+`grok-bot/action.md`. No order is sent to Robinhood.
+
+**The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
+is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
+SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`).
+`src/condor/daily-result.mjs` writes and reads them, and a missing, old, or damaged file reads as SKIP.
+
 ## Setup
 
 1. Copy `config/accounts.example.json` to the ignored `config/accounts.json` and add X handles.

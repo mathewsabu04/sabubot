@@ -34,7 +34,8 @@ const eastern = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
-function easternClock(milliseconds) {
+/** The Eastern date and minutes past midnight of a moment. */
+export function easternClock(milliseconds) {
   const parts = Object.fromEntries(eastern.formatToParts(new Date(milliseconds)).map(part => [part.type, part.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
@@ -43,7 +44,7 @@ function easternClock(milliseconds) {
 export const easternDate = milliseconds => easternClock(milliseconds).date;
 
 /** True when the NYSE has a regular session on this YYYY-MM-DD date. */
-function isSession(date) {
+export function isSession(date) {
   const year = date.slice(0, 4);
   const holidays = HOLIDAYS[Number(year)];
   if (!holidays) throw new Error(`No NYSE holiday calendar for ${year}; add it to src/swing/robinhood-raw.mjs`);
