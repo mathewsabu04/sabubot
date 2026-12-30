@@ -11,6 +11,7 @@
     "swing": "node --env-file-if-exists=.env src/swing-cli.mjs",
     "premarket": "node src/premarket-cli.mjs",
     "condor": "node --env-file-if-exists=.env src/condor-cli.mjs",
+    "condor-tracker": "node src/condor-tracker-cli.mjs",
     "check": "node --check src/cli.mjs && node --check src/analysis-cli.mjs && node --check src/analysis-agent.mjs"
   },
   "engines": {
