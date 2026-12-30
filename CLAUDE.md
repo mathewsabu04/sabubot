@@ -32,6 +32,11 @@ cross-linked knowledge and is read in Obsidian.
 > order intent; never log in or transact on his behalf; never click "signal
 > group" scam links. Both skills enforce this — keep it intact.
 
+**Changing to daily iron condors (Mathew's call, 2026-12-29).** On Grok Bot, Research now runs
+before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), and the Analysis
+and Jev Label agents are retired. Notes below about Jev's picks describe the old system, saved in
+the branch `saved/spreads-with-analysis-and-jev-2026-12-29`. The guardrail above still holds.
+
 ## Layout
 
 ```

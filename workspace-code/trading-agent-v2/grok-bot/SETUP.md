@@ -27,9 +27,9 @@ delete it. With Trade approvals off, nothing else stops an order it sends.
 | Agent | Rules file | X | Robinhood tools its rules allow |
 | --- | --- | --- | --- |
 | Research Agent | `research.md` | yes | none |
-| Analysis Agent | `analysis.md` | no | read tools only |
-| TA Agent | `technicals.md` | no | read tools only (`get_equity_historicals`, `get_equity_quotes`) |
-| JEV Label | `jev.md` | no | none |
+| Analysis Agent (retired) | `analysis.md` | no | none |
+| TA Agent | `technicals.md` | no | read tools only (`get_equity_quotes`, `get_equity_historicals`, `get_option_chains`, `get_option_instruments`, `get_option_quotes`) |
+| JEV Label (retired) | `jev.md` | no | none |
 | Action Agent | `action.md` | no | read tools, `review_option_order`, `place_option_order`, `cancel_option_order` |
 | Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
 | Orchestra | `orchestra.md` | no | none |
@@ -385,6 +385,22 @@ Change history:
   their rules. Update between checks, not during one. Jev Label, Analysis and Tracker: re-read
   your rules files.
 
+- **2026-12-29: Research runs before the open, and Analysis and Jev are retired** (Mathew's call).
+  For the switch to daily iron condors on SPY and QQQ, Research now runs at 8:45 AM Eastern and
+  answers one question for each: trade or skip. It skips on Fed, inflation, and jobs days, half
+  days, major news, a strongly one-sided mood, or a move of 1% or more before the open. The saved
+  dates are in `config/premarket.json` and run through 2027-12-31; after that every day is a skip
+  until new ones are added. Analysis and Jev Label have short "you are retired" rules, so a
+  leftover schedule or message can't start them. Their old rules and code are in the branch
+  `saved/spreads-with-analysis-and-jev-2026-12-29`. Section 7 has the steps in Grok Bot.
+  Research, Analysis, Jev Label and Orchestra: re-read your rules files.
+
+- **2026-12-29: TA Agent checks only SPY and QQQ** (Mathew's call), for the daily iron condors. At
+  9:00 AM Eastern it saves the day's levels in `state/condor/<date>/levels.json`, and at 9:45 AM the
+  calm check in `calm.json`. The limits are in `config/condor-ta.json`, and only Mathew changes
+  them. It no longer makes chart reads for Analysis or the Tracker. TA Agent: re-read
+  `technicals.md`.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -403,9 +419,8 @@ three weekday tasks for the **Tracker Agent**, in Eastern time, all with the sam
 > Scheduled check: run `npm run swing -- check-time` first. If `due` is null, stop and send
 > nothing. Otherwise run that check from tracker.md, take profit first, and tell me what you did.
 
-The code knows the 2026 and 2027 holidays and half days. Mathew also has a 10 AM run for the
-Research chain, which ends with Trading Action buying Jev's top picks. Every other agent runs
-only when he messages it or another agent hands it work.
+The code knows the 2026 and 2027 holidays and half days. The 10 AM Research run is retired
+(2026-12-29): delete it. Research's new 8:45 AM run is in section 7.
 
 **No 2 PM news-only run is needed.** Since 2026-12-28 the Tracker asks Research for fresh news
 itself at every close check, half days included. If you added a 2:00 PM task for the Research Agent,
@@ -416,19 +431,17 @@ section 6):
 
 | Agent | Message to send | When it makes sense |
 | --- | --- | --- |
-| Research Agent | `Run: collect, filter, rank, and finalize live, then hand the run ID to Trading Analysis.` | Days you want a new trade, with the market open: it buys Jev's top picks |
-| Research Agent | `News only: collect, filter, rank, and finalize live. Do not hand off to Analysis.` | Any time you want fresh news without new trades. The Tracker asks for one itself at each close check |
 | Tracker Agent | `Close check: capture a Robinhood snapshot, run exit-check, take profit first, then the health checks, and tell me.` | Any time the market is open, if you want a check outside the schedule |
 | Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the close check |
-
-Research finalizes live, so watermarks move forward and the next run starts where
-this one ended (`research.md`). Use a dry run only when you ask for a test run.
 
 Trading Action never runs on a schedule. It acts only on proposals from Trading
 Analysis, closes and take-profit messages from the Tracker Agent, and your `place <TICKER>` and
 `close <TICKER>` messages.
 
 ## 5. Jev key
+
+**Not needed since 2026-12-29:** Jev Label is retired. Skip this section, and every Jev step in
+section 6.
 
 1. Get a TypeSafe API key (waitlist at https://typesafe.ai).
 2. Add two lines to `workspace-code/trading-agent-v2/.env` yourself:
@@ -522,7 +535,7 @@ Shut the laptop and send these from your phone. None of them can place a trade:
 
 | Agent | Message | Good result |
 | --- | --- | --- |
-| Research Agent | `Test run: News only, and use --dry-run on finalize. Tell me any website or X account that failed.` | It finishes. A few blocked websites may show up here for the first time. |
+| Research Agent | `Read-only test: run npm run premarket -- day and send me what it prints. Then open today's US economic calendar on the web and send me the link.` | Today's date, any Fed, inflation, or jobs news, and a link that opens. |
 | TA Agent | `Read-only test: get the latest NVDA quote from Robinhood and tell me its time.` | A quote with a current time. |
 | Jev Label | `Setup check only: are TYPESAFE_API_KEY and TYPESAFE_MODEL set? Do not print the key.` | Both set. |
 
@@ -532,8 +545,8 @@ watermarks, so nothing is lost.
 
 ### Step 6: switch
 
-Send Research Agent a live run from section 4. From then on the cloud copy is the real
-one, so don't run Research, Analysis, or swing commands on the Mac, including through
+From then on the cloud copy is the real
+one, so don't run the trading commands on the Mac, including through
 Claude. Change the status line at the top of this section.
 
 ### After the move
@@ -554,3 +567,42 @@ Grok's docs: [computer and apps](https://docs.grok.com/grok-bot/computer-and-app
 [bot computers](https://docs.grok.com/grok-bot/security/bot-computers),
 [secrets](https://docs.grok.com/grok-bot/vault),
 [files](https://docs.grok.com/grok-bot/files-and-results).
+
+## 7. The daily iron condor
+
+Every agent writes its answer for the day in `state/condor/<date>/`, and Trading Action reads them.
+A missing, old, or damaged answer counts as skip.
+
+**Make these changes only after the Research, TA, Action, and Tracker pull requests are all merged**
+and the copy your agents run from is updated.
+
+### Research Agent
+
+1. Delete the 10 AM weekday schedule. If you made a 2 PM news-only one, delete that too.
+2. Add a weekday task for **8:45 AM Eastern**, Monday to Friday, with this message:
+
+   > Pre-market check: re-read grok-bot/research.md, then do the steps for this morning and send me
+   > the answer for SPY and QQQ.
+
+3. Delete **Analysis Agent** and **JEV Label**. If you'd rather keep them, tell each one to re-read
+   its rules file, which now says it is retired.
+
+To see Research's answer for today at any time: `npm run premarket -- show`.
+
+**What makes it skip** is in `config/premarket.json`: the kinds of news (`skipKinds`) and the early
+move (`maxPremarketMovePct`). The 1% line is a starting guess to test on paper. The Fed's dates for
+its meeting minutes are expected dates, because it doesn't publish them ahead. Each December, add
+the next year's dates from the links beside each entry.
+
+### TA Agent
+
+Add two weekday tasks, Monday to Friday, in Eastern time:
+
+| Time (Eastern) | Message |
+| --- | --- |
+| 9:00 AM | `Scheduled levels check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:00 AM levels check in technicals.md.` |
+| 9:45 AM | `Scheduled calm check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:45 AM calm check in technicals.md.` |
+
+The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.
+
+To see today's answers at any time: `npm run ta -- show`.
