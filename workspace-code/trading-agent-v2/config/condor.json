@@ -1,5 +1,4 @@
 {
-  "mode": "paper",
   "symbols": ["SPY", "QQQ"],
   "contracts": 1,
   "width": 3,
@@ -9,7 +8,11 @@
   "maxQuoteAgeMinutes": 5,
   "feePerContract": 0.04,
   "weeklyLossLimit": 600,
+  "real": { "weeklyLossLimit": 600 },
   "condor": {
+    "realMoney": false,
+    "realVariant": "d10-tp50",
+    "realTimeExitMinutesBeforeClose": 60,
     "minCredit": 0.20,
     "variants": [
       { "id": "d10-tp25", "targetDelta": 0.10, "deltaTolerance": 0.05, "takeProfitFraction": 0.25, "stopMultiple": 3 },
@@ -17,6 +20,7 @@
     ]
   },
   "putSpread": {
+    "realMoney": false,
     "minDays": 10,
     "targetDays": 14,
     "maxDays": 21,

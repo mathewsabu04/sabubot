@@ -14,7 +14,7 @@
 const OPEN_STATUSES = new Map([
   ['queued', 'open'], ['unconfirmed', 'open'], ['confirmed', 'open'], ['open', 'open'], ['pending', 'pending'],
   ['partially_filled', 'partially_filled'], ['filled', 'filled'], ['cancelled', 'canceled'], ['canceled', 'canceled'],
-  ['rejected', 'rejected'], ['failed', 'rejected'], ['expired', 'expired']
+  ['pending_cancelled', 'pending'], ['rejected', 'rejected'], ['voided', 'rejected'], ['failed', 'rejected'], ['expired', 'expired']
 ]);
 
 const isDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -102,7 +102,8 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
     }
     return { id: String(order.id), status, underlying: optionRoot(contracts[0]), contracts, legs,
       direction: order.direction ?? null,
-      avg_fill_price: order.filledPrice ?? null, exec_quantity: order.filledQuantity ?? null };
+      avg_fill_price: order.filledPrice ?? null, exec_quantity: order.filledQuantity ?? null,
+      created_at: order.createdAt ?? null };
   });
   const expirations = snapshot.expirations ?? {};
   const history = snapshot.history ?? {};

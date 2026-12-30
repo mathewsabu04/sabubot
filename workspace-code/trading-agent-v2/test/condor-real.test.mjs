@@ -1,0 +1,350 @@
+// Real orders, on a made-up Robinhood account. Nothing here reaches Robinhood.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { readMarket } from '../src/condor/action-market.mjs';
+import { readTrades } from '../src/condor/action-trades.mjs';
+import { writeDailyResult } from '../src/condor/daily-result.mjs';
+import * as real from '../src/condor/real-orders.mjs';
+import { buildSnapshot } from '../src/swing/robinhood-raw.mjs';
+import { writeCapture } from './helpers/raw-replies.mjs';
+
+const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const base = JSON.parse(await readFile(join(project, 'config/condor.json'), 'utf8'));
+const on = { ...base, condor: { ...base.condor, realMoney: true }, putSpread: { ...base.putSpread, realMoney: true } };
+const date = '2026-12-30';
+const twoWeeks = '2027-01-13';
+const at = (clock, day = date) => Date.parse(`${day}T${clock}:00-05:00`);
+const iso = ms => new Date(ms).toISOString();
+const code = result => result.reasons[0].code;
+
+const row = (symbol, type, expiration, strike, bid, ask, delta) => ({ id: `${symbol}-${expiration}-${type}-${strike}`, symbol, type, expiration, strike, bid, ask, delta });
+// Each symbol at $600: a $582/$579 put spread at a $35 midpoint two weeks out, and a $594/$591/$606/$609 condor at $42 today.
+const chain = symbol => [
+  ...[[584, 2.80, 2.82, 0.21], [583, 2.60, 2.62, 0.195], [582, 2.42, 2.44, 0.18], [580, 2.20, 2.22, 0.165], [579, 2.07, 2.09, 0.15]].map(([strike, ...rest]) => row(symbol, 'put', twoWeeks, strike, ...rest)),
+  ...[[3, 0.80, 0.81, 0.25], [6, 0.35, 0.36, 0.10], [9, 0.14, 0.15, 0.04]].flatMap(([away, ...rest]) => [row(symbol, 'put', date, 600 - away, ...rest), row(symbol, 'call', date, 600 + away, ...rest)])
+];
+const rows = [...chain('SPY'), ...chain('QQQ')];
+const byId = new Map(rows.map(item => [item.id, item]));
+
+/** A pretend Agentic account: it previews, takes, fills, and cancels orders the way the tool schemas describe. */
+async function account({ config = on, power = '1050.00' } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'condor-real-'));
+  await cp(join(project, 'config/condor.json'), join(root, 'config/condor.json'));
+  const orders = [];
+  const held = new Map();
+  let count = 0;
+  const bot = { root, orders, held, config };
+  bot.feed = async (now, { sold, omit = [], closes, age = 0 } = {}) => {
+    const asOf = iso(now - 30_000);
+    const id = `cap-${count += 1}`;
+    const quoted = sold ? rows.filter(item => [582, 579, 594, 591, 606, 609].includes(item.strike)) : rows;
+    const files = {
+      'get_equity_quotes.json': { results: ['SPY', 'QQQ'].map(symbol => ({ symbol, last_trade_price: '600.0', venue_last_trade_time: asOf })) },
+      'get_option_instruments.json': { results: rows.map(item => ({ id: item.id, chain_symbol: item.symbol, expiration_date: item.expiration, type: item.type, strike_price: String(item.strike) })) },
+      'get_option_quotes.json': { results: quoted.map(item => {
+        const [bid, ask] = sold && [582, 594, 606].includes(item.strike) ? sold : sold ? [0.05, 0.06] : [item.bid, item.ask];
+        return { instrument_id: item.id, bid_price: String(bid), ask_price: String(ask), delta: String(item.type === 'put' ? -item.delta : item.delta), updated_at: asOf };
+      }) },
+      'get_portfolio.json': { buying_power: power },
+      'get_option_positions.json': { data: { positions: [...held].filter(([, quantity]) => quantity).map(([key, quantity]) => ({ option_id: key, quantity: String(Math.abs(quantity)), type: quantity < 0 ? 'short' : 'long' })) } },
+      'get_option_orders.json': { data: { orders } },
+      ...(closes ? { 'get_equity_historicals.json': { results: ['SPY', 'QQQ'].map(symbol => ({ symbol, interval: 'day', historicals: [{ begins_at: `${date}T00:00:00Z`, close_price: String(closes) }] })) } } : {})
+    };
+    for (const name of omit) delete files[name];
+    await writeCapture(root, id, files);
+    const { path } = await buildSnapshot({ root, captureId: id, capturedAt: iso(now - age) });
+    return readMarket({ root, path, now });
+  };
+  bot.go = async (condor = {}, spread = {}) => {
+    const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
+    const both = item => ({ SPY: item, QQQ: item });
+    const write = (check, clock, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date, createdAt: iso(at(clock)), symbols, putSpread } });
+    await write('research', '08:45', both(go), both(go));
+    await write('calm', '10:01', both({ ...go, support: 595, resistance: 605, expectedMove: { low: 595.5, high: 604.5 }, ...condor }), both({ ...go, support: 583, ...spread }));
+  };
+  bot.open = async (strategy, symbol, now, extra = {}) => real.openTicket({ root, config, strategy, symbol, feed: await bot.feed(now, extra), watched: true, now });
+  bot.close = async (id, now, { asked, ...extra } = {}) => real.closeTicket({ root, config, id, asked, feed: await bot.feed(now, extra), now });
+  bot.preview = async (ticket, now, changes = {}) => {
+    const { chain_symbol, underlying_type, ...order } = ticket.robinhoodPreview;
+    const reply = { data: { account_number: 'x', ...order, order_checks: {}, collateral: { cash: { amount: '265', direction: 'debit', infinite: false } }, ...changes }, guide: 'x' };
+    await writeCapture(root, ticket.ticketId, { 'review_option_order.json': reply });
+    return real.recordPreview({ root, id: ticket.ticketId, now });
+  };
+  bot.approve = (words, now, options = {}) => real.approve({ root, config, words: words.split(' '), watched: true, now, ...options });
+  /** Robinhood takes the approved order. */
+  bot.place = (approved, now) => {
+    const { ref_id, legs, ...rest } = approved.robinhoodPlace;
+    const order = { id: `order-${ref_id}`, ...rest, state: 'confirmed', processed_quantity: '0', created_at: iso(now),
+      legs: legs.map(leg => { const option = byId.get(leg.option_id); return { ...leg, chain_symbol: option.symbol, expiration_date: option.expiration, strike_price: String(option.strike), option_type: option.type, executions: [] }; }) };
+    orders.unshift(order);
+    return order;
+  };
+  bot.fill = (order, price) => {
+    Object.assign(order, { state: 'filled', processed_quantity: '1', processed_premium: String(Math.round(price * 100)) });
+    for (const leg of order.legs) held.set(leg.option_id, (held.get(leg.option_id) ?? 0) + (leg.side === 'buy' ? 1 : -1));
+  };
+  bot.sync = async (now, extra) => real.sync({ root, config, feed: await bot.feed(now, extra), now });
+  /** Asked, previewed, approved, placed, and recorded, but not filled. */
+  bot.order = async (ticket, now, words = ticket.mathewTypes) => {
+    assert.equal((await bot.preview(ticket, now)).accepted, true);
+    const order = bot.place(await bot.approve(words, now + 60_000), now + 65_000);
+    await real.recordPlaced({ root, id: ticket.ticketId, orderId: order.id, now: now + 70_000 });
+    return order;
+  };
+  bot.openFilled = async (strategy, symbol, now, price) => {
+    const { ticket } = await bot.open(strategy, symbol, now);
+    bot.fill(await bot.order(ticket, now), price ?? ticket.price);
+    await bot.sync(now + 120_000);
+    return ticket.tradeId;
+  };
+  return bot;
+}
+
+test('real money is off by default for both kinds, and needs the Tracker', async () => {
+  assert.deepEqual([base.condor.realMoney, base.putSpread.realMoney, base.real.weeklyLossLimit], [false, false, 600]);
+  const now = at('10:05');
+  const off = await account({ config: base });
+  await off.go();
+  assert.equal(code(await off.open('put_spread', 'SPY', now)), 'REAL_OFF');
+  assert.equal(code(await off.open('condor', 'SPY', now)), 'REAL_OFF');
+  const half = await account({ config: { ...base, putSpread: on.putSpread } });
+  await half.go();
+  assert.equal(code(await half.open('condor', 'SPY', now)), 'REAL_OFF', 'one switch does not turn on the other');
+  assert.equal((await half.open('put_spread', 'SPY', now)).decision, 'PREVIEW_THEN_ASK');
+  const unwatched = await real.openTicket({ root: half.root, config: on, strategy: 'put_spread', symbol: 'QQQ', feed: await half.feed(now), watched: false, now });
+  assert.equal(code(unwatched), 'NOT_WATCHED');
+});
+
+test('a whole put spread: preview, Mathew\'s words, real fill prices, and a take profit close', async () => {
+  const bot = await account();
+  const now = at('10:05');
+  assert.equal(code(await bot.open('put_spread', 'SPY', now)), 'NO_RESULT');
+  await bot.go();
+  const { decision, ticket } = await bot.open('put_spread', 'SPY', now);
+  assert.deepEqual([decision, ticket.price, ticket.mathewTypes, ticket.state], ['PREVIEW_THEN_ASK', 0.35, 'place real SPY', 'WAITING_FOR_APPROVAL']);
+  assert.deepEqual(ticket.robinhoodPreview, { legs: [
+    { option_id: `SPY-${twoWeeks}-put-582`, side: 'sell', position_effect: 'open', ratio_quantity: 1 },
+    { option_id: `SPY-${twoWeeks}-put-579`, side: 'buy', position_effect: 'open', ratio_quantity: 1 }
+  ], direction: 'credit', type: 'limit', quantity: '1', price: '0.35', time_in_force: 'gfd', market_hours: 'regular_hours', chain_symbol: 'SPY', underlying_type: 'equity' });
+  assert.equal((await bot.open('put_spread', 'SPY', now)).decision, 'ALREADY_ASKED');
+
+  await assert.rejects(bot.approve('place real SPY', now), /hasn't accepted a preview/);
+  await assert.rejects(real.recordPreview({ root: bot.root, id: ticket.ticketId, now }), /Save Robinhood's whole/);
+  await bot.preview(ticket, now);
+  for (const words of ['place SPY', 'yes', 'place real QQQ', 'close real SPY', 'please place real SPY']) await assert.rejects(bot.approve(words, now));
+  await assert.rejects(bot.approve('place real SPY', now + 15 * 60_000), /No SPY ticket is waiting/, 'a ticket lasts 15 minutes');
+  await assert.rejects(bot.approve('place real SPY', now, { config: base }), /Real money is off/);
+  await assert.rejects(real.recordPlaced({ root: bot.root, id: ticket.ticketId, orderId: 'order-1234', now }), /never approved/);
+  const approved = await bot.approve('place real SPY', now + 60_000);
+  assert.match(approved.robinhoodPlace.ref_id, /^[0-9a-f]{8}-[0-9a-f]{4}-/, 'Robinhood wants a UUID');
+  assert.equal(approved.robinhoodPlace.price, '0.35');
+  await assert.rejects(bot.approve('place real SPY', now + 60_000), /No SPY ticket is waiting/, 'one approval, one order');
+
+  const order = bot.place(approved, now + 65_000);
+  await real.recordPlaced({ root: bot.root, id: ticket.ticketId, orderId: order.id, now: now + 70_000 });
+  assert.deepEqual(await real.readReal(bot.root), [], 'an unfilled entry is not a trade');
+  assert.equal((await real.status({ root: bot.root, config: on, now: now + 70_000 })).limits.atRisk, 265.16, 'but its risk counts already');
+  await assert.rejects(async () => real.sync({ root: bot.root, config: on, feed: await bot.feed(now + 80_000, { age: 60_000 }), now: now + 80_000 }), /before the last approved order/);
+  bot.fill(order, 0.36);
+  const synced = await bot.sync(now + 120_000);
+  assert.deepEqual([synced.problems, synced.changes[0].status, synced.limits.atRisk], [[], 'filled', 264.16]);
+  const [trade] = await real.readReal(bot.root);
+  assert.deepEqual([trade.id, trade.real, trade.paper, trade.credit, trade.takeProfit, trade.stop, trade.exit], [`${date}-SPY-put_spread-real`, true, false, 0.36, 0.18, 1.08, null]);
+  assert.equal(trade.orders[0].status, 'filled');
+  assert.deepEqual(await readTrades(bot.root), [], 'paper records stay apart');
+
+  const later = at('11:00');
+  assert.equal(code(await bot.close(trade.id, later)), 'NO_EXIT');
+  const win = await bot.close(trade.id, later, { sold: [0.15, 0.2] });
+  assert.deepEqual([win.ticket.reason.code, win.ticket.price, win.ticket.mathewTypes], ['TAKE_PROFIT', 0.18, 'close real SPY']);
+  assert.deepEqual(win.ticket.robinhoodPreview.legs.map(leg => [leg.side, leg.position_effect]), [['buy', 'close'], ['sell', 'close']]);
+  assert.equal((await bot.close(trade.id, later, { sold: [0.15, 0.2] })).decision, 'WAITING_FOR_APPROVAL', 'the Tracker may ask again');
+  assert.equal(code(await bot.close(trade.id, later + 16 * 60_000)), 'NO_EXIT', 'a profit that is gone is not chased');
+  const again = await bot.close(trade.id, later + 20 * 60_000, { sold: [0.15, 0.2] });
+  bot.fill(await bot.order(again.ticket, later + 20 * 60_000), 0.17);
+  const done = await bot.sync(later + 25 * 60_000);
+  assert.deepEqual([done.closed[0], done.limits.lost, done.limits.room], [{ id: trade.id, reason: 'TAKE_PROFIT', profit: 18.84 }, 0, 600]);
+  assert.equal((await bot.close(trade.id, later + 26 * 60_000)).decision, 'ALREADY_CLOSED');
+});
+
+test('a preview Robinhood does not accept ends the ticket, but an alert never blocks a close', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:05');
+  for (const [changes, problem] of [
+    [{ order_checks: { alertType: 'MARGIN_MINIMUM', details: { needed: '2000' } } }, /MARGIN_MINIMUM/],
+    [{ order_checks: undefined }, /no order_checks/],
+    [{ price: '0.30' }, /different order/],
+    [{ collateral: { cash: { infinite: true } } }, /unlimited/]
+  ]) {
+    const { ticket } = await bot.open('put_spread', 'SPY', now);
+    const answer = await bot.preview(ticket, now, changes);
+    assert.equal(answer.accepted, false);
+    assert.match(answer.problem, problem);
+    await assert.rejects(bot.approve('place real SPY', now), /No SPY ticket is waiting/);
+  }
+  const { ticket } = await bot.open('put_spread', 'SPY', now);
+  await writeCapture(bot.root, ticket.ticketId, { 'review_option_order.json': { isError: true, content: 'needs margin' } });
+  assert.match((await real.recordPreview({ root: bot.root, id: ticket.ticketId, now })).problem, /needs margin/);
+
+  const id = await bot.openFilled('put_spread', 'SPY', now);
+  const close = await bot.close(id, at('11:00'), { asked: true });
+  const answer = await bot.preview(close.ticket, at('11:00'), { order_checks: { alertType: 'WIDE' } });
+  assert.deepEqual([answer.accepted, answer.robinhoodAlert.alertType], [true, 'WIDE']);
+});
+
+test('a test preview works with real money off and can never be placed', async () => {
+  const bot = await account({ config: base });
+  const now = at('13:00');
+  for (const strategy of ['put_spread', 'condor']) {
+    const { decision, ticket } = await real.testTicket({ root: bot.root, config: base, strategy, symbol: 'SPY', feed: await bot.feed(now), now });
+    assert.deepEqual([decision, ticket.state, ticket.mathewTypes], ['PREVIEW_ONLY', 'TEST', undefined]);
+    assert.match((await bot.preview(ticket, now)).next, /never be placed/);
+  }
+  await assert.rejects(bot.approve('place real SPY', now), /No SPY ticket is waiting/);
+  assert.equal((await real.status({ root: bot.root, config: base, now })).pending.length, 0);
+});
+
+test('$600 a week fits two trades, buying power covers the second, and his words name the right one', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:05');
+  const spread = await bot.open('put_spread', 'SPY', now);
+  const second = await bot.open('condor', 'SPY', now);
+  assert.equal(second.ticket.mathewTypes, 'place real SPY condor');
+  assert.equal(code(await bot.open('put_spread', 'QQQ', now)), 'WEEKLY_LIMIT', 'waiting tickets hold their room');
+  await bot.preview(spread.ticket, now);
+  await bot.preview(second.ticket, now);
+  await assert.rejects(bot.approve('place real SPY', now), /place real SPY (put spread, or place real SPY condor|condor, or place real SPY put spread)$/);
+  await bot.approve('place real SPY condor', now);
+
+  const poor = await account({ power: '500.00' });
+  await poor.go();
+  await poor.open('put_spread', 'SPY', now);
+  const refused = await poor.open('put_spread', 'QQQ', now);
+  assert.equal(code(refused), 'BUYING_POWER');
+  assert.match(refused.reasons[0].text, /It needs \$265 .* shows \$500, and \$265 of that/);
+
+  const lost = await account();
+  await lost.go();
+  const id = await lost.openFilled('put_spread', 'SPY', now);
+  const stop = await lost.close(id, at('11:00'), { sold: [1.2, 1.25] });
+  assert.deepEqual([stop.ticket.reason.code, stop.ticket.price], ['STOP_LOSS', 1.25]);
+  lost.fill(await lost.order(stop.ticket, at('11:00')), 1.22);
+  const { limits } = await lost.sync(at('11:05'));
+  assert.deepEqual([limits.lost, limits.room], [87.16, 512.84], 'the real price paid counts, not the stop');
+});
+
+test('a condor: 50% profit only, asks to close at 3:00 PM, and a time exit stays in force', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:25');
+  const id = await bot.openFilled('condor', 'SPY', now);
+  const [trade] = await real.readReal(bot.root);
+  assert.deepEqual([trade.variant, trade.credit, trade.takeProfit, Object.keys(trade.legs).length, trade.closeBy], ['d10-tp50', 0.42, 0.21, 4, iso(at('15:00'))]);
+  assert.equal(code(await bot.close(id, at('14:59'))), 'NO_EXIT');
+  const time = await bot.close(id, at('15:00'));
+  assert.deepEqual([time.ticket.reason.code, time.ticket.price], ['TIME', 0.49]);
+  // Not approved: after 10 minutes the next ask gets a new ticket. Placed but unfilled: cancel after 5.
+  assert.equal((await bot.close(id, at('15:09'))).decision, 'WAITING_FOR_APPROVAL');
+  const next = await bot.close(id, at('15:10'));
+  assert.notEqual(next.ticket.ticketId, time.ticket.ticketId);
+  const order = await bot.order(next.ticket, at('15:10'));
+  assert.equal((await bot.close(id, at('15:13'))).decision, 'WORKING');
+  assert.equal((await bot.close(id, at('15:17'))).decision, 'CANCEL_FIRST');
+  order.state = 'pending_cancelled';
+  assert.equal((await bot.sync(at('15:18'))).pending.length, 1, 'a cancel on its way may still fill');
+  order.state = 'cancelled';
+  assert.equal((await bot.sync(at('15:19'))).changes[0].status, 'canceled');
+  assert.equal((await bot.close(id, at('15:20'))).decision, 'PREVIEW_THEN_ASK');
+});
+
+test('a stop the Tracker saw stands after the price moves back, and closing works with real money off', async () => {
+  const bot = await account();
+  await bot.go();
+  const id = await bot.openFilled('put_spread', 'SPY', at('10:05'));
+  const exits = join(bot.root, 'state/condor', date, 'tracker/exits');
+  await mkdir(exits, { recursive: true });
+  await writeFile(join(exits, `${id}.json`), JSON.stringify({ tradeId: id, reason: 'STOP_LOSS', at: 'x' }));
+  const now = at('11:00');
+  const { ticket } = await real.closeTicket({ root: bot.root, config: base, id, feed: await bot.feed(now), now });
+  assert.equal(ticket.reason.code, 'STOP_LOSS');
+  await bot.preview(ticket, now);
+  assert.ok(await bot.approve('close real SPY', now, { config: base, watched: false }));
+});
+
+test('it refuses when the account and the records differ', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:05');
+  await assert.rejects(bot.open('put_spread', 'SPY', now, { omit: ['get_option_positions.json'] }), /no get_option_positions/);
+  bot.held.set(`SPY-${date}-call-603`, 1);
+  assert.equal(code(await bot.open('put_spread', 'SPY', now)), 'ACCOUNT_BUSY');
+  bot.held.clear();
+  const id = await bot.openFilled('put_spread', 'SPY', now);
+  assert.equal(code(await bot.open('put_spread', 'SPY', at('10:10'))), 'ALREADY_TRADED');
+  bot.held.delete(`SPY-${twoWeeks}-put-579`);
+  assert.equal(code(await bot.close(id, at('11:00'), { asked: true })), 'LEG_MISSING');
+  assert.match((await bot.sync(at('11:00'))).problems[0], /doesn't show every option/);
+});
+
+test('sync finds an order whose ID was never recorded, and one that was never placed', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:05');
+  const { ticket } = await bot.open('put_spread', 'SPY', now);
+  await bot.preview(ticket, now);
+  const approved = await bot.approve('place real SPY', now);
+  const early = await bot.sync(now + 60_000);
+  assert.match(early.problems[0], /isn't at Robinhood yet/);
+  assert.equal((await bot.sync(now + 6 * 60_000)).changes[0].status, 'not_placed');
+  // Mathew approves it late in the Robinhood app.
+  bot.fill(bot.place(approved, now + 20 * 60_000), 0.35);
+  const late = await bot.sync(now + 21 * 60_000);
+  assert.deepEqual(late.changes.map(change => change.status), ['order_found', 'filled']);
+  assert.equal((await real.readReal(bot.root)).length, 1);
+});
+
+test('a trade closed in the app, leg by leg, or left to expire is finished at its real price', async () => {
+  const outside = (bot, option, side, price, effect = 'close') => {
+    const { symbol, expiration, strike, type } = byId.get(option);
+    const order = { id: `app-${option}`, direction: side === 'buy' ? 'debit' : 'credit', state: 'confirmed', processed_quantity: '0', created_at: iso(at('15:31')),
+      legs: [{ option_id: option, side, position_effect: effect, ratio_quantity: 1, chain_symbol: symbol, expiration_date: expiration, strike_price: String(strike), option_type: type, executions: [] }] };
+    bot.orders.unshift(order);
+    bot.fill(order, price);
+  };
+  const app = await account();
+  await app.go();
+  const id = await app.openFilled('condor', 'SPY', at('10:25'));
+  outside(app, `SPY-${date}-put-594`, 'buy', 0.5);
+  outside(app, `SPY-${date}-put-591`, 'sell', 0.1);
+  assert.match((await app.sync(at('15:32'))).problems[0], /Mathew needs to look/, 'half closed is not closed');
+  outside(app, `SPY-${date}-call-606`, 'buy', 0.2);
+  outside(app, `SPY-${date}-call-609`, 'sell', 0.05);
+  const done = await app.sync(at('15:33'));
+  assert.deepEqual([done.problems, done.closed], [[], [{ id, reason: 'CLOSED_OUTSIDE', profit: -13.32 }]]);
+
+  const expired = await account();
+  await expired.go();
+  const kept = await expired.openFilled('condor', 'SPY', at('10:25'));
+  expired.held.clear();
+  const next = at('09:45', '2026-12-31');
+  assert.match((await expired.sync(next)).problems[0], /Mathew needs to look/);
+  assert.deepEqual((await expired.sync(next, { closes: 593 })).closed, [{ id: kept, reason: 'EXPIRED', profit: -58.16 }]);
+});
+
+test('the command line says real money is off', async () => {
+  const bot = await account();
+  await bot.go();
+  const now = at('10:05');
+  const { path } = await bot.feed(now);
+  const { stdout } = await promisify(execFile)('node', ['--import', join(project, 'test/helpers/fixed-clock.mjs'), join(project, 'src/real-cli.mjs'), 'open', 'put_spread', 'SPY', '--snapshot', path],
+    { cwd: bot.root, env: { ...process.env, TEST_NOW: String(now) } });
+  assert.equal(code(JSON.parse(stdout)), 'REAL_OFF');
+});
