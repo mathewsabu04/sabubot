@@ -1,0 +1,10 @@
+{
+  "scheduleMinutes": 5,
+  "secondsBetweenChecks": 60,
+  "checksPerRun": 1,
+  "closeWatchChecksPerRun": 4,
+  "closeWatchStopShare": 0.7,
+  "nearStrikePercent": 0.3,
+  "chartEveryMinutes": 30,
+  "tellAfterMinutesUnwatched": 15
+}

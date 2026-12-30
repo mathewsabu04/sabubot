@@ -7,6 +7,7 @@
   "scripts": {
     "condor": "node --env-file-if-exists=.env src/condor-cli.mjs",
     "test": "node --test",
+    "condor-tracker": "node src/condor-tracker-cli.mjs",
     "research": "node --env-file-if-exists=.env src/cli.mjs",
     "analysis": "node --env-file-if-exists=.env src/analysis-cli.mjs",
     "swing": "node --env-file-if-exists=.env src/swing-cli.mjs",
