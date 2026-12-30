@@ -41,6 +41,11 @@ thin findings are refused, not read as calm. A later run can turn GO into SKIP, 
 **The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
 `calm <capture-id>` (9:45 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
 
+**The paper condors** use `npm run condor`, from the Action pull request: `ready`,
+`snapshot <capture-id>`, `open <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
+`results`. Trades are saved in `state/condor/<date>/trades/`, and Action's rules are in
+`grok-bot/action.md`. No order is sent to Robinhood.
+
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
 SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`).
