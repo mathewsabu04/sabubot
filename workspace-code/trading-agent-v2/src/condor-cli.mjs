@@ -3,14 +3,14 @@
  * Put credit spreads and same-day iron condors, on paper. Fixed rules pick the strikes and decide
  * every exit; no command here sends an order. See grok-bot/action.md for when each one runs.
  */
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { dailyDir } from './condor/daily-result.mjs';
 import { readGates, reason } from './condor/action-gate.mjs';
-import { STRATEGIES, exitSignal, expirationRange, minutesOf, pickCondor, pickPutSpread, rulesFor, validateConfig } from './condor/action-rules.mjs';
+import { entryTimeProblem, readMarket } from './condor/action-market.mjs';
+import { STRATEGIES, exitSignal, expirationRange, pickCondor, pickPutSpread, rulesFor, validateConfig } from './condor/action-rules.mjs';
 import { buildTrade, limitProblem, readBlocked, readTrades, saveEntry, saveExit, settlement, summarize, trackerExit, weekStatus } from './condor/action-trades.mjs';
 import { appendJsonLine, readJson } from './storage/json-files.mjs';
-import { closeMinute, easternClock, isSession, buildSnapshot, verifiedSnapshot } from './swing/robinhood-raw.mjs';
-import { createSnapshotBroker } from './swing/snapshot.mjs';
+import { buildSnapshot, closeMinute, easternClock, marketOpenAt } from './swing/robinhood-raw.mjs';
 
 const root = process.cwd();
 const now = Date.now();
@@ -38,30 +38,9 @@ function parse(argv) {
   return { command: rest[0], args: rest.slice(1), flags };
 }
 
-async function market(path) {
-  if (!path) throw new Error('Pass --snapshot <file>, built from fresh Robinhood replies');
-  const saved = await readJson(resolve(path));
-  if (!saved) throw new Error(`Snapshot not found: ${path}`);
-  const snapshot = await verifiedSnapshot({ root, snapshot: saved });
-  const broker = createSnapshotBroker(snapshot, now);
-  return {
-    snapshot,
-    at: broker.capturedAt,
-    quote: async symbol => (await broker.quotes(symbol)).find(item => item.symbol === symbol),
-    options: async (symbol, expiration) => (expiration ? broker.chain(symbol, expiration)
-      : (await Promise.all([...new Set(snapshot.options.map(option => option.expiration))].map(day => broker.chain(symbol, day)))).flat())
-  };
-}
-
-const marketOpen = () => isSession(date) && minutes >= 570 && minutes < closeMinute(date);
-
-/** Why nothing may be opened at this moment, or null. */
-function timingProblem(config) {
-  if (!isSession(date)) return reason('NO_SESSION', `The market is closed on ${date}`);
-  const { from, to } = config.entryWindow;
-  if (minutes < minutesOf(from) || minutes > minutesOf(to)) return reason('OUTSIDE_ENTRY_TIME', `New trades open only from ${from} to ${to} Eastern`);
-  return null;
-}
+const market = path => readMarket({ root, path, now });
+const marketOpen = () => marketOpenAt(now);
+const timingProblem = config => entryTimeProblem(config, now);
 
 async function ready(config) {
   const timing = timingProblem(config);

@@ -42,8 +42,9 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 `place_crypto_order`, `exercise_option`, `cancel_option_exercise`,
 `decline_trade_approval`).
 
-> **While the condors are on paper, no agent may place an order.** The rest of this section is about
-> the old automatic trading. Section 7 says what to switch off.
+> **No agent may place an order until you turn real money on,** and then only orders you approve one
+> by one. The rest of this section is about the old automatic trading. Section 7 says what to switch
+> off, and how real money works now.
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
@@ -606,7 +607,7 @@ The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.
 
 To see today's answers at any time: `npm run ta -- show`.
 
-### Action Agent (paper only)
+### Action Agent
 
 1. Add three weekday tasks, Monday to Friday, in Eastern time:
 
@@ -622,6 +623,45 @@ To see today's answers at any time: `npm run ta -- show`.
    that breaks its rules still can't trade without you.
 
 To see the paper results at any time: `npm run condor -- results`.
+
+### Turning on real money (your choice, 2026-12-30)
+
+Real put spreads and condors are **off** until you do this. Each kind has its own switch.
+
+**Read this first:**
+
+- **Nothing closes without you.** If a loss exit hits and you don't answer, the trade can lose its full
+  amount, about $265. Robinhood has no automatic stop for these trades. The limit is $600 a week, so
+  two trades could lose about $530 together, and SPY and QQQ often fall on the same day.
+- Nothing here has traded real money before. The tests use made-up Robinhood answers.
+- Your account may be too small. Margin accounts usually need $2,000, so Robinhood may refuse. The
+  test in step 3 shows that without placing anything.
+
+**Steps:**
+
+1. Merge the Action and Tracker pull requests for real money, update the copy your agents run from,
+   and tell both agents to re-read their rules files. Code refuses real trades without the Tracker part.
+2. Let the paper trades open and close at least once with live prices, so a mistake shows up there first.
+3. During market hours, type `test real preview` to Action. It should say Robinhood accepted both kinds.
+   If it shows an alert or an error, stop there and leave real money off.
+4. In the Robinhood app, turn **Trade approvals on**. Then Robinhood itself holds every order for your
+   tap, even if a bot breaks its rules. It adds one tap after the words you type.
+5. In `config/condor.json`, change `"realMoney": false` to `true` under `putSpread`, `condor`, or both.
+   Do it yourself; no agent may. Set it back to `false` to stop new real trades. Open ones can still close.
+6. Add one weekday task for Action, Monday to Friday:
+
+   | Time (Eastern) | Message |
+   | --- | --- |
+   | 3:00 PM | `Scheduled real close: run npm run real -- status. If no real trade or ticket is open, stop and send nothing. Otherwise sync, then do "A condor at 3:00 PM" in action.md for every real condor.` |
+
+7. Keep notifications on for Action and Tracker while a real trade is open, most of all from 3:00 to
+   3:30 PM Eastern on a day with a real condor.
+
+**What you type:** `place real SPY` or `close real SPY`, with the exact words in Action's message. With two
+SPY trades open they get longer, such as `close real SPY put spread`. If Grok shows its own card for an
+order you just approved, allow that one. Don't add a rule that always allows orders.
+
+To see your real trades and the room left this week: `npm run real -- status`.
 
 ### Tracker Agent (paper only)
 

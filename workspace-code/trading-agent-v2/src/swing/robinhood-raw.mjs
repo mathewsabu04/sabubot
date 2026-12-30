@@ -13,6 +13,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { readBlocked, readTrades } from '../condor/action-trades.mjs';
+import { realLegs } from '../condor/real-orders.mjs';
 import { occSymbol, optionRoot } from './snapshot.mjs';
 
 export const RAW_DIR = 'outputs/robinhood-raw';
@@ -492,6 +493,7 @@ function ordersOf(files, instruments) {
       orders.push({ id: String(id), underlying: optionRoot(legs[0].contract),
         legs: legs.map(({ contract, side, positionEffect }) => ({ contract, side, positionEffect })),
         ...(direction ? { direction } : {}),
+        ...(blank(item.created_at) ? {} : { createdAt: String(item.created_at) }),
         status: String(item.state ?? item.status ?? ''), filledPrice, filledQuantity });
     }
   }
@@ -549,7 +551,7 @@ async function proposalHints(root) {
       if (leg?.instrumentId && fields) hints.set(String(leg.instrumentId), fields);
     }
   }
-  for (const { legs } of [...await readTrades(root), ...await readBlocked(root)]) {
+  for (const legs of [...[...await readTrades(root), ...await readBlocked(root)].map(trade => trade.legs), ...await realLegs(root)]) {
     for (const leg of Object.values(legs)) if (leg.instrumentId) hints.set(String(leg.instrumentId), parseOcc(leg.contract));
   }
   return hints;
