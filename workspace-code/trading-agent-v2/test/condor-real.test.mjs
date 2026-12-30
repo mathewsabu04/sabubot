@@ -221,7 +221,7 @@ test('$600 a week fits two trades, buying power covers the second, and his words
   assert.equal(code(await bot.open('put_spread', 'QQQ', now)), 'WEEKLY_LIMIT', 'waiting tickets hold their room');
   await bot.preview(spread.ticket, now);
   await bot.preview(second.ticket, now);
-  await assert.rejects(bot.approve('place real SPY', now), /place real SPY put spread, or place real SPY condor/);
+  await assert.rejects(bot.approve('place real SPY', now), /place real SPY (put spread, or place real SPY condor|condor, or place real SPY put spread)$/);
   await bot.approve('place real SPY condor', now);
 
   const poor = await account({ power: '500.00' });
