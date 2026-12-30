@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "calm": {
-    "startTime": "09:45",
-    "endTime": "10:15",
+    "startTime": "10:00",
+    "endTime": "10:30",
     "maxQuoteAgeMinutes": 5,
     "rsiDecides": false,
     "rsi5m": { "min": 40, "max": 60 },
@@ -10,7 +10,23 @@
     "emaMaxGapPct": 0.1,
     "emaMaxSlopePct": 0.1,
     "emaSlopeBars": 3,
-    "freshCrossBars": 6
+    "freshCrossBars": 6,
+    "vwapMaxPct": 0.2
+  },
+  "putSpread": {
+    "requiredSignals": [],
+    "signalsNeeded": 2,
+    "dipRule": "loose",
+    "dipLoosePct": 1,
+    "freshCrossBars": 7,
+    "rsiLookbackBars": 14,
+    "rsiLow": 40,
+    "rsiRise": 5,
+    "rsiMax": 70,
+    "supportSessions": 5,
+    "supportBreakPct": 0.5,
+    "dailySessions": 60,
+    "pivotBars": 2
   },
   "levels": {
     "dailySessions": 60,

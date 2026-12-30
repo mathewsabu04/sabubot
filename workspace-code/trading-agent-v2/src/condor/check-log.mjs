@@ -40,17 +40,20 @@ export function watchGaps({ openedAt, endedAt, checks }) {
 }
 
 /** The day's report: how often the checks ran, what late checks cost, and which warnings came first. */
-export function dayReport({ date, trades, runs, checks, exits, usage, now, scheduleMinutes }) {
+export function dayReport({ date, trades, runs, checks, exits, usage, now, scheduleMinutes, watchFrom }) {
   const perTrade = trades.map(trade => {
     const mine = checks.flatMap(check => check.trades.filter(item => item.tradeId === trade.id).map(item => ({ ...item, at: check.at })));
     const exit = exits.find(item => item.tradeId === trade.id) ?? null;
     const endedAt = exit?.at ?? trade.exit?.closedAt ?? new Date(now).toISOString();
+    const lastPriced = mine.filter(item => item.mark !== null).at(-1);
     return {
-      tradeId: trade.id, ...watchGaps({ openedAt: trade.openedAt, endedAt, checks: mine }),
+      tradeId: trade.id, strategy: trade.strategy, blocked: Boolean(trade.blocked),
+      // Only today's market time counts for a trade held overnight.
+      ...watchGaps({ openedAt: new Date(Math.max(Date.parse(trade.openedAt), watchFrom)).toISOString(), endedAt, checks: mine }),
       exit: exit && { reason: exit.reason, at: exit.at, mark: exit.mark },
       // How far past the loss exit the price already was when a check first saw it.
       pastStopDollars: exit?.reason === 'STOP_LOSS' ? Number(((exit.mark - trade.stop) * 100 * (trade.quantity ?? 1)).toFixed(2)) : null,
-      profit: trade.exit?.profit ?? null,
+      profit: trade.exit?.profit ?? null, profitNow: trade.exit ? null : lastPriced?.profitNow ?? null,
       warnings: mine.flatMap(item => item.newWarnings.map(warning => ({ ...warning, seenAt: item.at, markThen: item.mark })))
     };
   });
@@ -75,14 +78,17 @@ export function dayReport({ date, trades, runs, checks, exits, usage, now, sched
 
 /** The report in plain words, ready to send as it is. */
 function reportLines({ runs, checks, trades, usage }) {
-  const closest = trades.filter(trade => trade.typicalMinutes !== null);
+  const real = trades.filter(trade => !trade.blocked);
+  const closest = real.filter(trade => trade.typicalMinutes !== null);
+  const dollars = value => `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(2)}`;
   return [
+    ...real.filter(trade => trade.profitNow !== null).map(trade => `${trade.tradeId}: still open, ${dollars(trade.profitNow)} if closed at the last check.`),
     `Watching: ${checks} price checks in ${runs.total} runs, ${runs.minutesWorking} minutes of work. ${runs.slotsWithNoRun} of ${runs.scheduledSlots} scheduled times had no run.`,
     ...closest.map(trade => `${trade.tradeId}: usually checked every ${trade.typicalMinutes} minutes, longest wait ${trade.longestMinutes} minutes${trade.failedChecks ? `, ${trade.failedChecks} checks had no price` : ''}.`),
-    ...trades.filter(trade => trade.pastStopDollars !== null).map(trade =>
+    ...real.filter(trade => trade.pastStopDollars !== null).map(trade =>
       `${trade.tradeId}: the price was already $${trade.pastStopDollars.toFixed(2)} past the loss exit when a check first saw it.`),
-    ...trades.filter(trade => trade.warnings.length).map(trade =>
-      `${trade.tradeId}: ${trade.warnings.length} warning${trade.warnings.length > 1 ? 's' : ''} before it closed (${[...new Set(trade.warnings.map(item => item.code))].join(', ')}).`),
+    ...real.filter(trade => trade.warnings.length).map(trade =>
+      `${trade.tradeId}: ${trade.warnings.length} warning${trade.warnings.length > 1 ? 's' : ''} today (${[...new Set(trade.warnings.map(item => item.code))].join(', ')}).`),
     usage ? `Grok usage went from ${usage.from} to ${usage.to}, ${usage.used} for the day, counting anything else you ran.` : 'Grok usage: not recorded today.'
   ];
 }

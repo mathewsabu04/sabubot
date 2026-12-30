@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/** The Tracker's checks of today's paper condors. See grok-bot/tracker.md. No command sends an order. */
+/** The Tracker's checks of every open paper trade. See grok-bot/tracker.md. No command sends an order. */
 import { join } from 'node:path';
 import { validateConfig } from './condor/action-rules.mjs';
-import { makeReport, recordUsage, runCheck, startRun, validateSettings } from './condor/tracker.mjs';
+import { makeReport, recordUsage, runCheck, scorecard, startRun, validateSettings } from './condor/tracker.mjs';
 import { readJson } from './storage/json-files.mjs';
 
 const root = process.cwd();
@@ -15,7 +15,8 @@ async function main() {
   if (command === 'check') return runCheck({ root, captureId: value, settings, now, config: validateConfig(await readJson(join(root, 'config/condor.json'))) });
   if (command === 'usage') return recordUsage({ root, percent: value, now });
   if (command === 'report') return makeReport({ root, settings, now });
-  throw new Error('Use start, check <capture-id>, report, or usage <number>');
+  if (command === 'scorecard') return scorecard({ root });
+  throw new Error('Use start, check <capture-id>, report, scorecard, or usage <number>');
 }
 
 main().then(result => console.log(JSON.stringify(result, null, 2)), error => {

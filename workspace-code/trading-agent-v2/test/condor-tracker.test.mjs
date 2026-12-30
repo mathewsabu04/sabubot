@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { saveEntry, saveExit, trackerExit, readTrades } from '../src/condor/action-trades.mjs';
+import { readBlocked, readTrades, saveEntry, saveExit, trackerExit } from '../src/condor/action-trades.mjs';
 import { watchGaps } from '../src/condor/check-log.mjs';
 import { emaCrossovers } from '../src/condor/price-check.mjs';
-import { makeReport, recordUsage, runCheck, startRun, validateSettings } from '../src/condor/tracker.mjs';
+import { makeReport, recordUsage, runCheck, scorecard, startRun, validateSettings } from '../src/condor/tracker.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,18 +19,22 @@ const at = (clock, day = date) => Date.parse(`${day}T${clock.length === 5 ? `${c
 const leg = (type, strike) => ({ strike, instrumentId: `SPY-${type}-${strike}`, contract: `SPY261230${type}${String(strike * 1000).padStart(8, '0')}` });
 
 // The plan's example: collects $40, takes profit at $20, stops at $120.
-const trade = (changes = {}) => ({ schemaVersion: 1, paper: true, id: `${date}-SPY-d10`, date, expiration: date, symbol: 'SPY', variant: 'd10',
-  strategy: 'condor', group: `${date}-SPY-condor`, closeBy: new Date(at('15:15')).toISOString(), blocked: false, blockedBy: null,
+const trade = (changes = {}) => ({ schemaVersion: 1, paper: true, id: `${date}-SPY-condor-d10-tp50`, date, expiration: date, symbol: 'SPY',
+  strategy: 'condor', variant: 'd10-tp50', closeBy: new Date(at('15:15')).toISOString(), signals: {}, group: `${date}-SPY-condor`, blocked: false, blockedBy: null,
   openedAt: new Date(at('09:50')).toISOString(), support: 595, resistance: 605, quantity: 1, width: 3, credit: 0.4, takeProfit: 0.2, stop: 1.2,
   legs: { shortPut: leg('P', 594), longPut: leg('P', 591), shortCall: leg('C', 606), longCall: leg('C', 609) },
   fees: { open: 0.16, close: 0.16 }, ...changes });
+// A put spread that expires January 8: collects $40 on the same put strikes, and must close by 3:15 PM on January 7.
+const spread = (changes = {}) => trade({ id: `${date}-SPY-put_spread`, strategy: 'put_spread', variant: 'main', expiration: '2027-01-08',
+  closeBy: new Date(at('15:15', '2027-01-07')).toISOString(), resistance: null, fees: { open: 0.08, close: 0.08 },
+  legs: { shortPut: { ...leg('P', 594), instrumentId: 'SPY-P-594-JAN', contract: 'SPY270108P00594000' }, longPut: { ...leg('P', 591), instrumentId: 'SPY-P-591-JAN', contract: 'SPY270108P00591000' } }, ...changes });
 
-async function day() {
+async function day(trades = [trade()]) {
   const root = await mkdtemp(join(tmpdir(), 'condor-tracker-'));
-  await saveEntry(root, trade());
+  for (const item of trades) await saveEntry(root, item);
   /** Saves replies where each sold option costs `short` [bid, ask] and each bought one 0.05 x 0.06. */
-  const capture = (step, clock, { short = ['0.20', '0.21'], price = '600.00', skip = [], quoteClock = clock } = {}) => {
-    const asOf = new Date(at(quoteClock) - 10_000).toISOString();
+  const capture = (step, clock, { short = ['0.20', '0.21'], price = '600.00', skip = [], quoteClock = clock, on = date } = {}) => {
+    const asOf = new Date(at(quoteClock, on) - 10_000).toISOString();
     return writeCapture(root, step.captureId, {
       'get_equity_quotes.json': { data: { results: [{ quote: { symbol: 'SPY', last_trade_price: price, venue_last_trade_time: asOf } }] } },
       'get_option_quotes.json': { data: { results: step.get_option_quotes.instrument_ids.filter(id => !skip.includes(id)).map(id => {
@@ -41,11 +45,11 @@ async function day() {
   };
   const check = async (clock, step, options) => {
     await capture(step, clock, options);
-    return runCheck({ root, captureId: step.captureId, config, settings, now: at(clock) });
+    return runCheck({ root, captureId: step.captureId, config, settings, now: at(clock, options?.on) });
   };
-  const start = clock => startRun({ root, settings, now: at(clock) });
+  const start = (clock, on) => startRun({ root, settings, now: at(clock, on) });
   /** A whole run: start, fetch, and check once. */
-  const run = async (clock, options) => check(clock, (await start(clock)).capture, options);
+  const run = async (clock, options) => check(clock, (await start(clock, options?.on)).capture, options);
   return { root, check, start, run };
 }
 
@@ -160,8 +164,63 @@ test('the report shows real gaps, missed runs, late-stop cost and usage, then th
 
 test('no trades, a closed market, and bad settings', async () => {
   const root = await mkdtemp(join(tmpdir(), 'condor-none-'));
-  assert.equal((await startRun({ root, settings, now: at('10:00') })).why, 'No condor has been opened today');
+  assert.equal((await startRun({ root, settings, now: at('10:00') })).why, 'No trade is open');
   assert.equal((await startRun({ root, settings, now: at('10:00', '2027-01-01') })).why, 'The market is closed');
   assert.throws(() => validateSettings({ ...settings, scheduleMinutes: 1 }), /at most every 5 minutes/);
   assert.equal(watchGaps({ openedAt: trade().openedAt, endedAt: new Date(at('10:50')).toISOString(), checks: [] }).longestMinutes, 60);
+});
+
+test('a put spread stays open past 3:15 PM and overnight, and closes the day before it expires', async () => {
+  const { run, start } = await day([spread()]);
+  const first = (await start('12:00')).capture;
+  assert.equal(first.get_option_quotes.instrument_ids.length, 2);
+  assert.equal(first.chart, undefined);
+  // The sold put costs 0.20 x 0.21 and the bought one 0.05 x 0.06, so it costs $16 to buy back; the test exit needs more.
+  const hold = { short: ['0.40', '0.41'] };
+  assert.deepEqual((await run('15:20', hold)).closes, []);
+  assert.deepEqual((await run('15:14', { ...hold, on: '2027-01-07' })).closes, []);
+  const last = await run('15:15', { ...hold, on: '2027-01-07' });
+  assert.deepEqual(last.closes, [{ tradeId: spread().id, message: `Close ${spread().id}: TIME` }]);
+});
+
+test('a put spread takes profit days later, and its exit is saved where Action looks', async () => {
+  const { root, run } = await day([spread()]);
+  const hit = await run('09:50', { short: ['0.20', '0.21'], on: '2027-01-04' });
+  assert.match(hit.closes[0].message, /TAKE_PROFIT$/);
+  assert.equal((await trackerExit(root, spread())).at, new Date(at('09:50', '2027-01-04')).toISOString());
+  // The first check of a new day is not a 5-day gap.
+  assert.deepEqual(hit.tell, []);
+});
+
+test('the two profit copies of a condor close on their own', async () => {
+  const early = trade({ id: `${date}-SPY-condor-d10-tp25`, variant: 'd10-tp25', takeProfit: 0.3 });
+  const { run } = await day([early, trade()]);
+  assert.deepEqual((await run('11:00', { short: ['0.18', '0.19'] })).closes.map(item => item.tradeId), [early.id]);
+});
+
+test('a blocked trade is finished here, never sent to Action, and scored apart', async () => {
+  const blocked = spread({ id: `${date}-QQQ-blocked`, blocked: true, blockedBy: { code: 'WEEKLY_LIMIT', text: 'over $600' }, signals: { ema: true } });
+  const { root, run } = await day([trade({ signals: { ema: true, rsi: 55 } }), blocked]);
+  const result = await run('11:00', { short: ['0.12', '0.13'] });
+  assert.deepEqual(result.closes.map(item => item.tradeId), [trade().id]);
+  assert.equal((await readBlocked(root))[0].exit.reasons[0].code, 'TAKE_PROFIT');
+  await saveExit({ root, trade: (await readTrades(root))[0], debit: 0.2, reasons: [{ code: 'TAKE_PROFIT', text: '' }], now: at('11:01') });
+  const card = await scorecard({ root });
+  assert.deepEqual([card.taken['condor d10-tp50'].wins, card.taken.put_spread, card.blocked.put_spread.finished], [1, undefined, 1]);
+  assert.deepEqual(Object.keys(card.taken['condor d10-tp50'].signals), ['ema']);
+  assert.match(card.lines.join('\n'), /too few to judge[\s\S]*put_spread, blocked by a limit: 1 finished/);
+});
+
+test('with a put spread still open, the day ends with one report near the close', async () => {
+  const { root, run, start } = await day([spread()]);
+  const hold = { short: ['0.40', '0.41'] };
+  assert.equal((await start('09:40')).why, 'Checks start at 09:45 Eastern');
+  assert.equal((await run('15:35', hold)).next.do, 'STOP');
+  assert.equal((await run('15:40', hold)).next.do, 'REPORT');
+  const report = await makeReport({ root, settings, now: at('15:41') });
+  assert.deepEqual([report.finished, report.notClosed], [true, []]);
+  assert.match(report.lines[0], /still open, \+\$3\./);
+  assert.equal((await start('15:45')).why, 'Today is finished');
+  assert.equal((await start('09:45', '2026-12-31')).do, 'CAPTURE');
+  assert.match((await start('09:45', '2027-01-11')).tell[0], /expired without being closed/);
 });
