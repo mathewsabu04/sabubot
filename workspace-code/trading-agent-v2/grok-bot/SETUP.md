@@ -28,9 +28,9 @@ delete it. With Trade approvals off, nothing else stops an order it sends.
 | --- | --- | --- | --- |
 | Research Agent | `research.md` | yes | none |
 | Analysis Agent (retired) | `analysis.md` | no | none |
-| TA Agent | `technicals.md` | no | read tools only (`get_equity_historicals`, `get_equity_quotes`) |
+| TA Agent | `technicals.md` | no | read tools only (`get_equity_quotes`, `get_equity_historicals`, `get_option_chains`, `get_option_instruments`, `get_option_quotes`) |
 | JEV Label (retired) | `jev.md` | no | none |
-| Action Agent | `action.md` | no | read tools, `review_option_order`, `place_option_order`, `cancel_option_order` |
+| Action Agent | `action.md` | no | read tools only while the condors are on paper (`get_equity_quotes`, `get_equity_historicals`, `get_option_chains`, `get_option_instruments`, `get_option_quotes`) |
 | Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
 | Orchestra | `orchestra.md` | no | none |
 
@@ -41,6 +41,9 @@ tools, switch off the order, exercise, crypto, banking, watchlist, scan, and ale
 write tools that nobody's rules allow (`place_equity_order`, `place_advanced_order`,
 `place_crypto_order`, `exercise_option`, `cancel_option_exercise`,
 `decline_trade_approval`).
+
+> **While the condors are on paper, no agent may place an order.** The rest of this section is about
+> the old automatic trading. Section 7 says what to switch off.
 
 **Trade approvals (your choice, 2026-12-16: off).** This Robinhood setting decides
 whether you also confirm each order in the app. With it **off**, Action's order goes in
@@ -395,6 +398,18 @@ Change history:
   `saved/spreads-with-analysis-and-jev-2026-12-29`. Section 7 has the steps in Grok Bot.
   Research, Analysis, Jev Label and Orchestra: re-read your rules files.
 
+- **2026-12-29: TA Agent checks only SPY and QQQ** (Mathew's call), for the daily iron condors. At
+  9:00 AM Eastern it saves the day's levels in `state/condor/<date>/levels.json`, and at 9:45 AM the
+  calm check in `calm.json`. The limits are in `config/condor-ta.json`, and only Mathew changes
+  them. It no longer makes chart reads for Analysis or the Tracker. TA Agent: re-read
+  `technicals.md`.
+
+- **2026-12-29: Action Agent opens and closes paper iron condors on SPY and QQQ** (Mathew's call).
+  It no longer trades debit spreads and never places an order. The 10 and 25 delta versions run
+  side by side and are counted separately. Settings are in `config/condor.json`, and only Mathew
+  changes them. The daily loss limit is $600; the weekly one is empty until he sets it. Action:
+  re-read `action.md`.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -567,6 +582,9 @@ Grok's docs: [computer and apps](https://docs.grok.com/grok-bot/computer-and-app
 Every agent writes its answer for the day in `state/condor/<date>/`, and Trading Action reads them.
 A missing, old, or damaged answer counts as skip.
 
+**Make these changes only after the Research, TA, Action, and Tracker pull requests are all merged**
+and the copy your agents run from is updated.
+
 ### Research Agent
 
 1. Delete the 10 AM weekday schedule. If you made a 2 PM news-only one, delete that too.
@@ -578,9 +596,38 @@ A missing, old, or damaged answer counts as skip.
 3. Delete **Analysis Agent** and **JEV Label**. If you'd rather keep them, tell each one to re-read
    its rules file, which now says it is retired.
 
-To see today's answer at any time: `npm run premarket -- show`.
+To see Research's answer for today at any time: `npm run premarket -- show`.
 
 **What makes it skip** is in `config/premarket.json`: the kinds of news (`skipKinds`) and the early
 move (`maxPremarketMovePct`). The 1% line is a starting guess to test on paper. The Fed's dates for
 its meeting minutes are expected dates, because it doesn't publish them ahead. Each December, add
 the next year's dates from the links beside each entry.
+
+### TA Agent
+
+Add two weekday tasks, Monday to Friday, in Eastern time:
+
+| Time (Eastern) | Message |
+| --- | --- |
+| 9:00 AM | `Scheduled levels check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:00 AM levels check in technicals.md.` |
+| 9:45 AM | `Scheduled calm check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:45 AM calm check in technicals.md.` |
+
+The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.
+
+To see today's answers at any time: `npm run ta -- show`.
+
+### Action Agent (paper only)
+
+1. Add two weekday tasks, Monday to Friday, in Eastern time:
+
+   | Time (Eastern) | Message |
+   | --- | --- |
+   | 9:50 AM | `Scheduled condor open: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md.` |
+   | 3:15 PM | `Scheduled condor close: do the 3:15 PM closing step in action.md. If no trade is open, send nothing.` |
+
+2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
+   option orders automatically. Paper trades don't need them.
+3. Suggested: turn Robinhood's **Trade approvals** back on while the condors are on paper. Then a bot
+   that breaks its rules still can't trade without you.
+
+To see the paper results at any time: `npm run condor -- results`.

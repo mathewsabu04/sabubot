@@ -34,7 +34,9 @@ cross-linked knowledge and is read in Obsidian.
 
 **Changing to daily iron condors (Mathew's call, 2026-12-29).** On Grok Bot, Research now runs
 before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), and the Analysis
-and Jev Label agents are retired. Notes below about Jev's picks describe the old system, saved in
+and Jev Label agents are retired. Action opens and closes
+paper condors only and places no orders. Notes in this file about Jev's picks, automatic buying,
+and selling rules describe the old system, saved in
 the branch `saved/spreads-with-analysis-and-jev-2026-12-29`. The guardrail above still holds.
 
 ## Layout
