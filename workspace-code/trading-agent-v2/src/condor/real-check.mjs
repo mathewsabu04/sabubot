@@ -95,7 +95,7 @@ export function closeAlert({ trade, reason, natural, minutesWaiting = 0, expires
   const now = closeItYourself ? ' Close it yourself in the Robinhood app now. If a close order is already waiting there, cancel that one first.' : '';
   return `REAL MONEY: ${trade.id} ${WHY[reason]}${minutesWaiting > 0 ? ` ${minutesWaiting} minutes ago and is still open` : ''}. `
     + `${natural == null ? 'There is no fresh price' : `It costs ${money(natural)} per contract to buy back`}, and you collected ${money(trade.credit)}. ${state}. `
-    + 'Nothing here closes it until you approve the close Trading Action asks you about.'
+    + 'Nothing here closes it until you answer Trading Action and approve the close.'
     + (expiresToday ? ' It expires today, and Robinhood may start closing it on its own 30 minutes before the market closes.' : '') + now;
 }
 

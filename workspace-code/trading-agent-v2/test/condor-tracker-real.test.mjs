@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -20,7 +21,7 @@ const leg = (type, strike, expiry) => ({ strike, instrumentId: `${type}-${strike
 
 // Real trades collect $40, take profit at $20, and stop at $120.
 const base = { schemaVersion: 2, real: true, paper: false, date, symbol: 'SPY', variant: 'main', signals: {}, blocked: false, blockedBy: null,
-  openedAt: iso(at('10:05')), support: 595, resistance: null, quantity: 1, width: 3, credit: 0.4, takeProfit: 0.2, stop: 1.2, fees: { open: 0.08, close: 0.08 }, orders: [], exit: null };
+  openedAt: iso(at('10:05')), support: 595, resistance: null, quantity: 1, width: 3, credit: 0.4, takeProfit: 0.2, stop: 1.2, takeProfitFraction: 0.5, stopMultiple: 3, fees: { open: 0.08, close: 0.08 }, orders: [], exit: null };
 const spread = (changes = {}) => ({ ...base, id: `${date}-SPY-put_spread-real`, group: `${date}-SPY-put_spread-real`, strategy: 'put_spread', expiration: '2027-01-08',
   closeBy: iso(at('15:15', '2027-01-07')), legs: { shortPut: leg('P', 594, '270108'), longPut: leg('P', 591, '270108') }, ...changes });
 const condor = (changes = {}) => ({ ...base, id: `${date}-SPY-condor-real`, group: `${date}-SPY-condor-real`, strategy: 'condor', expiration: date, resistance: 605,
@@ -32,8 +33,23 @@ const reply = positions => ({ 'get_option_positions.json': { data: { positions, 
 async function day(trades, pending = []) {
   const root = await mkdtemp(join(tmpdir(), 'tracker-real-'));
   const save = async (list, waiting = []) => {
-    await mkdir(join(root, 'state'), { recursive: true });
-    await writeFile(join(root, 'state/real-stub.json'), JSON.stringify({ trades: list, pending: waiting.map(trade => ({ side: 'open', tradeId: trade.id, trade })) }));
+    // Records are Trading Action's own ticket files, so its code decides what counts as a real trade.
+    const folder = join(root, 'state/condor-real');
+    await rm(folder, { recursive: true, force: true });
+    await mkdir(folder, { recursive: true });
+    const ticket = async (trade, side, price, steps, extra = {}) => {
+      const id = randomUUID();
+      const createdAt = trade.openedAt;
+      const files = { ticket: { schemaVersion: 1, real: true, id, side, tradeId: trade.id, strategy: trade.strategy, symbol: trade.symbol, expiration: trade.expiration, price, ...extra,
+        createdAt, expiresAt: createdAt, cancelAfterMinutes: 10 }, approval: { at: createdAt }, ...steps };
+      for (const [step, value] of Object.entries(files)) await writeFile(join(folder, `${step}-${id}.json`), JSON.stringify(value));
+    };
+    for (const { orders, exit, ...trade } of list) {
+      await ticket(trade, 'open', trade.credit, { placed: { orderId: `open-${trade.id}`, placedAt: trade.openedAt }, outcome: { status: 'filled', price: trade.credit, at: trade.openedAt } }, { trade });
+      for (const order of orders) await ticket(trade, 'close', Number(order.price), { placed: { orderId: order.orderId, placedAt: order.placedAt } }, { reason: { code: 'STOP_LOSS', text: '' } });
+      if (exit) await ticket(trade, 'close', 0.2, { placed: { orderId: 'done', placedAt: exit.closedAt }, outcome: { status: 'filled', price: 0.2, at: exit.closedAt } }, { reason: exit.reasons[0] });
+    }
+    for (const { orders, exit, ...trade } of waiting) await ticket(trade, 'open', trade.credit, {}, { trade });
   };
   await save(trades, pending);
   const start = (clock, on) => startRun({ root, settings, now: at(clock, on) });
@@ -44,8 +60,6 @@ async function day(trades, pending = []) {
     if (capture.get_option_quotes) {
       await writeCapture(root, capture.captureId, {
         'get_equity_quotes.json': { data: { results: [{ quote: { symbol: 'SPY', last_trade_price: '600.00', venue_last_trade_time: asOf } }] } },
-        'get_option_instruments.json': { results: [spread(), condor()].flatMap(trade => Object.entries(trade.legs).map(([role, item]) => ({ id: item.instrumentId, chain_symbol: 'SPY',
-          expiration_date: trade.expiration, type: role.endsWith('Put') ? 'put' : 'call', strike_price: String(item.strike), state: 'active' }))) },
         'get_option_quotes.json': { data: { results: capture.get_option_quotes.instrument_ids.map(id => {
           const [bid, ask] = /594|606/.test(id) ? short : ['0.05', '0.06'];
           return { quote: { instrument_id: id, bid_price: bid, ask_price: ask, updated_at: asOf } };

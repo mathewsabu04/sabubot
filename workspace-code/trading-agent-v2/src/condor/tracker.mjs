@@ -42,8 +42,9 @@ async function today(root, now) {
   const folder = join(dailyDir(root, date), 'tracker');
   const [paper, blocked, real, runs, checks, alerts] = await Promise.all([readTrades(root), readBlocked(root), readRealState(root, now),
     ...['runs', 'checks', 'alerts'].map(name => readLines(logPath(folder, name)))]);
-  // Only an entry can turn into something nobody watches.
-  const pending = real.pending.filter(item => item.side === 'open').map(item => item.trade);
+  // An approved entry can fill before anyone records it, even when Mathew taps it late in the app. Orders last one day.
+  const pending = real.tickets.filter(item => item.side === 'open' && item.approval && !item.outcome
+    && (item.placed || easternDate(Date.parse(item.createdAt)) === date)).map(item => item.trade);
   const all = [...real.trades, ...paper, ...blocked];
   const running = all.filter(trade => !trade.exit);
   // `trades` is everything that was open at some point today. A trade past its expiration has no quotes left to check.
@@ -198,7 +199,7 @@ async function realAlerts({ day, real, closing, settings, now }) {
   }
   for (const trade of day.open.filter(item => item.real && !closing.some(entry => entry.trade.id === item.id))) {
     const left = -minutesSince(trade.closeBy, now);
-    if (left <= settings.realCloseWarningMinutes) await say(`${trade.id}:SOON`, `REAL MONEY: ${trade.id} has to close in ${left} minutes. Be ready to approve it in Robinhood.`, 1440);
+    if (left <= settings.realCloseWarningMinutes) await say(`${trade.id}:SOON`, `REAL MONEY: ${trade.id} has to close in ${left} minutes. Trading Action will ask you to approve the close, so be ready to answer.`, 1440);
   }
   return { tell, tellAction: real.problems.filter(item => FOR_ACTION.includes(item.code)).map(item => item.text) };
 }
