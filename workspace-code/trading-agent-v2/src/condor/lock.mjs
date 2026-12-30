@@ -46,7 +46,7 @@ export async function withLock(dir, work) {
     const owner = await ownerOf(path);
     // Only one run can ever claim a dead lock's token, so two can't both remove it.
     if (owner?.token && (!isAlive(owner.pid) || Math.abs(Date.now() - owner.at) > DEAD_MS) && await claim(join(dir, `dead-lock-${owner.token}.json`), own)) await unlink(path);
-    if (performance.now() - started > WAIT_MS) throw new Error(`Another real-trade step is still running. Try again. If this repeats and nothing is running, Mathew can delete ${path}`);
+    if (performance.now() - started > WAIT_MS) throw new Error(`Another trade step is still running. Try again. If this repeats and nothing is running, Mathew can delete ${path}`);
   }
   try {
     return await work();

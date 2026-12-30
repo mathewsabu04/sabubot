@@ -109,7 +109,7 @@ export function buildTrade({ strategy, picked, symbol, date, variant, config, ga
   const trade = {
     schemaVersion: 2, paper: true, id: variant.id === 'main' ? group : `${group}-${variant.id}`, group, strategy, date, expiration,
     closeBy: closeByFor({ strategy, expiration, config }), symbol, variant: variant.id,
-    openedAt: new Date(now).toISOString(), snapshot: snapshotPath, snapshotAt,
+    openedAt: new Date(now).toISOString(), checksBefore: gate.checksBefore ?? null, snapshot: snapshotPath, snapshotAt,
     price: picked.price, support: gate.support, resistance: gate.resistance ?? null, expectedMove: gate.expectedMove ?? null, signals: gate.signals ?? {},
     quantity: config.contracts, width: config.width,
     legs, credit: picked.prices.credit, mid: picked.prices.mid, takeProfit: picked.takeProfit, stop: picked.stop,

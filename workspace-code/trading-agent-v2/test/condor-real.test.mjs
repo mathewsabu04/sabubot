@@ -12,6 +12,7 @@ import { readTrades } from '../src/condor/action-trades.mjs';
 import { writeDailyResult } from '../src/condor/daily-result.mjs';
 import { createOnce, withLock } from '../src/condor/lock.mjs';
 import * as real from '../src/condor/real-orders.mjs';
+import { stillToOpen } from '../src/condor/still-to-open.mjs';
 import { buildSnapshot } from '../src/swing/robinhood-raw.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
 
@@ -179,8 +180,6 @@ test('a whole put spread: preview, Mathew\'s words, real fill prices, and a take
 });
 
 test('a preview Robinhood does not accept ends the ticket, but an alert never blocks a close', async () => {
-  const bot = await account();
-  await bot.go();
   const now = at('10:05');
   for (const [changes, problem] of [
     [{ order_checks: { alertType: 'MARGIN_MINIMUM', details: { needed: '2000' } } }, /MARGIN_MINIMUM/],
@@ -188,13 +187,18 @@ test('a preview Robinhood does not accept ends the ticket, but an alert never bl
     [{ price: '0.30' }, /different order/],
     [{ collateral: { cash: { infinite: true } } }, /unlimited/]
   ]) {
+    const bot = await account();
+    await bot.go();
     const { ticket } = await bot.open('put_spread', 'SPY', now);
     const answer = await bot.preview(ticket, now, changes);
     assert.equal(answer.accepted, false);
     assert.match(answer.problem, problem);
     await assert.rejects(bot.approve('place real SPY', now), /No SPY ticket is waiting/);
+    assert.equal(code(await bot.open('put_spread', 'SPY', now)), 'ALREADY_TRIED', 'the next check does not ask Robinhood again');
   }
-  const { ticket } = await bot.open('put_spread', 'SPY', now);
+  const bot = await account();
+  await bot.go();
+  const { ticket } = await bot.open('put_spread', 'QQQ', now);
   await writeCapture(bot.root, ticket.ticketId, { 'review_option_order.json': { isError: true, content: 'needs margin' } });
   assert.match((await real.recordPreview({ root: bot.root, config: on, id: ticket.ticketId, now })).problem, /needs margin/);
 
@@ -249,7 +253,7 @@ test('$600 a week fits two trades, buying power covers the second, and his words
 test('a condor: 50% profit only, asks to close at 3:00 PM, and a time exit stays in force', async () => {
   const bot = await account();
   await bot.go();
-  const now = at('10:25');
+  const now = at('10:10');
   const id = await bot.openFilled('condor', 'SPY', now);
   const [trade] = await real.readReal(bot.root);
   assert.deepEqual([trade.variant, trade.credit, trade.takeProfit, Object.keys(trade.legs).length, trade.closeBy], ['d10-tp50', 0.42, 0.21, 4, iso(at('15:00'))]);
@@ -331,7 +335,7 @@ test('a trade closed in the app, leg by leg, or left to expire is finished at it
   };
   const app = await account();
   await app.go();
-  const id = await app.openFilled('condor', 'SPY', at('10:25'));
+  const id = await app.openFilled('condor', 'SPY', at('10:10'));
   outside(app, `SPY-${date}-put-594`, 'buy', 0.5);
   outside(app, `SPY-${date}-put-591`, 'sell', 0.1);
   assert.match((await app.sync(at('15:32'))).problems[0], /doesn't show every option/, 'half closed is not closed');
@@ -342,7 +346,7 @@ test('a trade closed in the app, leg by leg, or left to expire is finished at it
 
   const expired = await account();
   await expired.go();
-  const kept = await expired.openFilled('condor', 'SPY', at('10:25'));
+  const kept = await expired.openFilled('condor', 'SPY', at('10:10'));
   expired.held.clear();
   const next = at('09:45', '2026-12-31');
   const waiting = await expired.sync(next);
@@ -364,7 +368,7 @@ test('the command line says real money is off', async () => {
 test('automatic: a condor opens and closes with nobody there, and every step has a line for Mathew', async () => {
   const bot = await account({ config: auto });
   await bot.go();
-  const now = at('10:25');
+  const now = at('10:10');
   const { ticket } = await bot.open('condor', 'SPY', now);
   assert.equal(ticket.automatic, true);
   await assert.rejects(bot.auto(ticket, now), /hasn't accepted a preview/);
@@ -531,12 +535,42 @@ test('a lock left by a run that died is taken over once', async () => {
   assert.deepEqual((await readdir(root)).filter(name => name.endsWith('.tmp')), []);
 });
 
-test('real put spreads open from the 9:45 check, real condors only from the 10:00 one', async () => {
+test('repeated checks: each real trade is asked for until its one try is used or a limit ends its day', async () => {
   const bot = await account({ config: auto });
-  await bot.go({}, {}, '09:46');
-  assert.equal(code(await bot.open('condor', 'SPY', at('09:50'))), 'OUTSIDE_ENTRY_TIME');
-  assert.equal((await bot.open('put_spread', 'SPY', at('09:50'))).decision, 'PREVIEW');
-  assert.equal(code(await bot.open('condor', 'QQQ', at('10:05'))), 'TA_TOO_EARLY');
-  await bot.go();
-  assert.equal((await bot.open('condor', 'QQQ', at('10:05'))).decision, 'PREVIEW');
+  await writeFile(join(bot.root, 'config/condor.json'), JSON.stringify(auto));
+  await bot.go({ checks: 4 });
+  const now = at('10:05');
+  // Paper is done, so only real trades are left.
+  for (const strategy of ['put_spread', 'condor']) for (const symbol of ['SPY', 'QQQ']) for (const { id: variant } of (strategy === 'condor' ? base.condor : base.putSpread).variants) {
+    await mkdir(join(bot.root, 'state/condor', date, 'blocked'), { recursive: true });
+    await writeFile(join(bot.root, 'state/condor', date, 'blocked', `${strategy}-${symbol}-${variant}.entry.json`), JSON.stringify({ date, strategy, symbol, variant, legs: {} }));
+  }
+  const left = async (time = now) => (await stillToOpen({ root: bot.root, now: time })).map(item => `${item.strategy} ${item.symbol}`);
+  assert.deepEqual(await left(), ['putSpread SPY', 'putSpread QQQ', 'condor SPY', 'condor QQQ']);
+  const { ticket } = await bot.open('condor', 'SPY', now);
+  assert.deepEqual(await left(), ['putSpread SPY', 'putSpread QQQ', 'condor QQQ'], 'another run is on it');
+  assert.ok((await left(now + 6 * 60_000)).includes('condor SPY'), 'a run that died frees it for the next check');
+  bot.fill(await bot.order(ticket, now), ticket.price);
+  await bot.sync(now + 120_000);
+  assert.equal((await real.readReal(bot.root))[0].checksBefore, 3);
+  await bot.openFilled('put_spread', 'SPY', now + 180_000);
+  assert.deepEqual(await left(now + 360_000), ['putSpread QQQ', 'condor QQQ']);
+  assert.equal(code(await bot.open('condor', 'QQQ', now + 360_000)), 'WEEKLY_LIMIT');
+  assert.deepEqual(await left(now + 360_000), ['putSpread QQQ']);
+  await real.stop({ root: bot.root, config: auto, why: 'test', now: now + 360_000 });
+  assert.deepEqual(await left(now + 360_000), []);
+});
+
+test('no real order opens after noon, and one still unfilled then is cancelled', async () => {
+  const bot = await account({ config: auto });
+  await bot.go({}, {}, '11:55');
+  const late = await bot.open('condor', 'QQQ', at('11:59'));
+  await bot.preview(late.ticket, at('11:59'));
+  await assert.rejects(bot.auto(late.ticket, at('12:01')), /opens only from 09:50 to 12:00/);
+  const now = at('11:56');
+  const { ticket } = await bot.open('put_spread', 'SPY', now);
+  await bot.order(ticket, now);
+  const state = async time => (await real.status({ root: bot.root, config: auto, now: time })).pending.find(item => item.ticketId === ticket.ticketId).state;
+  assert.deepEqual([await state(at('11:59')), await state(at('12:00'))], ['WORKING', 'CANCEL_FIRST']);
+  assert.equal(code(await bot.open('put_spread', 'QQQ', at('12:01'))), 'OUTSIDE_ENTRY_TIME');
 });
