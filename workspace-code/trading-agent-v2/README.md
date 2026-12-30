@@ -50,13 +50,18 @@ spans one, so they never skip it. Missing or
 thin findings are refused, not read as calm. A later run can turn GO into SKIP, never the reverse.
 
 **The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
-`calm <capture-id>` (9:45 AM for put spreads, 10:00 AM for condors), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
+`calm <capture-id>` (both kinds, every 5 minutes from 9:50 AM to noon), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
 
 **The paper trades** use `npm run condor` for put credit spreads and condors: `ready`,
 `snapshot <capture-id>`, `open <put_spread|condor> <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
 `results`. Trades are saved in `state/condor/<opening date>/trades/`, and ones Mathew's
 limits stopped in `blocked/` beside it. The rules and limits are in `config/condor.json`, and
 Action's own rules in `grok-bot/action.md`. No order is sent to Robinhood.
+
+Trades open from 9:50 AM to 12:00 PM Eastern (`entryWindow`), when TA's latest check, at most 10 minutes
+old, is a go. `src/condor/still-to-open.mjs` lists what may still open today, and TA stops at once when
+it is empty. Each trade saves `openedAt` and `checksBefore`, the number of checks before it passed, so
+results can be compared by entry time.
 
 **Real trades** (Mathew's call, 2026-12-30) use `npm run real`: `status`, `test` and `open`
 `<put_spread|condor> <SYMBOL>`, `close <trade-id>`, `previewed <ticket-id>`, `approve <Mathew's words>`,

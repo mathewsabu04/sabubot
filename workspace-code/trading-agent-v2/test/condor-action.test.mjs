@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { closeByFor, exitSignal, pickCondor, pickPutSpread, validateConfig, valueAtExpiration } from '../src/condor/action-rules.mjs';
 import { buildTrade, limitProblem, readBlocked, readTrades, saveEntry, saveExit, weekStatus } from '../src/condor/action-trades.mjs';
 import { writeDailyResult } from '../src/condor/daily-result.mjs';
+import { stillToOpen } from '../src/condor/still-to-open.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
 
 const run = promisify(execFile);
@@ -205,9 +206,9 @@ test('a full paper day: skip without checks, open both trades once, watch, close
   assert.equal(code((await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0]), 'NO_LEVELS');
 
   await answers();
-  assert.deepEqual((await cli(at('09:59'), 'ready')).canOpenNow, { put_spread: true, condor: false });
-  assert.deepEqual((await cli(at('09:44'), 'ready')).canOpenNow, { put_spread: false, condor: false });
-  assert.equal(code((await cli(at('10:31'), 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
+  assert.deepEqual((await cli(at('09:50'), 'ready')).canOpenNow, { put_spread: true, condor: true });
+  assert.deepEqual((await cli(at('09:49'), 'ready')).canOpenNow, { put_spread: false, condor: false });
+  assert.equal(code((await cli(at('12:01'), 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
   const put = await cli(open, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);
   assert.deepEqual([put.results[0].decision, put.results[0].trade.signals, put.limits.room], ['OPENED', { rsi: true }, 333.84]);
   const opened = await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot);
@@ -286,26 +287,51 @@ test('a condor nobody closed is settled from the closing price, never from befor
   assert.deepEqual([settled.debit, settled.profit, settled.reasons[0].code], [1.5, -110.16, 'NOT_CLOSED_IN_TIME']);
 });
 
-test('a put spread can open right after the 9:45 check; a condor waits for the 10:00 one', async () => {
-  const { cli, capture, answers } = await day();
-  await answers({ clock: '09:46' });
-  const early = at('09:50');
-  let snapshot = await capture(early, 'open-1', { time: early, rows: [...todays, ...later] });
-  assert.equal(code((await cli(early, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0]), 'OUTSIDE_ENTRY_TIME');
-  assert.equal((await cli(early, 'open', 'put_spread', 'SPY', '--snapshot', snapshot)).results[0].decision, 'OPENED');
-  // With no second check, the 9:45 answer never opens a condor.
+test('both trades open at any check from 9:50 to noon, on an answer at most 10 minutes old', async () => {
+  const { root, cli, capture, answers } = await day();
+  await answers({ clock: '09:49' });
+  assert.equal((await cli(at('09:51'), 'ready')).condor.SPY.reasons[0].code, 'TA_TOO_EARLY');
+  await answers({ clock: '11:55', condorCheck: { checks: 27 } });
+  assert.equal((await cli(at('12:06'), 'ready')).condor.SPY.reasons[0].code, 'TA_TOO_OLD');
+  assert.equal((await cli(at('12:04'), 'ready')).condor.SPY.decision, 'GO');
+  const last = at('12:00');
+  const snapshot = await capture(last, 'open-1', { time: last, rows: [...todays, ...later] });
+  await cli(last, 'open', 'condor', 'SPY', '--snapshot', snapshot);
+  await cli(last, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);
+  const saved = await readTrades(root);
+  assert.deepEqual(saved.map(trade => [trade.strategy, trade.openedAt.slice(0, 16), trade.checksBefore]),
+    [['condor', '2026-12-30T17:00', 26], ['condor', '2026-12-30T17:00', 26], ['put_spread', '2026-12-30T17:00', null]]);
+  await answers({ clock: '11:55', condorCheck: { checkedAt: undefined } });
+  assert.equal((await cli(last, 'ready')).condor.SPY.reasons[0].code, 'NO_CHECK_TIME');
+});
+
+test('what can still open: nothing Research skipped, nothing already tried, nothing outside the hours', async () => {
+  const { root, cli, capture, answers } = await day();
   const open = at('10:05');
-  const stale = (await cli(open, 'ready')).condor.SPY;
-  assert.deepEqual([stale.decision, code(stale)], ['SKIP', 'TA_TOO_EARLY']);
-  assert.equal((await cli(at('10:17'), 'ready')).put_spread.QQQ.reasons[0].code, 'TA_TOO_OLD');
-  // A put spread answer kept from 9:46 in a file written at 10:01 still has its own age.
-  const kept = new Date(at('09:46')).toISOString();
-  await answers({ spreadCheck: { checkedAt: kept } });
-  assert.equal((await cli(at('10:20'), 'ready')).put_spread.QQQ.reasons[0].code, 'TA_TOO_OLD');
-  await answers({ condorCheck: { checkedAt: undefined } });
-  assert.equal(code((await cli(open, 'ready')).condor.SPY), 'NO_CHECK_TIME');
-  await answers({ clock: '10:01' });
-  snapshot = await capture(open, 'open-2', { time: open, rows: [...todays, ...later] });
-  assert.equal((await cli(open, 'open', 'condor', 'SPY', '--snapshot', snapshot)).results[0].decision, 'OPENED');
-  assert.equal((await cli(at('10:32'), 'ready')).condor.SPY.reasons[0].code, 'TA_TOO_OLD');
+  const left = async (time = open) => (await stillToOpen({ root, now: time })).map(item => `${item.strategy} ${item.symbol}`);
+  assert.deepEqual(await left(), [], 'no Research answer yet');
+  await answers();
+  const all = ['putSpread SPY', 'putSpread QQQ', 'condor SPY', 'condor QQQ'];
+  assert.deepEqual([await left(at('09:49')), await left(at('09:50')), await left(at('12:00')), await left(at('12:01'))], [[], all, all, []]);
+  assert.deepEqual(await left(at('10:05', '2027-01-01')), [], 'a holiday');
+  const snapshot = await capture(open, 'open-1', { time: open, rows: [...todays, ...later] });
+  await cli(open, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);
+  assert.deepEqual((await cli(open, 'ready')).stillToOpen.map(item => `${item.strategy} ${item.symbol}`), all.slice(1));
+  const skip = { decision: 'SKIP', reasons: [{ code: 'FED_DAY', text: 'Fed day' }] };
+  await writeDailyResult({ root, result: { schemaVersion: 1, check: 'research', date, createdAt: new Date(open).toISOString(), symbols: { SPY: skip, QQQ: skip }, putSpread: { SPY: skip, QQQ: skip } } });
+  assert.deepEqual(await left(), []);
+});
+
+test('runs that overlap open a trade once and never spend the same room twice', async () => {
+  const { root, cli, capture, answers } = await day();
+  await answers();
+  const open = at('10:05');
+  await saveEntry(root, { ...makeSpread(), id: 'old', group: 'old', date: '2026-12-29' });
+  const snapshot = await capture(open, 'open-1', { time: open, rows: [...todays, ...later] });
+  // Room for one more trade, and four runs at once.
+  const runs = await Promise.all(['condor', 'put_spread', 'condor', 'put_spread'].map(strategy => cli(open, 'open', strategy, 'SPY', '--snapshot', snapshot)));
+  assert.equal(new Set((await readTrades(root)).map(trade => trade.group)).size, 2);
+  assert.equal(new Set((await readBlocked(root)).map(trade => trade.group)).size, 1);
+  assert.equal(runs.flatMap(item => item.results).filter(item => item.reasons?.[0].code === 'ALREADY_TRADED').length, 3);
+  assert.deepEqual(await stillToOpen({ root, now: open }), [{ strategy: 'putSpread', symbol: 'QQQ' }, { strategy: 'condor', symbol: 'QQQ' }]);
 });

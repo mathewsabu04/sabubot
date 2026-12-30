@@ -431,6 +431,11 @@ Change history:
   paper and with real money. If you already made Action's 10:05 and 10:25 tasks, replace them with the
   9:50, 10:05, and 10:20 ones in section 7. TA and Action: re-read your rules files.
 
+- **2026-12-30: entries checked every 5 minutes, only from 9:50 AM to 12:00 PM** (Mathew's call). This
+  replaces the times just above. TA checks both kinds on SPY and QQQ and tells Action at once when one is
+  a go, so condors no longer wait until 10:00. Delete Action's 9:50, 10:05, and 10:20 tasks. TA and
+  Action: re-read your rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -615,13 +620,11 @@ To see today's answers at any time: `npm run ta -- show`.
 
 ### Action Agent
 
-1. Add four weekday tasks, Monday to Friday, in Eastern time:
+1. Delete its 9:50, 10:05, 10:20, and 10:25 AM tasks if you made them. TA now wakes it when a trade may
+   open. Keep one weekday task, Monday to Friday, in Eastern time:
 
    | Time (Eastern) | Message |
    | --- | --- |
-   | 9:50 AM | `Scheduled put spreads: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md for put spreads only.` |
-   | 10:05 AM | `Scheduled condors: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md for condors only.` |
-   | 10:20 AM | `Scheduled second try: do the 10:20 step in action.md. If nothing is new, send nothing.` |
    | 3:15 PM | `Scheduled close: do the 3:15 PM step in action.md. Leave put spreads open unless check says CLOSE. If no trade is open, send nothing.` |
 
 2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
