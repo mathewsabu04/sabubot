@@ -1,7 +1,8 @@
 /**
  * The 10:00 AM put credit spread answer: is this stock holding or rising? Support must hold, and
- * enough of three signals must agree: a bullish 9/20 EMA, RSI turning up from low, and a dip toward
- * the 20-day average. Uses the daily and 1-hour charts. The limits live in config/condor-ta.json.
+ * the 9 EMA must be above the 20 on the daily chart (Mathew's choice for paper trading, 2026-12-30).
+ * RSI turning up from low, a dip toward the 20-day average, and a fresh 1-hour cross are recorded.
+ * `requiredSignals` and `signalsNeeded` can make RSI and the dip count again. Uses the daily and 1-hour charts. The limits live in config/condor-ta.json.
  */
 import { emaSeries, round, rsi } from '../swing/chart-math.mjs';
 import { easternDate } from '../swing/robinhood-raw.mjs';
@@ -56,7 +57,8 @@ export function putSpreadReadings({ daily, hourly, price, settings }) {
     rsi: { hourly: round(rsiHourly, 1), hourlyLow: round(rsiLow, 1), daily: round(rsiDaily, 1) },
     support: supportState({ daily, price, settings }),
     signals: {
-      ema: emaDaily.above || (emaHourly.above && emaHourly.barsSinceCross !== null && emaHourly.barsSinceCross < settings.freshCrossBars),
+      ema: emaDaily.above,
+      emaHourlyCross: emaHourly.above && emaHourly.barsSinceCross !== null && emaHourly.barsSinceCross < settings.freshCrossBars,
       rsi: rsiLow <= settings.rsiLow && rsiHourly >= rsiLow + settings.rsiRise && rsiDaily <= settings.rsiMax,
       dipStrict: aboveAveragePct <= 0,
       dipLoose: aboveAveragePct <= settings.dipLoosePct
@@ -70,7 +72,7 @@ export function judgePutSpread(readings, settings) {
   const reasons = [];
   const dip = settings.dipRule === 'strict' ? signals.dipStrict : signals.dipLoose;
   const said = [
-    [signals.ema, '9 EMA above the 20 or just crossed above it'],
+    [signals.ema, 'the 9 EMA is above the 20 on the daily chart'],
     [signals.rsi, `1-hour RSI turned up from ${readings.rsi.hourlyLow} to ${readings.rsi.hourly}`],
     [dip, `price is ${Math.abs(readings.aboveAveragePct)}% ${readings.aboveAveragePct <= 0 ? 'below' : 'above'} its 20-day average`]
   ];
@@ -79,14 +81,14 @@ export function judgePutSpread(readings, settings) {
   if (support.tested === null) reasons.push({ code: 'NO_SUPPORT', text: 'There was no support line under the price to hold' });
   else if (!support.holds) reasons.push({ code: 'SUPPORT_BROKE', text: `Support at ${support.tested} broke: the lowest recent price is ${support.lowestClose}` });
   if (support.next === null) reasons.push({ code: 'NO_LINE', text: 'No support line below the price for the sold put to sit under' });
-  if (required.length) reasons.push({ code: 'NO_REQUIRED_SIGNAL', text: `Missing a signal that must pass: ${required.join(', ')}` });
-  if (count < settings.signalsNeeded) {
+  if (required.length) reasons.push({ code: 'NO_REQUIRED_SIGNAL', text: required.map(name => ({ ema: 'The 9 EMA is not above the 20 on the daily chart', rsi: '1-hour RSI has not turned up from low', dip: 'No dip toward the 20-day average' })[name]).join('; ') });
+  else if (count < settings.signalsNeeded) {
     const names = ['EMA', 'RSI', 'dip'].filter((_, i) => !said[i][0]);
     reasons.push({ code: 'FEW_SIGNALS', text: `${count} of 3 signals, ${settings.signalsNeeded} needed (missing: ${names.join(', ')})` });
   }
   if (reasons.length) return { decision: 'SKIP', reasons };
   return { decision: 'GO', reasons: [{ code: 'HOLDING',
-    text: `Support at ${support.tested} is holding, and ${count} of 3 signals agree: ${said.filter(([yes]) => yes).map(([, text]) => text).join('; ')}` }] };
+    text: `Support at ${support.tested} is holding; ${said.filter(([yes]) => yes).map(([, text]) => text).join('; ')}` }] };
 }
 
 /** One symbol's readings from the saved replies. Throws, saying why, when they are missing or old. */
