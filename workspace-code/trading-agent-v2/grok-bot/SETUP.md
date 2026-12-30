@@ -31,7 +31,7 @@ delete it. With Trade approvals off, nothing else stops an order it sends.
 | TA Agent | `technicals.md` | no | read tools only (`get_equity_quotes`, `get_equity_historicals`, `get_option_chains`, `get_option_instruments`, `get_option_quotes`) |
 | JEV Label (retired) | `jev.md` | no | none |
 | Action Agent | `action.md` | no | read tools only while the condors are on paper (`get_equity_quotes`, `get_equity_historicals`, `get_option_chains`, `get_option_instruments`, `get_option_quotes`) |
-| Tracker Agent | `tracker.md` | no | read tools only (positions, orders, quotes) |
+| Tracker Agent | `tracker.md` | no | read tools only (`get_equity_quotes`, `get_option_quotes`, `get_equity_historicals`) |
 | Orchestra | `orchestra.md` | no | none |
 
 Add Robinhood as a connector with the URL
@@ -416,36 +416,11 @@ this file and that it agrees with what it saved in its memory.
 
 ## 4. Schedule
 
-**The Tracker runs on a schedule (Mathew's call, 2026-12-24).** In Grok Bot, make these
-three weekday tasks for the **Tracker Agent**, in Eastern time, all with the same message:
+Every schedule is in section 7, one list per agent. The old ones are retired (2026-12-29). Delete:
 
-| Time (Eastern) | For |
-| --- | --- |
-| 9:45 AM, Monday to Friday | The open check: take profit only |
-| 12:00 PM, Monday to Friday | The close check on half days; it stops at once on any other day |
-| 3:00 PM, Monday to Friday | The close check |
-
-> Scheduled check: run `npm run swing -- check-time` first. If `due` is null, stop and send
-> nothing. Otherwise run that check from tracker.md, take profit first, and tell me what you did.
-
-The code knows the 2026 and 2027 holidays and half days. The 10 AM Research run is retired
-(2026-12-29): delete it. Research's new 8:45 AM run is in section 7.
-
-**No 2 PM news-only run is needed.** Since 2026-12-28 the Tracker asks Research for fresh news
-itself at every close check, half days included. If you added a 2:00 PM task for the Research Agent,
-you can delete it.
-
-To run the chain by hand (the Mac must be awake until you move the agents to the cloud,
-section 6):
-
-| Agent | Message to send | When it makes sense |
-| --- | --- | --- |
-| Tracker Agent | `Close check: capture a Robinhood snapshot, run exit-check, take profit first, then the health checks, and tell me.` | Any time the market is open, if you want a check outside the schedule |
-| Tracker Agent | `Run the weekly journal with a snapshot that has history; send Mathew the summary.` | Friday, after the close check |
-
-Trading Action never runs on a schedule. It acts only on proposals from Trading
-Analysis, closes and take-profit messages from the Tracker Agent, and your `place <TICKER>` and
-`close <TICKER>` messages.
+- **Research Agent:** the 10 AM run, and a 2 PM news-only run if you made one.
+- **Tracker Agent:** the 9:45 AM, 12:00 PM, and 3:00 PM checks, and the Friday journal if you
+  scheduled it.
 
 ## 5. Jev key
 
@@ -631,3 +606,26 @@ To see today's answers at any time: `npm run ta -- show`.
    that breaks its rules still can't trade without you.
 
 To see the paper results at any time: `npm run condor -- results`.
+
+### Tracker Agent (paper only)
+
+1. Delete its 9:45 AM, 12:00 PM, and 3:00 PM tasks from the old strategy.
+2. Start a **new, empty chat** for it if you can. A bot rereads its chat on every run, so a long one
+   uses much more of your Grok plan at 65 runs a day. (Users report this; it isn't in Grok's docs.)
+3. Add one weekday task, Monday to Friday, **every 5 minutes from 9:55 AM to 3:45 PM Eastern**, with
+   this message:
+
+   > Scheduled condor check: do "Every scheduled run" in tracker.md. If start says STOP, end the run
+   > and send nothing.
+
+   It runs past 3:15 PM so that a late or skipped run still closes the trades.
+4. On the first day, tell it your Grok usage number before the first check and after the last one,
+   such as `usage 37`. Its report at the end of the day then shows what the day used.
+
+**How often it checks.** Grok starts a schedule at most every 5 minutes, and a busy Grok can start
+it late or skip it. When a condor gets close to its loss exit, one run keeps checking about every
+minute, up to four times (`closeWatchChecksPerRun` in `config/condor-tracker.json`). To check about
+every minute all day, set `checksPerRun` to 4. That uses far more of your plan, and is worth trying
+only if the 1-minute timing test works.
+
+To see how the checks are really running: `npm run condor-tracker -- report`.

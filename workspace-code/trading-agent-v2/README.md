@@ -46,6 +46,14 @@ thin findings are refused, not read as calm. A later run can turn GO into SKIP, 
 `results`. Trades are saved in `state/condor/<date>/trades/`, and Action's rules are in
 `grok-bot/action.md`. No order is sent to Robinhood.
 
+**The Tracker's price checks** use `npm run condor-tracker`: `start` (what this run must fetch),
+`check <capture-id>` (which trades to close, and whether to look again), `usage <number>`, and
+`report`. `src/condor/price-check.mjs` checks one trade and knows nothing about files or schedules,
+so an always-on server could call it too. It uses Action's `exitSignal`, so both agents share one
+exit rule. `src/condor/tracker.mjs` keeps the records in `state/condor/<date>/tracker/`: `runs.jsonl`
+and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written once), and
+`report.json`. Settings are in `config/condor-tracker.json`, and the agent's rules in `grok-bot/tracker.md`.
+
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
 SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`).
@@ -428,7 +436,7 @@ place orders.
    the midpoint. `record-order` replaces the unfilled close order and keeps the
    earlier ones under `previous`.
 
-4. **Tracker (exit monitor).** Twice each market day, at 9:45 AM Eastern (take profit only)
+4. **Tracker (exit monitor; retired 2026-12-29, now the price checks above).** Twice each market day, at 9:45 AM Eastern (take profit only)
    and an hour before the close (3:00 PM, or 12:00 PM on a half day), the Tracker
    Agent (`grok-bot/tracker.md`) captures a snapshot with positions, orders (with
    net fill prices), stock quotes, and option quotes for both legs of each open
