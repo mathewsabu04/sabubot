@@ -38,6 +38,9 @@ a SKIP on any of these: a Fed, inflation, or jobs day; a half day; major news or
 mood that is strongly one-sided, up or down; or a move of 1% or more before the open. Missing or
 thin findings are refused, not read as calm. A later run can turn GO into SKIP, never the reverse.
 
+**The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
+`calm <capture-id>` (9:45 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
+
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
 SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`).
