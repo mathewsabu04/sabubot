@@ -417,6 +417,14 @@ Change history:
   are listed but never skip it. Research may now decide until 10:00 AM. Research: re-read
   `research.md`.
 
+- **2026-12-30: Action Agent trades two strategies on paper** (Mathew's call). New: put credit
+  spreads on SPY and QQQ, about 2 weeks out, under 20 delta and below support, closed at 50% profit,
+  at a loss of twice the credit, or the day before they expire. At most three are open at once.
+  Condors now open after 10:00 AM, outside the expected move, with a 25% and a 50% profit copy. The
+  25 delta condor is gone, because its strikes sit inside the expected move. One limit of $600 a week
+  covers both and replaces $600 a day. Trades it stops are saved, and the Tracker follows them.
+  Action: re-read `action.md`.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -600,16 +608,17 @@ To see today's answers at any time: `npm run ta -- show`.
 
 ### Action Agent (paper only)
 
-1. Add two weekday tasks, Monday to Friday, in Eastern time:
+1. Add three weekday tasks, Monday to Friday, in Eastern time:
 
    | Time (Eastern) | Message |
    | --- | --- |
-   | 9:50 AM | `Scheduled condor open: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md.` |
-   | 3:15 PM | `Scheduled condor close: do the 3:15 PM closing step in action.md. If no trade is open, send nothing.` |
+   | 10:05 AM | `Scheduled open: run npm run condor -- ready. If the market is closed today, stop and send nothing. Otherwise do the opening steps in action.md.` |
+   | 10:25 AM | `Scheduled second try: do the 10:25 step in action.md. If nothing is new, send nothing.` |
+   | 3:15 PM | `Scheduled close: do the 3:15 PM step in action.md. Leave put spreads open unless check says CLOSE. If no trade is open, send nothing.` |
 
 2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
    option orders automatically. Paper trades don't need them.
-3. Suggested: turn Robinhood's **Trade approvals** back on while the condors are on paper. Then a bot
+3. Suggested: turn Robinhood's **Trade approvals** back on while the trades are on paper. Then a bot
    that breaks its rules still can't trade without you.
 
 To see the paper results at any time: `npm run condor -- results`.

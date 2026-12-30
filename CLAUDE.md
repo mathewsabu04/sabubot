@@ -36,7 +36,7 @@ cross-linked knowledge and is read in Obsidian.
 before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), once for same-day
 condors and, since 2026-12-30, once for put credit spreads about 2 weeks out, and the Analysis
 and Jev Label agents are retired. Action opens and closes
-paper condors only and places no orders. Notes in this file about Jev's picks, automatic buying,
+paper condors and paper put credit spreads only and places no orders. Notes in this file about Jev's picks, automatic buying,
 and selling rules describe the old system, saved in
 the branch `saved/spreads-with-analysis-and-jev-2026-12-29`. The guardrail above still holds.
 
