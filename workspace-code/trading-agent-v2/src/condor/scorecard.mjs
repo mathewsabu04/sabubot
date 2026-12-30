@@ -1,0 +1,52 @@
+/**
+ * How the paper trades have done, by strategy and by the TA signals each one was opened on. Trades
+ * the weekly limit or the put spread cap blocked are scored the same way, but always kept apart.
+ */
+const round = value => Number(value.toFixed(2));
+const money = value => `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`;
+
+// Under this many finished trades, a difference between groups is most likely luck.
+export const ENOUGH = 20;
+
+function score(trades) {
+  const done = trades.filter(trade => trade.exit);
+  const profits = done.map(trade => trade.exit.profit);
+  const total = round(profits.reduce((sum, value) => sum + value, 0));
+  const reasons = {};
+  for (const trade of done) for (const { code } of trade.exit.reasons ?? []) reasons[code] = (reasons[code] ?? 0) + 1;
+  return { finished: done.length, open: trades.length - done.length, wins: profits.filter(value => value > 0).length,
+    total, average: done.length ? round(total / done.length) : null, exits: reasons };
+}
+
+const groupBy = (trades, keyOf) => {
+  const groups = new Map();
+  for (const trade of trades) groups.set(keyOf(trade), [...(groups.get(keyOf(trade)) ?? []), trade]);
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
+};
+const nameOf = trade => (trade.variant && trade.variant !== 'main' ? `${trade.strategy} ${trade.variant}` : trade.strategy);
+
+/** Yes/no and word signals only. A number, such as an RSI reading, differs on every trade, so it can't be a group. */
+function bySignal(trades) {
+  const names = [...new Set(trades.flatMap(trade => Object.keys(trade.signals ?? {})))].sort();
+  return Object.fromEntries(names.map(name => {
+    const usable = trades.filter(trade => ['boolean', 'string'].includes(typeof trade.signals?.[name]));
+    return [name, Object.fromEntries(groupBy(usable, trade => String(trade.signals[name])).map(([value, list]) => [value, score(list)]))];
+  }).filter(([, values]) => Object.keys(values).length));
+}
+
+export function buildScorecard(trades) {
+  const section = list => Object.fromEntries(groupBy(list, nameOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group) }]));
+  const taken = section(trades.filter(trade => !trade.blocked));
+  const blocked = section(trades.filter(trade => trade.blocked));
+  const line = (name, item) => `${name}: ${item.finished} finished, ${item.wins} won, ${money(item.total)} in total${item.finished < ENOUGH ? ' (too few to judge)' : ''}.`;
+  return {
+    taken, blocked,
+    lines: [
+      ...Object.entries(taken).map(([name, item]) => line(name, item)),
+      ...Object.entries(blocked).map(([name, item]) => line(`${name}, blocked by a limit`, item)),
+      ...Object.entries(taken).flatMap(([name, item]) => Object.entries(item.signals).flatMap(([signal, values]) =>
+        Object.entries(values).filter(([, value]) => value.finished >= ENOUGH).map(([value, result]) =>
+          `${name} when ${signal} was ${value}: ${result.finished} finished, ${result.wins} won, ${money(result.average)} each on average.`)))
+    ]
+  };
+}
