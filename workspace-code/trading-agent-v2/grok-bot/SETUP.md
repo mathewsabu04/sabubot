@@ -410,6 +410,13 @@ Change history:
   changes them. The daily loss limit is $600; the weekly one is empty until he sets it. Action:
   re-read `action.md`.
 
+- **2026-12-30: Research answers for two strategies** (Mathew's call): same-day iron condors, and
+  put credit spreads about 2 weeks out, on SPY and QQQ. Both skip on Fed, inflation, and jobs days
+  and on major news. Condors also skip a strong mood or a 1% early move either way, and half days.
+  Put spreads skip only a strongly down mood or a 1% early drop. Events later in a put spread's life
+  are listed but never skip it. Research may now decide until 10:00 AM. Research: re-read
+  `research.md`.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -552,7 +559,7 @@ Grok's docs: [computer and apps](https://docs.grok.com/grok-bot/computer-and-app
 [secrets](https://docs.grok.com/grok-bot/vault),
 [files](https://docs.grok.com/grok-bot/files-and-results).
 
-## 7. The daily iron condor
+## 7. The paper iron condors and put credit spreads
 
 Every agent writes its answer for the day in `state/condor/<date>/`, and Trading Action reads them.
 A missing, old, or damaged answer counts as skip.
@@ -566,7 +573,7 @@ and the copy your agents run from is updated.
 2. Add a weekday task for **8:45 AM Eastern**, Monday to Friday, with this message:
 
    > Pre-market check: re-read grok-bot/research.md, then do the steps for this morning and send me
-   > the answer for SPY and QQQ.
+   > the answers for SPY and QQQ.
 
 3. Delete **Analysis Agent** and **JEV Label**. If you'd rather keep them, tell each one to re-read
    its rules file, which now says it is retired.
@@ -574,7 +581,7 @@ and the copy your agents run from is updated.
 To see Research's answer for today at any time: `npm run premarket -- show`.
 
 **What makes it skip** is in `config/premarket.json`: the kinds of news (`skipKinds`) and the early
-move (`maxPremarketMovePct`). The 1% line is a starting guess to test on paper. The Fed's dates for
+move (`maxPremarketMovePct`). `upcomingDays` is how far ahead it lists events. The 1% line is a starting guess to test on paper. The Fed's dates for
 its meeting minutes are expected dates, because it doesn't publish them ahead. Each December, add
 the next year's dates from the links beside each entry.
 
@@ -585,7 +592,7 @@ Add two weekday tasks, Monday to Friday, in Eastern time:
 | Time (Eastern) | Message |
 | --- | --- |
 | 9:00 AM | `Scheduled levels check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:00 AM levels check in technicals.md.` |
-| 9:45 AM | `Scheduled calm check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 9:45 AM calm check in technicals.md.` |
+| 10:00 AM | `Scheduled 10 AM check: run npm run ta -- day first. If marketDay is false, stop and send nothing. Otherwise do the 10:00 AM check in technicals.md.` |
 
 The old **Tracker Agent** also has a 9:45 AM task (section 4). Delete that one.
 
