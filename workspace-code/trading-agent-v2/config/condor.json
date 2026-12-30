@@ -1,0 +1,19 @@
+{
+  "mode": "paper",
+  "symbols": ["SPY", "QQQ"],
+  "contracts": 1,
+  "width": 3,
+  "variants": [
+    { "id": "d10", "targetDelta": 0.10, "deltaTolerance": 0.05, "stopMultiple": 3 },
+    { "id": "d25", "targetDelta": 0.25, "deltaTolerance": 0.05, "stopMultiple": 2 }
+  ],
+  "takeProfitFraction": 0.5,
+  "entryWindow": { "from": "09:45", "to": "10:30" },
+  "timeExitMinutesBeforeClose": 45,
+  "minCredit": 0.20,
+  "maxBidAskCost": 0.10,
+  "maxQuoteAgeMinutes": 5,
+  "feePerContract": 0.04,
+  "dailyLossLimit": 600,
+  "weeklyLossLimit": null
+}
