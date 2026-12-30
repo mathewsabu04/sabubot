@@ -618,21 +618,23 @@ To see the paper results at any time: `npm run condor -- results`.
 
 1. Delete its 9:45 AM, 12:00 PM, and 3:00 PM tasks from the old strategy.
 2. Start a **new, empty chat** for it if you can. A bot rereads its chat on every run, so a long one
-   uses much more of your Grok plan at 65 runs a day. (Users report this; it isn't in Grok's docs.)
-3. Add one weekday task, Monday to Friday, **every 5 minutes from 9:55 AM to 3:45 PM Eastern**, with
+   uses much more of your Grok plan at about 70 runs a day. (Users report this; it isn't in Grok's docs.)
+3. Add one weekday task, Monday to Friday, **every 5 minutes from 9:45 AM to 3:45 PM Eastern**, with
    this message:
 
-   > Scheduled condor check: do "Every scheduled run" in tracker.md. If start says STOP, end the run
+   > Scheduled trade check: do "Every scheduled run" in tracker.md. If start says STOP, end the run
    > and send nothing.
 
-   It runs past 3:15 PM so that a late or skipped run still closes the trades.
+   It starts before new trades open because put credit spreads stay open overnight. It runs past
+   3:15 PM so that a late or skipped run still closes what has to close, and to send the day's report.
 4. On the first day, tell it your Grok usage number before the first check and after the last one,
    such as `usage 37`. Its report at the end of the day then shows what the day used.
 
 **How often it checks.** Grok starts a schedule at most every 5 minutes, and a busy Grok can start
-it late or skip it. When a condor gets close to its loss exit, one run keeps checking about every
+it late or skip it. When a trade gets close to its loss exit, one run keeps checking about every
 minute, up to four times (`closeWatchChecksPerRun` in `config/condor-tracker.json`). To check about
 every minute all day, set `checksPerRun` to 4. That uses far more of your plan, and is worth trying
 only if the 1-minute timing test works.
 
-To see how the checks are really running: `npm run condor-tracker -- report`.
+To see how the checks are really running: `npm run condor-tracker -- report`. To see results by
+strategy and by TA signal, with blocked trades apart: `npm run condor-tracker -- scorecard`.

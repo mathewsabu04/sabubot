@@ -58,12 +58,12 @@ thin findings are refused, not read as calm. A later run can turn GO into SKIP, 
 `grok-bot/action.md`. No order is sent to Robinhood.
 
 **The Tracker's price checks** use `npm run condor-tracker`: `start` (what this run must fetch),
-`check <capture-id>` (which trades to close, and whether to look again), `usage <number>`, and
-`report`. `src/condor/price-check.mjs` checks one trade and knows nothing about files or schedules,
+`check <capture-id>` (which trades to close, and whether to look again), `usage <number>`,
+`report` (the day), and `scorecard` (results by strategy and TA signal, blocked trades apart). It
+watches the day's condors, and put credit spreads until they close. `src/condor/price-check.mjs` checks one trade and knows nothing about files or schedules,
 so an always-on server could call it too. It uses Action's `exitSignal`, so both agents share one
 exit rule. `src/condor/tracker.mjs` keeps the records in `state/condor/<date>/tracker/`: `runs.jsonl`
-and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written once), and
-`report.json`. Settings are in `config/condor-tracker.json`, and the agent's rules in `grok-bot/tracker.md`.
+and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written once, in the folder of the day the trade opened), and `report.json`. Settings are in `config/condor-tracker.json`, and the agent's rules in `grok-bot/tracker.md`.
 
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
