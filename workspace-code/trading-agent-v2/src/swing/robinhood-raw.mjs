@@ -158,6 +158,8 @@ export function records(value) {
     if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
       for (const key of ['results', 'chains', 'instruments', 'quotes', 'historicals', 'positions', 'orders', 'items']) {
         if (Array.isArray(inner[key])) return inner[key];
+        // Robinhood's schemas allow null for an empty list. A reply without the list at all is not empty.
+        if (inner[key] === null) return [];
       }
     }
     return [value];
@@ -494,6 +496,9 @@ function ordersOf(files, instruments) {
         legs: legs.map(({ contract, side, positionEffect }) => ({ contract, side, positionEffect })),
         ...(direction ? { direction } : {}),
         ...(blank(item.created_at) ? {} : { createdAt: String(item.created_at) }),
+        ...(blank(item.type) ? {} : { type: String(item.type).toLowerCase() }),
+        ...(blank(item.price) ? {} : { limitPrice: num(item.price, `order ${id} price`, name) }),
+        ...(blank(item.quantity) ? {} : { quantity: num(item.quantity, `order ${id} quantity`, name) }),
         status: String(item.state ?? item.status ?? ''), filledPrice, filledQuantity });
     }
   }

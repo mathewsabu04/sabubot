@@ -8,7 +8,7 @@
   "maxQuoteAgeMinutes": 5,
   "feePerContract": 0.04,
   "weeklyLossLimit": 600,
-  "real": { "weeklyLossLimit": 600 },
+  "real": { "weeklyLossLimit": 600, "openApproval": "auto", "closeApproval": "auto" },
   "condor": {
     "realMoney": false,
     "realVariant": "d10-tp50",

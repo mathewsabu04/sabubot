@@ -89,8 +89,8 @@ test('builds the snapshot from raw Robinhood replies without retyping a number',
   assert.deepEqual(snapshot.positions, [{ contract: C100, quantity: 1 }, { contract: C105, quantity: -1 }]);
   const spreadLegs = [{ contract: C100, side: 'buy', positionEffect: 'open' }, { contract: C105, side: 'sell', positionEffect: 'open' }];
   assert.deepEqual(snapshot.orders, [
-    { id: 'ord-1', underlying: 'XYZ', legs: [{ contract: C100, side: 'buy', positionEffect: 'open' }], status: 'filled', filledPrice: 2.03, filledQuantity: 1 },
-    { id: 'ord-2', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'filled', filledPrice: 2.05, filledQuantity: 1 },
+    { id: 'ord-1', underlying: 'XYZ', legs: [{ contract: C100, side: 'buy', positionEffect: 'open' }], type: 'limit', status: 'filled', filledPrice: 2.03, filledQuantity: 1 },
+    { id: 'ord-2', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', type: 'limit', status: 'filled', filledPrice: 2.05, filledQuantity: 1 },
     { id: 'ord-3', underlying: 'XYZ', legs: spreadLegs, direction: 'debit', status: 'cancelled', filledPrice: null, filledQuantity: 0 }
   ]);
   assert.match(snapshot.warnings.join('\n'), /XYZ270106C00110000: Robinhood returned no bid or ask/);
