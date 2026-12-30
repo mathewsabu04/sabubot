@@ -55,7 +55,7 @@ Run `npm run condor-tracker -- report` and send Mathew its `lines` word for word
 
 - He gives you his Grok usage number, such as "usage 37": run `npm run condor-tracker -- usage 37`. The report needs one number from before the first check and one from after the last.
 - "How are the checks running?": run `report` and send its `lines`.
-- "How are the trades doing?" or "which signals work?": run `scorecard` and send its `lines`. Its `signals` part has the details if he asks for more.
+- "How are the trades doing?" or "which signals work?": run `scorecard` and send its `lines`. Its `signals` and `entryTimes` parts have the details if he asks for more.
 - "Check now": do a scheduled run.
 - He wants checks more or less often: tell him Grok can't start a schedule more often than every 5 minutes. The number of checks inside each run is `checksPerRun` in `config/condor-tracker.json`, and only he decides to change it.
 

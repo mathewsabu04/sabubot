@@ -2,6 +2,8 @@
  * How the trades have done, by strategy and by the TA signals each one was opened on. Trades
  * the weekly limit or the put spread cap blocked are scored the same way, but always kept apart, and so are real-money trades.
  */
+import { easternClock } from '../swing/robinhood-raw.mjs';
+
 const round = value => Number(value.toFixed(2));
 const money = value => `${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`;
 
@@ -34,8 +36,16 @@ function bySignal(trades) {
   }).filter(([, values]) => Object.keys(values).length));
 }
 
+/** By when it opened, Eastern. Trades can open all morning, and later may do better or worse than early. */
+function entryTime({ openedAt }) {
+  const { minutes } = easternClock(Date.parse(openedAt));
+  return minutes < 600 ? 'before 10:00' : minutes < 660 ? '10:00 to 11:00' : '11:00 or later';
+}
+const byEntryTime = trades => Object.fromEntries(['before 10:00', '10:00 to 11:00', '11:00 or later']
+  .map(name => [name, trades.filter(trade => entryTime(trade) === name)]).filter(([, list]) => list.length).map(([name, list]) => [name, score(list)]));
+
 export function buildScorecard(trades) {
-  const section = list => Object.fromEntries(groupBy(list, nameOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group) }]));
+  const section = list => Object.fromEntries(groupBy(list, nameOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group), entryTimes: byEntryTime(group) }]));
   const real = section(trades.filter(trade => trade.real));
   const taken = section(trades.filter(trade => !trade.blocked && !trade.real));
   const blocked = section(trades.filter(trade => trade.blocked));
@@ -48,7 +58,9 @@ export function buildScorecard(trades) {
       ...Object.entries(blocked).map(([name, item]) => line(`${name}, blocked by a limit`, item)),
       ...Object.entries(taken).flatMap(([name, item]) => Object.entries(item.signals).flatMap(([signal, values]) =>
         Object.entries(values).filter(([, value]) => value.finished >= ENOUGH).map(([value, result]) =>
-          `${name} when ${signal} was ${value}: ${result.finished} finished, ${result.wins} won, ${money(result.average)} each on average.`)))
+          `${name} when ${signal} was ${value}: ${result.finished} finished, ${result.wins} won, ${money(result.average)} each on average.`))),
+      ...Object.entries(taken).flatMap(([name, item]) => Object.entries(item.entryTimes).filter(([, value]) => value.finished >= ENOUGH).map(([time, result]) =>
+        `${name} opened ${time} ET: ${result.finished} finished, ${result.wins} won, ${money(result.average)} each on average.`))
     ]
   };
 }
