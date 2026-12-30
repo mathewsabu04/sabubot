@@ -19,7 +19,8 @@ in the run folders. The agents run through the Claude Code skills or
 the Grok Bot agents in `grok-bot/`.
 
 > **Changing to daily iron condors (Mathew's call, 2026-12-29).** Research now runs before the open
-> and answers trade or skip for SPY and QQQ (next section). Analysis and Jev Label are retired. The
+> and answers trade or skip for SPY and QQQ (next section). On 2026-12-30 he added put credit spreads,
+> about 2 weeks out, beside the condors, so each symbol now gets two answers. Analysis and Jev Label are retired. The
 > sections on the old Research collection, Analysis, and the options swing workflow describe the
 > old debit-spread system. Its code is still here because the Tracker and Action code uses parts of
 > it, and a full copy is in the branch `saved/spreads-with-analysis-and-jev-2026-12-29`.
@@ -33,13 +34,23 @@ npm run premarket -- show     # today's saved answer
 ```
 
 The Research Agent (`grok-bot/research.md`) reads the news and the mood and writes `findings.json`.
-Code makes the decision (`src/condor/premarket.mjs`), from 8:30 to 9:45 AM Eastern only. A symbol is
-a SKIP on any of these: a Fed, inflation, or jobs day; a half day; major news or a major event; a
-mood that is strongly one-sided, up or down; or a move of 1% or more before the open. Missing or
+Code makes the decision (`src/condor/premarket.mjs`), from 8:30 to 10:00 AM Eastern only. Each symbol
+gets one answer per strategy:
+
+| Skips on | Iron condor | Put credit spread |
+| --- | --- | --- |
+| A Fed, inflation, or jobs report that day | yes | yes |
+| Major news or a major event | yes | yes |
+| Strongly down mood, or down 1% or more before the open | yes | yes |
+| Strongly up mood, or up 1% or more before the open | yes | no |
+| Half day | yes | no |
+
+`upcoming` lists the saved events of the next 21 days, as information: a put spread nearly always
+spans one, so they never skip it. Missing or
 thin findings are refused, not read as calm. A later run can turn GO into SKIP, never the reverse.
 
 **The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
-`calm <capture-id>` (9:45 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
+`calm <capture-id>` (10:00 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
 
 **The paper condors** use `npm run condor`, from the Action pull request: `ready`,
 `snapshot <capture-id>`, `open <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
@@ -56,7 +67,8 @@ and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written 
 
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
-SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`).
+SPY and QQQ, `decision` (`GO` or `SKIP`) and `reasons` (`code` and `text`). `symbols` is the condor's
+answer and `putSpread` the put spread's; read them with `answerFor(result, strategy, symbol)`.
 `src/condor/daily-result.mjs` writes and reads them, and a missing, old, or damaged file reads as SKIP.
 
 ## Setup

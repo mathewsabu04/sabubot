@@ -3,17 +3,28 @@
   "symbols": ["SPY", "QQQ"],
   "contracts": 1,
   "width": 3,
-  "variants": [
-    { "id": "d10", "targetDelta": 0.10, "deltaTolerance": 0.05, "stopMultiple": 3 },
-    { "id": "d25", "targetDelta": 0.25, "deltaTolerance": 0.05, "stopMultiple": 2 }
-  ],
-  "takeProfitFraction": 0.5,
-  "entryWindow": { "from": "09:45", "to": "10:30" },
+  "entryWindow": { "from": "10:00", "to": "10:45" },
   "timeExitMinutesBeforeClose": 45,
-  "minCredit": 0.20,
   "maxBidAskCost": 0.10,
   "maxQuoteAgeMinutes": 5,
   "feePerContract": 0.04,
-  "dailyLossLimit": 600,
-  "weeklyLossLimit": null
+  "weeklyLossLimit": 600,
+  "condor": {
+    "minCredit": 0.20,
+    "variants": [
+      { "id": "d10-tp25", "targetDelta": 0.10, "deltaTolerance": 0.05, "takeProfitFraction": 0.25, "stopMultiple": 3 },
+      { "id": "d10-tp50", "targetDelta": 0.10, "deltaTolerance": 0.05, "takeProfitFraction": 0.5, "stopMultiple": 3 }
+    ]
+  },
+  "putSpread": {
+    "minDays": 10,
+    "targetDays": 14,
+    "maxDays": 21,
+    "maxDelta": 0.20,
+    "minCreditToRisk": 0.10,
+    "maxOpen": 3,
+    "variants": [
+      { "id": "main", "takeProfitFraction": 0.5, "stopMultiple": 3 }
+    ]
+  }
 }

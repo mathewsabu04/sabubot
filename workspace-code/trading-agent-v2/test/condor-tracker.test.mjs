@@ -20,14 +20,14 @@ const leg = (type, strike) => ({ strike, instrumentId: `SPY-${type}-${strike}`, 
 
 // The plan's example: collects $40, takes profit at $20, stops at $120.
 const trade = (changes = {}) => ({ schemaVersion: 1, paper: true, id: `${date}-SPY-condor-d10-tp50`, date, expiration: date, symbol: 'SPY',
-  strategy: 'condor', variant: 'd10-tp50', closeBy: new Date(at('15:15')).toISOString(), signals: {},
+  strategy: 'condor', variant: 'd10-tp50', closeBy: new Date(at('15:15')).toISOString(), signals: {}, group: `${date}-SPY-condor`, blocked: false, blockedBy: null,
   openedAt: new Date(at('09:50')).toISOString(), support: 595, resistance: 605, quantity: 1, width: 3, credit: 0.4, takeProfit: 0.2, stop: 1.2,
   legs: { shortPut: leg('P', 594), longPut: leg('P', 591), shortCall: leg('C', 606), longCall: leg('C', 609) },
   fees: { open: 0.16, close: 0.16 }, ...changes });
 // A put spread that expires January 8: collects $40 on the same put strikes, and must close by 3:15 PM on January 7.
 const spread = (changes = {}) => trade({ id: `${date}-SPY-put_spread`, strategy: 'put_spread', variant: 'main', expiration: '2027-01-08',
   closeBy: new Date(at('15:15', '2027-01-07')).toISOString(), resistance: null, fees: { open: 0.08, close: 0.08 },
-  legs: { shortPut: { ...leg('P', 594), contract: 'SPY270108P00594000' }, longPut: { ...leg('P', 591), contract: 'SPY270108P00591000' } }, ...changes });
+  legs: { shortPut: { ...leg('P', 594), instrumentId: 'SPY-P-594-JAN', contract: 'SPY270108P00594000' }, longPut: { ...leg('P', 591), instrumentId: 'SPY-P-591-JAN', contract: 'SPY270108P00591000' } }, ...changes });
 
 async function day(trades = [trade()]) {
   const root = await mkdtemp(join(tmpdir(), 'condor-tracker-'));
