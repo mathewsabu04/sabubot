@@ -79,7 +79,7 @@ have their own $600 weekly limit (`real.weeklyLossLimit`), counted from real fil
 watches the day's condors, and put credit spreads until they close. `src/condor/price-check.mjs` checks one trade and knows nothing about files or schedules,
 so an always-on server could call it too. It uses Action's `exitSignal`, so both agents share one
 exit rule. `src/condor/tracker.mjs` keeps the records in `state/condor/<date>/tracker/`: `runs.jsonl`
-and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written once, in the folder of the day the trade opened), and `report.json`. Settings are in `config/condor-tracker.json`, and the agent's rules in `grok-bot/tracker.md`.
+and `checks.jsonl` (when each one really ran), `exits/<trade-id>.json` (written once, in the folder of the day the trade opened), and `report.json`. For real trades, `src/condor/real-check.mjs` compares Robinhood's positions with the records and words the alerts; `alerts.jsonl` keeps when each was given. Settings are in `config/condor-tracker.json`, and the agent's rules in `grok-bot/tracker.md`.
 
 **The daily result.** Each check writes `state/condor/<Eastern date>/<check>.json`, where `<check>`
 is `research`, `levels`, or `calm`. All hold `schemaVersion`, `check`, `date`, `createdAt`, and, for
