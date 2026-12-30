@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson, writeJsonAtomic } from '../storage/json-files.mjs';
-import { readTrades } from '../condor/action-trades.mjs';
+import { readBlocked, readTrades } from '../condor/action-trades.mjs';
 import { occSymbol, optionRoot } from './snapshot.mjs';
 
 export const RAW_DIR = 'outputs/robinhood-raw';
@@ -530,7 +530,7 @@ export function buildSnapshotFromRaw({ files, captureId, capturedAt, hints = new
   };
 }
 
-/** Instrument IDs from saved proposals and paper condors, mapped to their contracts. */
+/** Instrument IDs from saved proposals and paper trades, mapped to their contracts. */
 async function proposalHints(root) {
   const dir = join(root, 'state/swing-paper');
   const hints = new Map();
@@ -549,7 +549,7 @@ async function proposalHints(root) {
       if (leg?.instrumentId && fields) hints.set(String(leg.instrumentId), fields);
     }
   }
-  for (const { legs } of await readTrades(root)) {
+  for (const { legs } of [...await readTrades(root), ...await readBlocked(root)]) {
     for (const leg of Object.values(legs)) if (leg.instrumentId) hints.set(String(leg.instrumentId), parseOcc(leg.contract));
   }
   return hints;
