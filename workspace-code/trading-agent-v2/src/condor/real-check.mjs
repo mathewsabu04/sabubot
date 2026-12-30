@@ -96,7 +96,7 @@ export function closeAlert({ trade, reason, natural, minutesWaiting = 0, expires
   const state = order?.orderId && !/cancel|reject|fail|expire/i.test(order.status ?? '')
     ? `A close order is in at ${money(Number(order.price))} and is not recorded as filled.`
     : 'No close order is in at Robinhood yet.';
-  return `REAL MONEY: ${trade.id} ${WHY[reason]} ${minutesWaiting} minutes ago and is STILL OPEN. ${cost} ${state} I told Trading Action again. Check its chat.`
+  return `REAL MONEY: ${trade.id} ${WHY[reason]} ${minutesWaiting} minutes ago and is STILL OPEN. ${cost} ${state} I told Trading Action again. Check its chat: it may be waiting for your answer.`
     + (expiresToday ? ' It expires today, and Robinhood may start closing it on its own 30 minutes before the market closes.' : '')
     // Two closes at once could leave a new position behind.
     + (checkTheApp ? ' Open the Robinhood app now. If you close it yourself, first cancel any close order that is waiting there.' : '');
