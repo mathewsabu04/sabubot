@@ -208,7 +208,7 @@ test('9:00 levels then the 10:00 check: both answers are written with what Actio
   assert.ok(put.support < 600);
   assert.deepEqual(Object.keys(put.signals).sort(), ['dipLoose', 'dipStrict', 'ema', 'emaHourlyCross', 'rsi']);
   assert.match((await ta('10:05', 'calm', 'ten-1')).error, /stands for the day/);
-  assert.match((await ta('10:05', 'levels', 'levels-1')).error, /stands for the day/);
+  assert.match((await ta('10:05', 'levels', 'levels-1')).error, /already used the levels/);
 });
 
 test('bad data never gives GO, one answer never blocks the other, and answers already given stay', async () => {
@@ -238,11 +238,40 @@ test('bad data never gives GO, one answer never blocks the other, and answers al
   assert.deepEqual(ten.putSpread.SPY, kept);
 
   await rm(dailyPath(root, DAY, 'calm'));
-  assert.match((await ta('09:59', 'calm', 'good')).error, /runs from 10:00 to 10:30/);
-  assert.match((await ta('10:30', 'calm', 'good')).error, /runs from 10:00 to 10:30/);
+  assert.match((await ta('09:44', 'calm', 'good')).error, /run from 09:45 to 10:30/);
+  assert.match((await ta('10:30', 'calm', 'good')).error, /run from 09:45 to 10:30/);
   await ta('10:01', 'calm', 'no-daily');
   const failed = await readDailyResult({ root, check: 'calm', now: at('10:02') });
   assert.deepEqual(codes(answerFor(failed, 'putSpread', 'QQQ')), ['DATA_MISSING']);
+});
+
+test('at 9:45 put spreads get their answer and a condor only an early look; 10:00 decides the condor', async () => {
+  const { root, save, ta } = await project();
+  await save('levels', { time: '09:00' });
+  await ta('09:01', 'levels', 'levels');
+  await save('early', { time: '09:45', today: CALM.slice(0, 3) });
+  const early = await ta('09:46', 'calm', 'early');
+  assert.equal(early.error, undefined);
+  assert.equal(early.putSpread.SPY.checked, true);
+  const minute = text => text.slice(0, 16);
+  assert.equal(minute(early.putSpread.SPY.checkedAt), minute(iso(at('09:46'))));
+  assert.deepEqual([early.condor.SPY.decision, early.condor.SPY.earlyDecision, ...codes(early.condor.SPY)], ['SKIP', 'GO', 'EARLY_LOOK'], early.lines.join(' '));
+  assert.match(early.next, /10:00 check/);
+  assert.match((await ta('09:50', 'calm', 'early')).error, /9:45 check is done/);
+
+  // The 9:45 prices can't decide a condor at 10:00, and a failed recheck keeps the put spread's older answer and time.
+  const reused = await ta('10:01', 'calm', 'early');
+  assert.deepEqual(codes(reused.condor.SPY), ['DATA_MISSING']);
+  assert.deepEqual(reused.putSpread.SPY, early.putSpread.SPY);
+  assert.match(reused.next, /before 10:30/);
+
+  await save('ten', { time: '10:00', today: CALM });
+  const ten = await ta('10:02', 'calm', 'ten');
+  assert.equal(ten.condor.SPY.decision, 'GO');
+  assert.equal(ten.condor.SPY.earlyDecision, undefined);
+  assert.deepEqual([ten.condor.SPY, ten.putSpread.SPY].map(answer => minute(answer.checkedAt)), Array(2).fill(minute(iso(at('10:02')))));
+  assert.equal(answerFor(await readDailyResult({ root, check: 'calm', now: at('10:03') }), 'condor', 'QQQ').decision, 'GO');
+  assert.match((await ta('10:05', 'calm', 'ten')).error, /stands for the day/);
 });
 
 test('a sharp open skips the condor with the reasons, and a price past every line has no level', async () => {
