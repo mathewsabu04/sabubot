@@ -17,7 +17,7 @@
  * price it filled.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { RAW_DIR, easternDate, marketOpenAt } from '../swing/robinhood-raw.mjs';
@@ -25,7 +25,7 @@ import { readGates, reason } from './action-gate.mjs';
 import { entryTimeProblem } from './action-market.mjs';
 import { STRATEGIES, exitPrices, exitSignal, maxLoss, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
 import { buildTrade, limitProblem, trackerExit, weekStatus } from './action-trades.mjs';
-import { withLock } from './lock.mjs';
+import { createOnce, withLock } from './lock.mjs';
 
 export const REAL_DIR = 'state/condor-real';
 /**
@@ -58,10 +58,7 @@ const file = (root, kind, id) => join(root, REAL_DIR, `${kind}-${id}.json`);
 
 async function writeOnce(root, kind, id, value, message) {
   await mkdir(join(root, REAL_DIR), { recursive: true });
-  await writeFile(file(root, kind, id), `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx', mode: 0o600 }).catch(error => {
-    if (error.code === 'EEXIST') throw new Error(message);
-    throw error;
-  });
+  if (!await createOnce(file(root, kind, id), `${JSON.stringify(value, null, 2)}\n`)) throw new Error(message);
   return value;
 }
 
@@ -468,9 +465,7 @@ export const stop = locked(async ({ root, why, now }) => stopNow(root, why, now)
 async function stopNow(root, why, now, about = []) {
   await mkdir(join(root, REAL_DIR), { recursive: true });
   const value = { at: iso(now), reason: why || 'Mathew asked', about };
-  await writeFile(join(root, REAL_DIR, 'STOP.json'), `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx', mode: 0o600 }).catch(error => {
-    if (error.code !== 'EEXIST') throw error;
-  });
+  await createOnce(join(root, REAL_DIR, 'STOP.json'), `${JSON.stringify(value, null, 2)}\n`);
   return { stopped: true, note: 'No new real trade can open. Closing still works. Mathew types "resume real trades" to start again.' };
 }
 

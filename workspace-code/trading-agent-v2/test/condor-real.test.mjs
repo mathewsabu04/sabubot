@@ -1,7 +1,7 @@
 // Real orders, on a made-up Robinhood account. Nothing here reaches Robinhood.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { readMarket } from '../src/condor/action-market.mjs';
 import { readTrades } from '../src/condor/action-trades.mjs';
 import { writeDailyResult } from '../src/condor/daily-result.mjs';
-import { withLock } from '../src/condor/lock.mjs';
+import { createOnce, withLock } from '../src/condor/lock.mjs';
 import * as real from '../src/condor/real-orders.mjs';
 import { buildSnapshot } from '../src/swing/robinhood-raw.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
@@ -523,4 +523,9 @@ test('a lock left by a run that died is taken over once', async () => {
     inside -= 1;
   })));
   assert.equal(most, 1);
+
+  const tries = await Promise.all([1, 2, 3].map(number => createOnce(join(root, 'once.json'), `{"number":${number}}`)));
+  assert.equal(tries.filter(Boolean).length, 1);
+  assert.ok(JSON.parse(await readFile(join(root, 'once.json'), 'utf8')).number);
+  assert.deepEqual((await readdir(root)).filter(name => name.endsWith('.tmp')), []);
 });
