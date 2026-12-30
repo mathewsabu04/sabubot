@@ -44,10 +44,11 @@ Code compares the readings with `config/condor-ta.json`. Only Mathew changes tho
 
 **Put credit spread** (`putSpread` in the file, daily and 1-hour charts):
 - **Support must hold.** No close in the last 5 sessions, and not the price now, is more than 0.5% below the daily line that was nearest under the price back then. `support` is the line the sold put must sit below.
-- **Enough of these signals must agree** (`signalsNeeded`, and any listed in `requiredSignals`):
-  - `ema`: the 9 EMA is above the 20 on the daily chart, or crossed above it on the 1-hour chart within the last 7 bars.
+- **The 9 EMA must be above the 20 on the daily chart** (`ema`).
+- **Recorded only** (Mathew's choice, 2026-12-30), so they never cause a SKIP while `requiredSignals` is only `ema` and `signalsNeeded` is 1:
+  - `emaHourlyCross`: the 9 EMA crossed above the 20 on the 1-hour chart within the last 7 bars.
   - `rsi`: 1-hour RSI was 40 or lower in the last 14 bars and has risen at least 5 points, with daily RSI at 70 or lower.
-  - `dipStrict` and `dipLoose`: the price is at or below its 20-day average, or no more than 1% above it. Both are saved; `dipRule` says which one counts.
+  - `dipStrict` and `dipLoose`: the price is at or below its 20-day average, or no more than 1% above it. Both are saved; `dipRule` says which one would count.
 
 **Iron condor** (`symbols` in the file, 5-minute chart):
 - **9 and 20 EMA:** close together, and the 20 EMA flat over the last 15 minutes. A cross in the last 30 minutes with the gap still growing is a SKIP.

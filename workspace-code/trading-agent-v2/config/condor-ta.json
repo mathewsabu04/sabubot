@@ -14,8 +14,8 @@
     "vwapMaxPct": 0.2
   },
   "putSpread": {
-    "requiredSignals": [],
-    "signalsNeeded": 2,
+    "requiredSignals": ["ema"],
+    "signalsNeeded": 1,
     "dipRule": "loose",
     "dipLoosePct": 1,
     "freshCrossBars": 7,

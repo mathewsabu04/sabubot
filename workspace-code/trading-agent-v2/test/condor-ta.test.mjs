@@ -76,17 +76,19 @@ test('support holds until a close or the price now is clearly below it', () => {
   assert.equal(state([599, 597, 580, 594, 595], 596).holds, false, 'a recent close below still counts after a bounce');
 });
 
-test('the put spread needs support plus two signals, and a required signal can be set', () => {
+test('the put spread needs support and the daily 9 EMA above the 20; RSI and the dip are only recorded', () => {
   const holds = { tested: 589, next: 589, holds: true, lowestClose: 594 };
   const judged = (signals, support = holds, extra = {}) => judgePutSpread({ aboveAveragePct: 0.5, rsi: { hourly: 46, hourlyLow: 38 }, support,
-    signals: { ema: false, rsi: false, dipStrict: false, dipLoose: false, ...signals } }, { ...settings.putSpread, ...extra });
-  assert.equal(judged({ ema: true, dipLoose: true }).decision, 'GO');
-  assert.deepEqual(codes(judged({ ema: true })), ['FEW_SIGNALS']);
-  assert.deepEqual(codes(judged({ ema: true, dipLoose: true }, holds, { dipRule: 'strict' })), ['FEW_SIGNALS']);
-  assert.deepEqual(codes(judged({ ema: true, rsi: true }, { ...holds, holds: false })), ['SUPPORT_BROKE']);
-  assert.deepEqual(codes(judged({ ema: true, rsi: true }, { ...holds, next: null })), ['NO_LINE']);
-  assert.deepEqual(codes(judged({ rsi: true, dipLoose: true }, holds, { requiredSignals: ['ema'] })), ['NO_REQUIRED_SIGNAL']);
-  assert.equal(judged({ ema: true }, holds, { requiredSignals: ['ema'], signalsNeeded: 1 }).decision, 'GO');
+    signals: { ema: false, emaHourlyCross: false, rsi: false, dipStrict: false, dipLoose: false, ...signals } }, { ...settings.putSpread, ...extra });
+  assert.equal(judged({ ema: true }).decision, 'GO');
+  assert.deepEqual(codes(judged({ emaHourlyCross: true, rsi: true, dipStrict: true, dipLoose: true })), ['NO_REQUIRED_SIGNAL']);
+  assert.deepEqual(codes(judged({ ema: true }, { ...holds, holds: false })), ['SUPPORT_BROKE']);
+  assert.deepEqual(codes(judged({ ema: true }, { ...holds, next: null })), ['NO_LINE']);
+
+  const twoOfThree = { requiredSignals: [], signalsNeeded: 2 };
+  assert.equal(judged({ rsi: true, dipLoose: true }, holds, twoOfThree).decision, 'GO', 'the 2 of 3 rule still works from the settings');
+  assert.deepEqual(codes(judged({ ema: true }, holds, twoOfThree)), ['FEW_SIGNALS']);
+  assert.deepEqual(codes(judged({ ema: true, dipLoose: true }, holds, { ...twoOfThree, dipRule: 'strict' })), ['FEW_SIGNALS']);
 });
 
 test('the RSI signal needs a low reading first and then a turn up', () => {
@@ -204,7 +206,7 @@ test('9:00 levels then the 10:00 check: both answers are written with what Actio
   const put = answerFor(saved, 'putSpread', 'SPY');
   assert.equal(put.checked, true);
   assert.ok(put.support < 600);
-  assert.deepEqual(Object.keys(put.signals).sort(), ['dipLoose', 'dipStrict', 'ema', 'rsi']);
+  assert.deepEqual(Object.keys(put.signals).sort(), ['dipLoose', 'dipStrict', 'ema', 'emaHourlyCross', 'rsi']);
   assert.match((await ta('10:05', 'calm', 'ten-1')).error, /stands for the day/);
   assert.match((await ta('10:05', 'levels', 'levels-1')).error, /stands for the day/);
 });
