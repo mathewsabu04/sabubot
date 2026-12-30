@@ -20,6 +20,7 @@ const leg = (type, strike) => ({ strike, instrumentId: `SPY-${type}-${strike}`, 
 
 // The plan's example: collects $40, takes profit at $20, stops at $120.
 const trade = (changes = {}) => ({ schemaVersion: 1, paper: true, id: `${date}-SPY-d10`, date, expiration: date, symbol: 'SPY', variant: 'd10',
+  strategy: 'condor', group: `${date}-SPY-condor`, closeBy: new Date(at('15:15')).toISOString(), blocked: false, blockedBy: null,
   openedAt: new Date(at('09:50')).toISOString(), support: 595, resistance: 605, quantity: 1, width: 3, credit: 0.4, takeProfit: 0.2, stop: 1.2,
   legs: { shortPut: leg('P', 594), longPut: leg('P', 591), shortCall: leg('C', 606), longCall: leg('C', 609) },
   fees: { open: 0.16, close: 0.16 }, ...changes });
