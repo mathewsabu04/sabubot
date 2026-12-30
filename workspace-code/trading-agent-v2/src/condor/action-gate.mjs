@@ -1,7 +1,7 @@
 /**
  * Whether today's checks let Action open a trade. Research and TA's check each give a separate
- * answer for condors and for put spreads, and a trade needs GO from both. TA checks at 9:45 and again
- * at 10:00 (Mathew's call, 2026-12-30). A condor needs the 10:00 one, so its expected move is fresh. A missing, old, or damaged
+ * answer for condors and for put spreads, and a trade needs GO from both. TA checks every 5 minutes from
+ * 9:50 AM to noon (Mathew's call, 2026-12-30), and only its latest answer counts. A missing, old, or damaged
  * answer comes back as SKIP (daily-result.mjs). A GO without the lines the strikes must clear is a
  * skip too.
  */
@@ -22,10 +22,7 @@ function linesProblem(strategy, answer, symbol) {
   return null;
 }
 
-/**
- * Why TA's answer is not recent enough for this trade, or null. `checkedAt` is that answer's own time:
- * a put spread answer from 9:45 can stay in a file that was written again at 10:00.
- */
+/** Why TA's answer is not recent enough for this trade, or null. `checkedAt` is that answer's own time. */
 function ageProblem({ config, strategy, checkedAt, now }) {
   const made = Date.parse(checkedAt);
   if (!Number.isFinite(made) || made > now + 60_000) return reason('NO_CHECK_TIME', "TA's answer has no usable time, so its age is unknown");
@@ -47,7 +44,9 @@ export async function readGates({ root, config, strategy, symbols, now }) {
     if (stale) reasons.push({ check: 'calm', ...stale });
     if (problem) reasons.push({ check: 'calm', ...reason('NO_LEVELS', problem) });
     if (reasons.length) return [symbol, { decision: 'SKIP', reasons }];
-    const { support, resistance = null, expectedMove = null, signals = {} } = ta;
-    return [symbol, { decision: 'GO', reasons, support, resistance, expectedMove, signals }];
+    const { support, resistance = null, expectedMove = null, signals = {}, checks } = ta;
+    return [symbol, { decision: 'GO', reasons, support, resistance, expectedMove, signals,
+      // How many checks came before this one, so results can be compared by it. TA's count includes this one.
+      checksBefore: Number.isInteger(checks) && checks > 0 ? checks - 1 : null }];
   }));
 }

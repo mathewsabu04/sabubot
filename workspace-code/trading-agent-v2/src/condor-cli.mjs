@@ -9,6 +9,8 @@ import { readGates, reason } from './condor/action-gate.mjs';
 import { entryTimeProblem, readMarket } from './condor/action-market.mjs';
 import { STRATEGIES, exitSignal, expirationRange, pickCondor, pickPutSpread, rulesFor, validateConfig } from './condor/action-rules.mjs';
 import { buildTrade, limitProblem, readBlocked, readTrades, saveEntry, saveExit, settlement, summarize, trackerExit, weekStatus } from './condor/action-trades.mjs';
+import { withLock } from './condor/lock.mjs';
+import { stillToOpen } from './condor/still-to-open.mjs';
 import { appendJsonLine, readJson } from './storage/json-files.mjs';
 import { buildSnapshot, closeMinute, easternClock, marketOpenAt } from './swing/robinhood-raw.mjs';
 
@@ -45,7 +47,7 @@ async function ready(config) {
   const timing = Object.fromEntries(STRATEGIES.map(strategy => [strategy, entryTimeProblem(config, strategy, now)]));
   const gates = Object.fromEntries(await Promise.all(STRATEGIES.map(async strategy =>
     [strategy, await readGates({ root, config, strategy, symbols: config.symbols, now })])));
-  return { date, paper: true, canOpenNow: Object.fromEntries(STRATEGIES.map(strategy => [strategy, !timing[strategy]])), timing, ...gates,
+  return { date, paper: true, stillToOpen: await stillToOpen({ root, now }), canOpenNow: Object.fromEntries(STRATEGIES.map(strategy => [strategy, !timing[strategy]])), timing, ...gates,
     putSpreadExpiration: expirationRange(date, config), limits: weekStatus({ trades: await readTrades(root), config, date }) };
 }
 
@@ -162,7 +164,8 @@ async function run() {
     const { snapshot, path } = await buildSnapshot({ root, captureId: args[0] });
     return { snapshot: path, marketOpen: snapshot.marketOpen, stocks: snapshot.quotes.length, options: snapshot.options.length, warnings: snapshot.warnings };
   }
-  if (command === 'open') return openTrades(config, args[0], args[1], flags);
+  // One at a time: TA repeats a go, so two runs can overlap, and both would count the same room.
+  if (command === 'open') return withLock(join(dailyDir(root, date), 'open-lock'), () => openTrades(config, args[0], args[1], flags));
   if (command === 'check') return check(config, flags);
   if (command === 'close') return close(config, args[0], flags);
   if (command === 'settle') return settle(args[0], flags);

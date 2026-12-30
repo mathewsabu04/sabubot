@@ -20,10 +20,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
-import { RAW_DIR, easternDate, marketOpenAt } from '../swing/robinhood-raw.mjs';
+import { RAW_DIR, easternClock, easternDate, marketOpenAt } from '../swing/robinhood-raw.mjs';
 import { readGates, reason } from './action-gate.mjs';
 import { entryTimeProblem } from './action-market.mjs';
-import { STRATEGIES, exitPrices, exitSignal, maxLoss, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
+import { STRATEGIES, exitPrices, exitSignal, maxLoss, minutesOf, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
 import { buildTrade, limitProblem, trackerExit, weekStatus } from './action-trades.mjs';
 import { createOnce, withLock } from './lock.mjs';
 
@@ -86,7 +86,7 @@ export const realLegs = async root => (await readTickets(root)).filter(ticket =>
 export function ticketState(ticket, now) {
   if (ticket.test) return 'TEST';
   if (ticket.outcome) return ticket.outcome.status === 'filled' ? 'FILLED' : 'ENDED';
-  if (ticket.placed) return now - Date.parse(ticket.placed.placedAt) >= ticket.cancelAfterMinutes * 60_000 ? 'CANCEL_FIRST' : 'WORKING';
+  if (ticket.placed) return now - Date.parse(ticket.placed.placedAt) >= ticket.cancelAfterMinutes * 60_000 || now >= Date.parse(ticket.cancelAt) ? 'CANCEL_FIRST' : 'WORKING';
   if (ticket.notplaced || ticket.preview?.ok === false) return 'ENDED';
   if (ticket.approval) return 'APPROVED';
   // An automatic ticket nobody finished was left by a run that died, so the next run may start over.
@@ -127,7 +127,8 @@ export async function readRealState(root, now = Date.now()) {
     .filter(ticket => [...LIVE, 'WAITING_FOR_APPROVAL'].includes(ticket.state));
   // An entry that was approved but never seen at Robinhood could still turn up today, so it keeps its room.
   const uncertain = tickets.filter(ticket => ticket.side === 'open' && ticket.notplaced && !ticket.placed && easternDate(Date.parse(ticket.approval.at)) === easternDate(now));
-  return { tickets, trades, pending, uncertain, stopped: await readJson(join(root, REAL_DIR, 'STOP.json'), null) };
+  const refused = (await readdir(join(root, REAL_DIR)).catch(() => [])).map(name => /^refused-(.+)\.json$/.exec(name)?.[1]).filter(Boolean);
+  return { tickets, trades, pending, uncertain, refused, stopped: await readJson(join(root, REAL_DIR, 'STOP.json'), null) };
 }
 export const readReal = async root => (await readRealState(root)).trades;
 
@@ -245,6 +246,9 @@ export async function testTicket({ root, config, strategy, symbol, feed, now }) 
 
 const stoppedReason = state => reason('STOPPED', `All new real trades are stopped since ${state.stopped.at}: ${state.stopped.reason}. Only Mathew starts them again`);
 
+/** When new trades stop today. An opening order still unfilled then is cancelled, so none fills in the afternoon. */
+const entryEnd = (config, strategy, now) => iso(now + (minutesOf(rulesFor(config, strategy).entryWindow.to) - easternClock(now).minutes) * 60_000);
+
 /** Why the account can't take this new trade right now, or null. */
 async function openProblem({ state, trade, feed, ticketId }) {
   const unclear = state.pending.find(ticket => ticket.state === 'APPROVED');
@@ -275,8 +279,27 @@ async function closeProblem({ trade, feed }) {
   return null;
 }
 
+/** Refusals that end the day for a trade, so TA's checks stop asking for it. Any other can pass 5 minutes later. */
+const FINAL_TODAY = ['WEEKLY_LIMIT', 'MAX_OPEN', 'SAME_EXPIRATION', 'BUYING_POWER'];
+const refusalId = (strategy, symbol, now) => `${easternDate(now)}-${symbol}-${strategy}`;
+/** Today's ticket that used up the one try: an approved order, or one Robinhood's preview refused. */
+const usedUp = ({ tickets }, strategy, symbol, now) => tickets.find(ticket => ticket.side === 'open' && !ticket.test && ticket.symbol === symbol &&
+  ticket.strategy === strategy && ticket.trade.date === easternDate(now) && (ticket.approval || ticket.preview?.ok === false));
+
+/** Whether a real trade of this kind could still open today. False too while a ticket for it is waiting. */
+export const realCanStillOpen = ({ state, config, strategy, symbol, now }) => rulesFor(config, strategy).realMoney === true && !state.stopped &&
+  !state.refused.includes(refusalId(strategy, symbol, now)) && !usedUp(state, strategy, symbol, now) &&
+  !state.pending.some(ticket => ticket.side === 'open' && ticket.symbol === symbol && ticket.strategy === strategy);
+
 /** A ticket to open one real trade, under the paper rules plus the real limits. */
-export const openTicket = locked(async ({ root, config, strategy, symbol, feed, watched, now }) => {
+export const openTicket = locked(async options => {
+  const result = await newOpenTicket(options);
+  const final = result.reasons?.find(item => FINAL_TODAY.includes(item.code));
+  if (final) await createOnce(file(options.root, 'refused', refusalId(options.strategy, options.symbol, options.now)), `${JSON.stringify({ at: iso(options.now), ...final })}\n`);
+  return result;
+});
+
+async function newOpenTicket({ root, config, strategy, symbol, feed, watched, now }) {
   nameTrade(config, strategy, symbol);
   if (rulesFor(config, strategy).realMoney !== true) return refuse(reason('REAL_OFF', `Real money is off for ${KIND[strategy]}s. Only Mathew turns it on`));
   if (!watched) return refuse(reason('NOT_WATCHED', 'This copy has no Tracker checks for real trades, so nothing real may open'));
@@ -293,8 +316,9 @@ export const openTicket = locked(async ({ root, config, strategy, symbol, feed, 
     return refuse(reason('ALREADY_TRADED', `A real ${symbol} ${KIND[strategy]} already opened today`));
   }
   // An order that wasn't filled or wasn't seen could still turn up, so a second one could double the trade.
-  if (state.tickets.some(ticket => ticket.side === 'open' && ticket.approval && ticket.symbol === symbol && ticket.strategy === strategy && ticket.trade.date === date)) {
-    return refuse(reason('ALREADY_TRIED', `A real ${symbol} ${KIND[strategy]} order was already approved today. There is no second try`));
+  const used = usedUp(state, strategy, symbol, now);
+  if (used) {
+    return refuse(reason('ALREADY_TRIED', `A real ${symbol} ${KIND[strategy]} order was already ${used.approval ? 'approved' : 'refused by Robinhood'} today. There is no second try`));
   }
   requireAccount(feed, state.tickets);
 
@@ -310,8 +334,8 @@ export const openTicket = locked(async ({ root, config, strategy, symbol, feed, 
   }
   const problem = await openProblem({ state, trade, feed });
   if (problem) return refuse(problem);
-  return { decision: 'PREVIEW', ticket: await saveTicket(root, { side: 'open', trade, price, extra: { trade }, auto: config.real.openApproval === 'auto', state, feed, now }), limits: realLimits(state, config, now) };
-});
+  return { decision: 'PREVIEW', ticket: await saveTicket(root, { side: 'open', trade, price, extra: { trade, cancelAt: entryEnd(config, strategy, now) }, auto: config.real.openApproval === 'auto', state, feed, now }), limits: realLimits(state, config, now) };
+}
 
 /**
  * A ticket to close one real trade. It works even with realMoney off, so switching it off can't
@@ -412,6 +436,8 @@ async function grant({ root, config, state, ticket, how, watched, feed, now }) {
     if (state.stopped) stop(stoppedReason(state).text);
     if (rulesFor(config, ticket.strategy).realMoney !== true || !watched) stop('Real money is off');
     if (twins.some(item => item.approval)) stop('An order for this trade was already approved today');
+    const late = entryTimeProblem(config, ticket.strategy, now);
+    if (late) stop(late.text);
     problem = limitProblem({ trades: counted(state, ['WAITING_FOR_APPROVAL']).filter(item => item.id !== ticket.tradeId), trade: ticket.trade, config: realConfig(config), date: easternDate(now) }) ??
       await openProblem({ state: { ...state, pending: state.pending.filter(item => item.id !== ticket.id) }, trade: ticket.trade, feed, ticketId: ticket.id });
   } else {
