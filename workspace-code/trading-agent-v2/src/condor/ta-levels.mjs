@@ -51,10 +51,10 @@ export function symbolLevels({ files, snapshot, symbol, date, priorSession, sett
   const hourly = barsFor(files, symbol, 'hour').filter(bar => bar.date < date);
   const last = daily.at(-1);
   if (last?.date !== priorSession) throw new Error(`the daily bars end on ${last?.date ?? 'no day'}, not ${priorSession}`);
-  if (daily.length < settings.dailySessions) throw new Error(`only ${daily.length} daily bars, ${settings.dailySessions} needed`);
+  if (daily.length < settings.dailySessions) throw new Error(`only ${daily.length} daily bars, ${settings.dailySessions} needed; save daily bars from an earlier start_time`);
   if (hourly.at(-1)?.date !== priorSession) throw new Error(`the hourly bars end on ${hourly.at(-1)?.date ?? 'no day'}, not ${priorSession}`);
   const twoHour = twoHourBars(hourly);
-  if (twoHour.length < settings.twoHourBars) throw new Error(`only ${twoHour.length} two-hour bars, ${settings.twoHourBars} needed`);
+  if (twoHour.length < settings.twoHourBars) throw new Error(`only ${twoHour.length} two-hour bars, ${settings.twoHourBars} needed; save hourly bars from an earlier start_time`);
 
   const quote = snapshot.quotes.find(item => item.symbol === symbol);
   if (!quote) throw new Error('no price quote saved');
