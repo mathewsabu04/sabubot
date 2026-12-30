@@ -52,10 +52,11 @@ thin findings are refused, not read as calm. A later run can turn GO into SKIP, 
 **The TA checks** use `npm run ta`, from the TA pull request: `day`, `levels <capture-id>` (9:00 AM),
 `calm <capture-id>` (10:00 AM), and `show`. TA Agent's rules are in `grok-bot/technicals.md`.
 
-**The paper condors** use `npm run condor`, from the Action pull request: `ready`,
-`snapshot <capture-id>`, `open <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
-`results`. Trades are saved in `state/condor/<date>/trades/`, and Action's rules are in
-`grok-bot/action.md`. No order is sent to Robinhood.
+**The paper trades** use `npm run condor` for put credit spreads and condors: `ready`,
+`snapshot <capture-id>`, `open <put_spread|condor> <SYMBOL>`, `check`, `close <trade-id>`, `settle <trade-id>`, and
+`results`. Trades are saved in `state/condor/<opening date>/trades/`, and ones Mathew's
+limits stopped in `blocked/` beside it. The rules and limits are in `config/condor.json`, and
+Action's own rules in `grok-bot/action.md`. No order is sent to Robinhood.
 
 **The Tracker's price checks** use `npm run condor-tracker`: `start` (what this run must fetch),
 `check <capture-id>` (which trades to close, and whether to look again), `usage <number>`,
