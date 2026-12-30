@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { readBlocked, readTrades, saveEntry, saveExit, trackerExit } from '../src/condor/action-trades.mjs';
 import { watchGaps } from '../src/condor/check-log.mjs';
 import { emaCrossovers } from '../src/condor/price-check.mjs';
+import { buildScorecard } from '../src/condor/scorecard.mjs';
 import { makeReport, recordUsage, runCheck, scorecard, startRun, validateSettings } from '../src/condor/tracker.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
 
@@ -160,6 +161,14 @@ test('the report shows real gaps, missed runs, late-stop cost and usage, then th
   assert.deepEqual([report.runs.scheduledSlots, report.runs.slotsWithNoRun, report.usage.used], [7, 3, 4.5]);
   assert.match(report.lines.join('\n'), /longest wait 22 minutes[\s\S]*\$31\.00 past the loss exit/);
   assert.equal((await start('12:15')).why, 'Today is finished');
+});
+
+test('the scorecard splits results by when a trade opened, and compares only groups big enough', () => {
+  const made = (clock, count) => Array.from({ length: count }, (_, i) => trade({ id: `${clock}-${i}`, openedAt: new Date(at(clock)).toISOString(), exit: { profit: 10, reasons: [] } }));
+  const card = buildScorecard([...made('09:59', 20), ...made('10:00', 1), ...made('11:55', 2)]);
+  const times = card.taken['condor d10-tp50'].entryTimes;
+  assert.deepEqual(Object.entries(times).map(([name, item]) => [name, item.finished]), [['before 10:00', 20], ['10:00 to 11:00', 1], ['11:00 or later', 2]]);
+  assert.deepEqual(card.lines.filter(line => /opened/.test(line)), ['condor d10-tp50 opened before 10:00 ET: 20 finished, 20 won, $10.00 each on average.']);
 });
 
 test('a trade that opens late in the morning is watched, and the day still ends with one report', async () => {
