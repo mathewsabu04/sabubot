@@ -30,6 +30,7 @@ export function barsFor(files, symbol, interval) {
       const list = item.bars ?? item.historicals ?? item.data_points;
       if (!Array.isArray(list)) throw new Error(`${name}: ${symbol} has no bars list`);
       for (const bar of list) {
+        if (bar.interpolated === true) continue; // Robinhood filled this one in; no trade made it
         const start = Date.parse(bar.begins_at ?? '');
         if (!Number.isFinite(start)) throw new Error(`${name}: a ${symbol} bar has no begins_at time`);
         const label = part => `${symbol} ${bar.begins_at} ${part}`;

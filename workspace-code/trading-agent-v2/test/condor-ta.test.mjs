@@ -64,6 +64,7 @@ test('bars with an unknown interval, extended hours, or a missing price are refu
   assert.throws(() => barsFor(file({ interval: '10minute', bars: [] }), 'SPY', '5minute'), /interval 10minute/);
   assert.throws(() => barsFor(file({ interval: '5minute', bounds: 'extended', bars: [] }), 'SPY', '5minute'), /bounds extended/);
   assert.throws(() => barsFor(file({ interval: '5minute', bars: [{ begins_at: iso(at('09:30')), close_price: null, high_price: 1, low_price: 1 }] }), 'SPY', '5minute'), /close_price is missing/);
+  assert.deepEqual(barsFor(file({ interval: '5minute', bars: [{ begins_at: iso(at('09:30')), interpolated: true, close_price: 1, high_price: 1, low_price: 1 }] }), 'SPY', '5minute'), []);
 });
 
 // ---- The whole flow through the command line, from saved Robinhood replies. ----

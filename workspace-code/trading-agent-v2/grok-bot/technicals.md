@@ -32,7 +32,7 @@ Do this right away: the prices must be under 5 minutes old, and the check only r
    - `get_equity_historicals-1.json`: `interval` `5minute`, `bounds` `regular`, `start_time` 7 days ago.
    - `get_equity_historicals-2.json`: `interval` `hour`, `bounds` `regular`, `start_time` 35 days ago.
 2. Run `npm run ta -- calm <capture-id>`. Code writes `state/condor/<date>/calm.json`.
-3. If a symbol says `DATA_MISSING`, or `NO_LEVELS` because the levels are missing, fix the cause it names (for missing levels, do the 9:00 check now), save fresh replies under a new capture ID, and run calm once more before 10:15. Never run it again because you don't like the answer: once a symbol has been read, code keeps that answer for the day.
+3. If a symbol says `DATA_MISSING`, or `NO_LEVELS` because the levels are missing, fix the cause it names (for missing levels, do the 9:00 check now), save fresh replies under a new capture ID, and run calm once more before 10:15. If the 9:40 candle wasn't there yet, wait a minute first and tell Mathew how late it came. Never run it again because you don't like the answer: once a symbol has been read, code keeps that answer for the day.
 
 Send Mathew one line per symbol, copied from `lines`: GO or SKIP and why. GO means only that the chart is calm. Action Agent reads the files itself and decides from all three checks (`research.json`, `levels.json`, `calm.json`), so never tell it to trade.
 
