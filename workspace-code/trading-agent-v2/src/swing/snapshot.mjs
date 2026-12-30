@@ -103,7 +103,7 @@ export function createSnapshotBroker(snapshot, now = Date.now()) {
     return { id: String(order.id), status, underlying: optionRoot(contracts[0]), contracts, legs,
       direction: order.direction ?? null,
       avg_fill_price: order.filledPrice ?? null, exec_quantity: order.filledQuantity ?? null,
-      created_at: order.createdAt ?? null };
+      created_at: order.createdAt ?? null, type: order.type ?? null, limit_price: order.limitPrice ?? null, quantity: order.quantity ?? null };
   });
   const expirations = snapshot.expirations ?? {};
   const history = snapshot.history ?? {};

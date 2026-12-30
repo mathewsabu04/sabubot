@@ -3,8 +3,13 @@
  * config/condor.json.
  *
  * This code never sends an order. It builds a ticket, and gives out the fields for Robinhood's
- * place_option_order only after Robinhood's own preview accepted that ticket and Mathew typed his
- * approval for it (his decision, 2026-12-30: he approves every real trade, closes included).
+ * place_option_order only once, after Robinhood's own preview accepted that ticket and it was
+ * approved: by code where real.openApproval or real.closeApproval is "auto" (Mathew chose that for
+ * both on 2026-12-30), and by his typed words where it is "ask".
+ *
+ * He also keeps Robinhood's Trade approvals off, so these checks are the last ones. The steps that
+ * decide something run one at a time under a lock, an approval reads the account again, and anything
+ * unclear stops new trades until he has looked. Closing never stops.
  *
  * Everything is in state/condor-real/, apart from the paper records. Each step of a ticket is one
  * small file written once: ticket, preview, approval, notplaced, placed, outcome. A real trade is
@@ -12,7 +17,7 @@
  * price it filled.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { RAW_DIR, easternDate, marketOpenAt } from '../swing/robinhood-raw.mjs';
@@ -20,6 +25,7 @@ import { readGates, reason } from './action-gate.mjs';
 import { entryTimeProblem } from './action-market.mjs';
 import { STRATEGIES, exitPrices, exitSignal, maxLoss, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
 import { buildTrade, limitProblem, trackerExit, weekStatus } from './action-trades.mjs';
+import { withLock } from './lock.mjs';
 
 export const REAL_DIR = 'state/condor-real';
 /**
@@ -31,12 +37,23 @@ const MINUTES = { put_spread: { ticket: 15, unfilled: 10 }, condor: { ticket: 10
 const NOT_PLACED_MINUTES = 5;
 /** What a stop, time, or asked-for close may pay above the price on offer, so a small move still fills. */
 export const CLOSE_CUSHION = 0.05;
+/** The most such a close may pay above the midpoint, so one bad quote can't set a terrible price. */
+const MOST_OVER_MIDPOINT = 0.30;
+/** An approval needs the account as it is now, and code approves only a ticket it priced just now. */
+const ACCOUNT_MINUTES = 2;
+const AUTO_TICKET_MINUTES = 5;
+/** An automatic close is priced again quickly, because nobody has to approve the new price. */
+const AUTO_CLOSE_UNFILLED_MINUTES = 2;
+/** Robinhood's positions can lag a fill, so a difference this soon after one isn't a mismatch yet. */
+const SETTLING_MINUTES = 2;
 
+const EXIT_RULES = ['TAKE_PROFIT', 'STOP_LOSS', 'TIME'];
 const STEPS = ['preview', 'approval', 'notplaced', 'placed', 'outcome'];
 const KIND = { put_spread: 'put spread', condor: 'condor' };
 const TICKET_ID = /^[0-9a-f-]{36}$/;
 const iso = ms => new Date(ms).toISOString();
 const cents = value => Math.round(Number((value * 100).toFixed(6))) / 100;
+const locked = step => options => withLock(join(options.root, REAL_DIR), () => step(options));
 const file = (root, kind, id) => join(root, REAL_DIR, `${kind}-${id}.json`);
 
 async function writeOnce(root, kind, id, value, message) {
@@ -75,6 +92,8 @@ export function ticketState(ticket, now) {
   if (ticket.placed) return now - Date.parse(ticket.placed.placedAt) >= ticket.cancelAfterMinutes * 60_000 ? 'CANCEL_FIRST' : 'WORKING';
   if (ticket.notplaced || ticket.preview?.ok === false) return 'ENDED';
   if (ticket.approval) return 'APPROVED';
+  // An automatic ticket nobody finished was left by a run that died, so the next run may start over.
+  if (ticket.autoUntil && !ticket.preview?.alert && Date.parse(ticket.autoUntil) <= now) return 'EXPIRED';
   return Date.parse(ticket.expiresAt) > now ? 'WAITING_FOR_APPROVAL' : 'EXPIRED';
 }
 /** Tickets whose order may fill at any moment. */
@@ -109,12 +128,14 @@ export async function readRealState(root, now = Date.now()) {
   const trades = tradesFrom(tickets, manual);
   const pending = tickets.map(ticket => ({ ...ticket, state: ticketState(ticket, now), trade: ticket.trade ?? trades.find(trade => trade.id === ticket.tradeId) }))
     .filter(ticket => [...LIVE, 'WAITING_FOR_APPROVAL'].includes(ticket.state));
-  return { tickets, trades, pending };
+  // An entry that was approved but never seen at Robinhood could still turn up today, so it keeps its room.
+  const uncertain = tickets.filter(ticket => ticket.side === 'open' && ticket.notplaced && !ticket.placed && easternDate(Date.parse(ticket.approval.at)) === easternDate(now));
+  return { tickets, trades, pending, uncertain, stopped: await readJson(join(root, REAL_DIR, 'STOP.json'), null) };
 }
 export const readReal = async root => (await readRealState(root)).trades;
 
 /** Filled trades, plus entries whose order may fill at any moment, plus entries in the `more` states. */
-const counted = ({ trades, pending }, more = []) => [...trades,
+const counted = ({ trades, pending, uncertain }, more = []) => [...trades, ...uncertain.map(ticket => ({ ...ticket.trade, exit: null })),
   ...pending.filter(ticket => ticket.side === 'open' && [...LIVE, ...more].includes(ticket.state)).map(ticket => ({ ...ticket.trade, exit: null }))];
 
 /** The paper settings with Mathew's real-money cap ($600 a week, 2026-12-30), which both kinds share. */
@@ -174,12 +195,14 @@ const shown = (ticket, state, now) => ({ ticketId: ticket.id, side: ticket.side,
   state: ticketState(ticket, now), price: ticket.price,
   ...(ticket.trade ? { legs: Object.values(ticket.trade.legs).map(({ side, contract, strike }) => ({ side, contract, strike })), expiration: ticket.expiration, mostItCanLose: ticket.trade.maxLoss } : {}),
   ...(ticket.reason ? { reason: ticket.reason } : {}), ...(ticket.placed ? { orderId: ticket.placed.orderId } : {}),
+  automatic: Boolean(ticket.autoUntil) && !ticket.preview?.alert,
   ...(ticket.test ? {} : { mathewTypes: typed(ticket, state), expiresAt: ticket.expiresAt }), previewed: ticket.preview?.ok === true });
 
-async function saveTicket(root, { side, trade, price, extra = {}, state, feed, now }) {
+async function saveTicket(root, { side, trade, price, extra = {}, auto = false, state, feed, now }) {
   const id = randomUUID();
   const ticket = { schemaVersion: 1, real: true, id, side, tradeId: trade.id, strategy: trade.strategy, symbol: trade.symbol, expiration: trade.expiration, price, ...extra, createdAt: iso(now),
-    expiresAt: iso(now + MINUTES[trade.strategy].ticket * 60_000), cancelAfterMinutes: MINUTES[trade.strategy].unfilled,
+    expiresAt: iso(now + MINUTES[trade.strategy].ticket * 60_000), cancelAfterMinutes: auto && side === 'close' ? AUTO_CLOSE_UNFILLED_MINUTES : MINUTES[trade.strategy].unfilled,
+    ...(auto ? { autoUntil: iso(now + AUTO_TICKET_MINUTES * 60_000) } : {}),
     snapshot: feed.path, robinhoodOrder: orderFields(trade, side, price) };
   await writeOnce(root, 'ticket', id, ticket, 'That ticket already exists');
   return { ...shown(ticket, state, now), robinhoodPreview: { ...ticket.robinhoodOrder, chain_symbol: trade.symbol, underlying_type: 'equity' },
@@ -223,12 +246,45 @@ export async function testTicket({ root, config, strategy, symbol, feed, now }) 
   return { decision: 'PREVIEW_ONLY', ticket: await saveTicket(root, { side: 'open', trade: picked.trade, price: picked.price, extra: { test: true, trade: picked.trade }, state: null, feed, now }) };
 }
 
+const stoppedReason = state => reason('STOPPED', `All new real trades are stopped since ${state.stopped.at}: ${state.stopped.reason}. Only Mathew starts them again`);
+
+/** Why the account can't take this new trade right now, or null. */
+async function openProblem({ state, trade, feed, ticketId }) {
+  const unclear = state.pending.find(ticket => ticket.state === 'APPROVED');
+  if (unclear) return reason('ORDER_UNCLEAR', `It isn't known yet whether the approved ${unclear.symbol} ${KIND[unclear.strategy]} order was placed. Run sync first`);
+  const known = new Set(counted(state, ['WAITING_FOR_APPROVAL']).filter(item => !item.exit).flatMap(contractsOf));
+  const ours = new Set(state.tickets.map(ticket => ticket.placed?.orderId).filter(Boolean));
+  const strange = [...await positionsOf(feed)].some(([contract, { underlying, quantity }]) => quantity !== 0 && underlying === trade.symbol &&
+    (!known.has(contract) || contractsOf(trade).includes(contract)));
+  if (strange || (await feed.broker.orders()).some(order => order.underlying === trade.symbol && isWorking(order) && !ours.has(order.id))) {
+    return reason('ACCOUNT_BUSY', `The account has ${trade.symbol} options or a working ${trade.symbol} order these records don't know. Run sync. If it stays, Mathew needs to look`);
+  }
+  // Robinhood's figure doesn't know about tickets that have no order yet, so their share comes off first.
+  const collateral = item => Math.round((item.width - item.credit) * 100 * item.quantity);
+  const promised = state.pending.filter(ticket => ticket.side === 'open' && !ticket.placed && ticket.id !== ticketId).reduce((total, ticket) => total + collateral(ticket.trade), 0);
+  const power = await feed.broker.optionBuyingPower();
+  if (power - promised >= collateral(trade)) return null;
+  return reason('BUYING_POWER', `It needs $${collateral(trade)} of buying power. The account shows ${Number.isFinite(power) ? `$${power}` : 'none'}${promised ? `, and $${promised} of that is for trades still waiting` : ''}`);
+}
+
+/** Why closing this trade could do something else, such as open a new position, or null. */
+async function closeProblem({ trade, feed }) {
+  if (!holdsAll(await positionsOf(feed), trade)) {
+    return reason('LEG_MISSING', "The account doesn't hold every option as recorded, so closing could open a new position. Run sync. If it still says so, Mathew needs to look in the Robinhood app");
+  }
+  if ((await feed.broker.orders()).some(order => isWorking(order) && order.contracts.some(contract => contractsOf(trade).includes(contract)))) {
+    return reason('ORDER_WORKING', 'Robinhood already shows a working order for these options');
+  }
+  return null;
+}
+
 /** A ticket to open one real trade, under the paper rules plus the real limits. */
-export async function openTicket({ root, config, strategy, symbol, feed, watched, now }) {
+export const openTicket = locked(async ({ root, config, strategy, symbol, feed, watched, now }) => {
   nameTrade(config, strategy, symbol);
   if (rulesFor(config, strategy).realMoney !== true) return refuse(reason('REAL_OFF', `Real money is off for ${KIND[strategy]}s. Only Mathew turns it on`));
   if (!watched) return refuse(reason('NOT_WATCHED', 'This copy has no Tracker checks for real trades, so nothing real may open'));
   const state = await readRealState(root, now);
+  if (state.stopped) return refuse(stoppedReason(state));
   const waiting = state.pending.find(ticket => ticket.side === 'open' && ticket.symbol === symbol && ticket.strategy === strategy);
   if (waiting) return { decision: 'ALREADY_ASKED', ticket: shown(waiting, state, now) };
   const date = easternDate(now);
@@ -239,6 +295,10 @@ export async function openTicket({ root, config, strategy, symbol, feed, watched
   if (state.trades.some(trade => trade.symbol === symbol && trade.strategy === strategy && trade.date === date)) {
     return refuse(reason('ALREADY_TRADED', `A real ${symbol} ${KIND[strategy]} already opened today`));
   }
+  // An order that wasn't filled or wasn't seen could still turn up, so a second one could double the trade.
+  if (state.tickets.some(ticket => ticket.side === 'open' && ticket.approval && ticket.symbol === symbol && ticket.strategy === strategy && ticket.trade.date === date)) {
+    return refuse(reason('ALREADY_TRIED', `A real ${symbol} ${KIND[strategy]} order was already approved today. There is no second try`));
+  }
   requireAccount(feed, state.tickets);
 
   const picked = await pickReal({ config, strategy, symbol, gate, feed, now });
@@ -248,33 +308,20 @@ export async function openTicket({ root, config, strategy, symbol, feed, watched
   const asked = counted(state, ['WAITING_FOR_APPROVAL']);
   const limit = limitProblem({ trades: asked, trade, config: realConfig(config), date });
   if (limit) return refuse(limit);
-  const open = asked.filter(item => !item.exit);
-  if (open.some(item => item.symbol === symbol && item.expiration === trade.expiration)) {
+  if (asked.some(item => !item.exit && item.symbol === symbol && item.expiration === trade.expiration)) {
     return refuse(reason('SAME_EXPIRATION', `A real ${symbol} trade that expires ${dayName(trade.expiration)} is already open. Two could share an option, and Robinhood would show them as one`));
   }
-
-  const known = new Set(open.flatMap(contractsOf));
-  const ours = new Set(state.tickets.map(ticket => ticket.placed?.orderId).filter(Boolean));
-  const strange = [...await positionsOf(feed)].some(([contract, { underlying, quantity }]) => quantity !== 0 && underlying === symbol && !known.has(contract));
-  if (strange || (await feed.broker.orders()).some(order => order.underlying === symbol && isWorking(order) && !ours.has(order.id))) {
-    return refuse(reason('ACCOUNT_BUSY', `The account has ${symbol} options or a working ${symbol} order these records don't know. Run sync. If it stays, Mathew needs to look`));
-  }
-  // Robinhood's figure doesn't know about tickets that have no order yet, so their share comes off first.
-  const collateral = item => Math.round((item.width - item.credit) * 100 * item.quantity);
-  const promised = state.pending.filter(ticket => ticket.side === 'open' && !ticket.placed).reduce((total, ticket) => total + collateral(ticket.trade), 0);
-  const power = await feed.broker.optionBuyingPower();
-  if (!(power - promised >= collateral(trade))) {
-    return refuse(reason('BUYING_POWER', `It needs $${collateral(trade)} of buying power. The account shows ${Number.isFinite(power) ? `$${power}` : 'none'}${promised ? `, and $${promised} of that is for trades still waiting` : ''}`));
-  }
-  return { decision: 'PREVIEW_THEN_ASK', ticket: await saveTicket(root, { side: 'open', trade, price, extra: { trade }, state, feed, now }), limits: realLimits(state, config, now) };
-}
+  const problem = await openProblem({ state, trade, feed });
+  if (problem) return refuse(problem);
+  return { decision: 'PREVIEW', ticket: await saveTicket(root, { side: 'open', trade, price, extra: { trade }, auto: config.real.openApproval === 'auto', state, feed, now }), limits: realLimits(state, config, now) };
+});
 
 /**
  * A ticket to close one real trade. It works even with realMoney off, so switching it off can't
  * strand an open trade. A stop or time exit the Tracker saw still stands. A take profit counts only
  * while the price is still there.
  */
-export async function closeTicket({ root, config, id, feed, asked = false, now }) {
+export const closeTicket = locked(async ({ root, config, id, feed, asked = false, now }) => {
   const state = await readRealState(root, now);
   const trade = state.trades.find(item => item.id === id);
   if (!trade) throw new Error(`No filled real trade called ${id ?? '(nothing)'}`);
@@ -283,12 +330,8 @@ export async function closeTicket({ root, config, id, feed, asked = false, now }
   if (pending) return { decision: pending.state, ticket: shown(pending, state, now) };
   if (!marketOpenAt(now)) throw new Error('The market is closed. Ask again when it opens');
   requireAccount(feed, state.tickets);
-  if (!holdsAll(await positionsOf(feed), trade)) {
-    return refuse(reason('LEG_MISSING', "The account doesn't hold every option as recorded, so closing could open a new position. Run sync. If it still says so, Mathew needs to look in the Robinhood app"));
-  }
-  if ((await feed.broker.orders()).some(order => isWorking(order) && order.contracts.some(contract => contractsOf(trade).includes(contract)))) {
-    return refuse(reason('ORDER_WORKING', 'Robinhood already shows a working order for these options'));
-  }
+  const problem = await closeProblem({ trade, feed });
+  if (problem) return refuse(problem);
 
   const signal = exitSignal({ trade, options: await feed.options(trade.symbol, trade.expiration), quote: await feed.quote(trade.symbol), config, now });
   if (signal.action === 'NOT_CHECKED') throw new Error(`${signal.reasons[0].text}. Capture again`);
@@ -296,10 +339,10 @@ export async function closeTicket({ root, config, id, feed, asked = false, now }
   const why = seen && seen.reason !== 'TAKE_PROFIT' ? reason(seen.reason, `The Tracker saw this exit at ${seen.at}`)
     : signal.action === 'CLOSE' ? signal.reasons[0] : asked ? reason('MATHEW_ASKED', 'Mathew asked to close it') : null;
   if (!why) return refuse(reason('NO_EXIT', `No exit rule is met now: buying it back costs $${Math.round(signal.buyback * 100)}`));
-  const price = why.code === 'TAKE_PROFIT' ? trade.takeProfit : Math.max(0.01, Math.min(trade.width, cents(signal.buyback + CLOSE_CUSHION)));
-  return { decision: 'PREVIEW_THEN_ASK', resultAtThisPrice: profit(trade, price, trade.fees.close),
-    ticket: await saveTicket(root, { side: 'close', trade, price, extra: { reason: why }, state, feed, now }) };
-}
+  const price = why.code === 'TAKE_PROFIT' ? trade.takeProfit : Math.max(0.01, Math.min(trade.width, cents(signal.buyback + CLOSE_CUSHION), cents(signal.mid + MOST_OVER_MIDPOINT)));
+  return { decision: 'PREVIEW', resultAtThisPrice: profit(trade, price, trade.fees.close),
+    ticket: await saveTicket(root, { side: 'close', trade, price, extra: { reason: why }, auto: config.real.closeApproval === 'auto' && EXIT_RULES.includes(why.code), state, feed, now }) };
+});
 
 function ticketIn(tickets, id) {
   if (!TICKET_ID.test(id ?? '')) throw new Error('Supply the ticket ID');
@@ -326,7 +369,7 @@ function previewProblem(reply, ticket) {
 }
 
 /** Checks Robinhood's preview of this exact ticket. A refused preview ends the ticket for good. */
-export async function recordPreview({ root, id, now }) {
+export const recordPreview = locked(async ({ root, config, id, now }) => {
   const state = await readRealState(root, now);
   const ticket = ticketIn(state.tickets, id);
   if (!['WAITING_FOR_APPROVAL', 'TEST'].includes(ticketState(ticket, now))) throw new Error('This ticket is no longer waiting. Make a new one');
@@ -335,19 +378,59 @@ export async function recordPreview({ root, id, now }) {
   let reply;
   try { reply = JSON.parse(text); } catch { throw new Error(`${path} is not JSON. Save the reply exactly as it came back`); }
   const problem = previewProblem(reply, ticket);
-  await writeOnce(root, 'preview', id, { at: iso(now), ok: !problem, ...(problem ? { problem } : {}), file: path, sha256: createHash('sha256').update(text).digest('hex') }, 'This ticket was already previewed');
+  const alert = !problem && Object.keys((reply?.data ?? reply).order_checks).length > 0;
+  await writeOnce(root, 'preview', id, { at: iso(now), ok: !problem, ...(problem ? { problem } : {}), alert, file: path, sha256: createHash('sha256').update(text).digest('hex') }, 'This ticket was already previewed');
   const data = reply?.data ?? reply;
   return { ticketId: id, accepted: !problem, ...(problem ? { problem } : {}),
     ...(Object.keys(data?.order_checks ?? {}).length ? { robinhoodAlert: data.order_checks } : {}), collateral: data?.collateral?.cash ?? null,
     next: ticket.test ? 'This was a test. Tell Mathew the result. It can never be placed.'
-      : problem ? 'Tell Mathew the exact problem and place nothing.' : `Show Mathew the trade and wait for him to type: ${typed(ticket, state)}` };
+      : problem ? 'Tell Mathew the exact problem and place nothing.'
+        : autoProblem({ ...ticket, preview: { alert } }, config, now) === null ? `Automatic: capture the account again and run auto ${id}`
+          : `Show Mathew the trade and wait for him to type: ${typed(ticket, state)}` };
+});
+
+/** Why code may not approve this ticket by itself, so that Mathew has to, or null. */
+function autoProblem(ticket, config, now) {
+  const opening = ticket.side === 'open';
+  if (config.real[opening ? 'openApproval' : 'closeApproval'] !== 'auto') return `Mathew approves every real ${opening ? 'open' : 'close'}`;
+  if (ticket.preview?.alert) return 'Robinhood raised an alert, so Mathew decides';
+  if (!ticket.autoUntil) return 'No exit rule asks for this close, so Mathew approves it';
+  if (now >= Date.parse(ticket.autoUntil)) return `Its price is over ${AUTO_TICKET_MINUTES} minutes old`;
+  return null;
 }
 
 /**
- * Mathew's typed "place real SPY" or "close real SPY". It approves exactly one previewed, unexpired
- * ticket, once, and is the only source of the fields for place_option_order.
+ * The last check before an order, and the only source of the fields for place_option_order. It gives
+ * them out once per ticket, and only if the account, read again after the preview, still fits.
  */
-export async function approve({ root, config, words, watched, now }) {
+async function grant({ root, config, state, ticket, how, watched, feed, now }) {
+  if (ticket.preview?.ok !== true) throw new Error("Robinhood hasn't accepted a preview of this ticket, so it can't be approved");
+  if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved');
+  requireAccount(feed, state.tickets);
+  if (feed.at <= Date.parse(ticket.preview.at) || now - feed.at > ACCOUNT_MINUTES * 60_000) throw new Error('Capture get_portfolio, get_option_positions, and get_option_orders again, after the preview, then approve right away. Nothing was approved');
+  const stop = text => { throw new Error(`${text}. Nothing was approved`); };
+  const twins = state.tickets.filter(item => item.id !== ticket.id && item.side === ticket.side && item.tradeId === ticket.tradeId);
+  let problem;
+  if (ticket.side === 'open') {
+    if (state.stopped) stop(stoppedReason(state).text);
+    if (rulesFor(config, ticket.strategy).realMoney !== true || !watched) stop('Real money is off');
+    if (twins.some(item => item.approval)) stop('An order for this trade was already approved today');
+    problem = limitProblem({ trades: counted(state, ['WAITING_FOR_APPROVAL']).filter(item => item.id !== ticket.tradeId), trade: ticket.trade, config: realConfig(config), date: easternDate(now) }) ??
+      await openProblem({ state: { ...state, pending: state.pending.filter(item => item.id !== ticket.id) }, trade: ticket.trade, feed, ticketId: ticket.id });
+  } else {
+    if (twins.some(item => LIVE.includes(ticketState(item, now)))) stop('Another close of this trade is already on its way');
+    const trade = state.trades.find(item => item.id === ticket.tradeId);
+    if (trade.exit) stop('This trade is already closed');
+    problem = await closeProblem({ trade, feed });
+  }
+  if (problem) stop(problem.text);
+  await writeOnce(root, 'approval', ticket.id, { at: iso(now), ...how, snapshot: feed.path }, 'This ticket was already approved');
+  return { ticketId: ticket.id, tradeId: ticket.tradeId, robinhoodPlace: { ...ticket.robinhoodOrder, ref_id: ticket.id },
+    next: 'Call place_option_order now, once, with exactly robinhoodPlace. Then run placed with the order ID it returns.' };
+}
+
+/** Mathew's typed "place real SPY" or "close real SPY". It approves exactly one waiting ticket. */
+export const approve = locked(async ({ root, config, words, watched, feed, now }) => {
   const match = /^(place|close) real ([a-z]{1,6})(?: (condor|put spread)(?: ([a-z]{3} \d{1,2}))?)?$/i.exec(words.join(' ').trim());
   if (!match) throw new Error('Only "place real SPY" or "close real SPY" (or QQQ) approves an order');
   const side = match[1].toLowerCase() === 'place' ? 'open' : 'close';
@@ -357,28 +440,63 @@ export async function approve({ root, config, words, watched, now }) {
     (!match[3] || KIND[ticket.strategy] === match[3].toLowerCase()) && (!match[4] || dayName(ticket.expiration).toLowerCase() === match[4].toLowerCase()));
   if (!found.length) throw new Error(`No ${symbol} ticket is waiting to ${side}. Make a new one and show Mathew the price`);
   if (found.length > 1) throw new Error(`More than one is waiting. Ask Mathew which: ${found.map(item => typed(item, state)).join(', or ')}`);
-  const [ticket] = found;
-  if (ticket.preview?.ok !== true) throw new Error("Robinhood hasn't accepted a preview of this ticket, so it can't be approved");
-  if (!marketOpenAt(now)) throw new Error('The market is closed, so nothing was approved');
-  if (side === 'open') {
-    if (rulesFor(config, ticket.strategy).realMoney !== true || !watched) throw new Error('Real money is off, so nothing was approved');
-    const limit = limitProblem({ trades: counted(state), trade: ticket.trade, config: realConfig(config), date: easternDate(now) });
-    if (limit) throw new Error(`${limit.text}. Nothing was approved`);
-  }
-  await writeOnce(root, 'approval', ticket.id, { at: iso(now), words: words.join(' ') }, 'This ticket was already approved');
-  return { ticketId: ticket.id, tradeId: ticket.tradeId, robinhoodPlace: { ...ticket.robinhoodOrder, ref_id: ticket.id },
-    next: 'Call place_option_order once with exactly robinhoodPlace, then run placed with the order ID it returns.' };
-}
+  return grant({ root, config, state, ticket: found[0], how: { by: 'Mathew', words: words.join(' ') }, watched, feed, now });
+});
 
-export async function recordPlaced({ root, id, orderId, now }) {
+/** Code's own approval, only where Mathew set that side to "auto", and only for a rule's exit. */
+export const autoApprove = locked(async ({ root, config, id, watched, feed, now }) => {
+  const state = await readRealState(root, now);
+  const ticket = ticketIn(state.tickets, id);
+  if (ticketState(ticket, now) !== 'WAITING_FOR_APPROVAL') throw new Error('This ticket is no longer waiting. Nothing was approved');
+  const problem = autoProblem(ticket, config, now);
+  if (problem) throw new Error(`${problem}. Nothing was approved`);
+  return grant({ root, config, state, ticket, how: { by: 'automatic' }, watched, feed, now });
+});
+
+export const recordPlaced = locked(async ({ root, id, orderId, now }) => {
   const tickets = await readTickets(root);
   const ticket = ticketIn(tickets, id);
-  if (!ticket.approval) throw new Error('This ticket was never approved. Tell Mathew at once if an order went in');
+  if (!ticket.approval) throw new Error('This ticket was never approved. Run stop, and tell Mathew at once if an order went in');
   if (!/^[A-Za-z0-9-]{8,64}$/.test(orderId ?? '')) throw new Error('Supply the Robinhood order ID');
   if (tickets.some(item => item.placed?.orderId === orderId)) throw new Error('That order ID is already recorded');
   await writeOnce(root, 'placed', id, { orderId, placedAt: iso(now) }, 'This ticket already has an order ID');
   return { ticketId: id, orderId, recorded: true, cancelAfterMinutes: ticket.cancelAfterMinutes };
+});
+
+/** Stops every new real trade, of both kinds. Anyone may stop. Closing still works. */
+export const stop = locked(async ({ root, why, now }) => stopNow(root, why, now));
+async function stopNow(root, why, now, about = []) {
+  await mkdir(join(root, REAL_DIR), { recursive: true });
+  const value = { at: iso(now), reason: why || 'Mathew asked', about };
+  await writeFile(join(root, REAL_DIR, 'STOP.json'), `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx', mode: 0o600 }).catch(error => {
+    if (error.code !== 'EEXIST') throw error;
+  });
+  return { stopped: true, note: 'No new real trade can open. Closing still works. Mathew types "resume real trades" to start again.' };
 }
+
+/** Only Mathew's typed words start real trades again. The old stop file is kept. */
+export const resume = locked(async ({ root, words, now }) => {
+  if (words.join(' ').trim().toLowerCase() !== 'resume real trades') throw new Error('Only Mathew\'s "resume real trades" starts them again');
+  await rename(join(root, REAL_DIR, 'STOP.json'), join(root, REAL_DIR, `stopped-${now}.json`)).catch(error => {
+    if (error.code === 'ENOENT') throw new Error('Real trades are not stopped');
+    throw error;
+  });
+  return { stopped: false };
+});
+
+/** What earlier stops were about. Mathew has looked at those, so they don't stop trading twice. */
+async function alreadySeen(root) {
+  const names = (await readdir(join(root, REAL_DIR))).filter(name => /^stopped-\d+\.json$/.test(name));
+  return new Set((await Promise.all(names.map(name => readJson(join(root, REAL_DIR, name))))).flatMap(item => item.about ?? []));
+}
+
+/** True if Robinhood's order trades exactly this ticket's options, each on the right side. */
+const isTicketOrder = (order, ticket, trade) => sameOrder(order, trade, ticket.side) && Object.values(trade.legs).every(leg =>
+  order.legs.find(item => item.contract === leg.contract).side === ((leg.side === 'sell') === (ticket.side === 'open') ? 'sell' : 'buy'));
+
+/** True if its price, size, and type are the approved ones too. */
+const isAsApproved = (order, { robinhoodOrder: want }) => order.type === 'limit' && order.limit_price === Number(want.price) &&
+  order.quantity === Number(want.quantity) && order.direction === want.direction;
 
 /**
  * How a trade ended without one of our tickets: Mathew closed it in the app, or Robinhood closed it.
@@ -398,7 +516,7 @@ function closedOutside(orders, recorded, trade) {
  * Brings the records in line with what Robinhood shows: fills at their real price, orders that ended,
  * an approved ticket whose order was never recorded, and a trade that closed outside our tickets.
  */
-export async function sync({ root, config, feed, now }) {
+export const sync = locked(async ({ root, config, feed, now }) => {
   const before = await readRealState(root, now);
   requireAccount(feed, before.tickets);
   const orders = await feed.broker.orders();
@@ -406,12 +524,14 @@ export async function sync({ root, config, feed, now }) {
   const tradeOf = ticket => ticket.trade ?? before.trades.find(item => item.id === ticket.tradeId);
   const changes = [];
   const problems = [];
+  // Each has a key, so that one Mathew already looked at doesn't stop trading again. No key: it can't stop anything yet.
+  const report = (text, key = null) => problems.push({ text, key });
   const note = (ticket, status, more = {}) => changes.push({ ticketId: ticket.id, tradeId: ticket.tradeId, side: ticket.side, status, ...more });
 
   // An order placed but never recorded, even one Mathew approved late in the Robinhood app. Newest ticket first.
   const working = before.tickets.filter(ticket => ticket.placed && !ticket.outcome);
   for (const ticket of before.tickets.filter(item => item.approval && !item.placed).reverse()) {
-    const order = orders.find(item => !recorded.has(item.id) && !DEAD.includes(item.status) && sameOrder(item, tradeOf(ticket), ticket.side) &&
+    const order = orders.find(item => !recorded.has(item.id) && !DEAD.includes(item.status) && isTicketOrder(item, ticket, tradeOf(ticket)) &&
       !(Date.parse(item.created_at) < Date.parse(ticket.approval.at)));
     if (order) {
       await writeOnce(root, 'placed', ticket.id, { orderId: order.id, placedAt: order.created_at ?? iso(now) }, 'This ticket already has an order ID');
@@ -421,32 +541,55 @@ export async function sync({ root, config, feed, now }) {
     } else if (!ticket.notplaced && now - Date.parse(ticket.approval.at) >= NOT_PLACED_MINUTES * 60_000) {
       await writeOnce(root, 'notplaced', ticket.id, { at: iso(now) }, 'This ticket already ended');
       note(ticket, 'not_placed');
-    } else if (!ticket.notplaced) problems.push(`The approved ${ticket.symbol} ${KIND[ticket.strategy]} order isn't at Robinhood yet. It may be waiting for Mathew in the Robinhood app. Sync again in ${NOT_PLACED_MINUTES} minutes`);
+      report(`The approved ${ticket.symbol} ${KIND[ticket.strategy]} order (${ticket.side}) never showed up at Robinhood`, `${ticket.id}:not_placed`);
+    } else if (!ticket.notplaced) report(`The approved ${ticket.symbol} ${KIND[ticket.strategy]} order isn't at Robinhood yet. It may be waiting for Mathew in the Robinhood app. Sync again in a minute`);
   }
 
   for (const ticket of working) {
     const order = orders.find(item => item.id === ticket.placed.orderId);
-    if (!order) { problems.push(`Order ${ticket.placed.orderId} (${ticket.tradeId}) is not in the saved orders`); continue; }
+    if (!order) { report(`Order ${ticket.placed.orderId} (${ticket.tradeId}) is not in Robinhood's list of orders`, `${ticket.placed.orderId}:missing`); continue; }
+    if (!isTicketOrder(order, ticket, tradeOf(ticket))) {
+      report(`Order ${order.id} is not the order that was approved for ${ticket.tradeId}`, `${order.id}:wrong`);
+      continue;
+    }
+    // A wrong price is a mistake to stop for, but the trade is real, so it is still recorded and watched.
+    if (!isAsApproved(order, ticket)) report(`Order ${order.id} doesn't have the approved price, size, or type`, `${order.id}:terms`);
     if (order.status === 'filled') {
-      if (!(order.avg_fill_price >= 0) || order.avg_fill_price === null || order.exec_quantity !== tradeOf(ticket).quantity) { problems.push(`Order ${order.id} shows filled without a usable price and quantity`); continue; }
-      await writeOnce(root, 'outcome', ticket.id, { status: 'filled', price: order.avg_fill_price, at: iso(now) }, 'This ticket already ended');
-      note(ticket, 'filled', { price: order.avg_fill_price });
-    } else if (order.exec_quantity > 0) problems.push(`Order ${order.id} is only partly filled. Mathew needs to look`);
+      const { avg_fill_price: price } = order;
+      if (!Number.isFinite(price) || price < 0 || price > tradeOf(ticket).width || order.exec_quantity !== tradeOf(ticket).quantity) {
+        report(`Order ${order.id} shows filled without a usable price and quantity`, `${order.id}:fill`);
+        continue;
+      }
+      if (ticket.side === 'open' ? price < ticket.price - 0.005 : price > ticket.price + 0.005) report(`Order ${order.id} filled at $${price}, worse than its $${ticket.price} limit`, `${order.id}:price`);
+      await writeOnce(root, 'outcome', ticket.id, { status: 'filled', price, at: iso(now) }, 'This ticket already ended');
+      note(ticket, 'filled', { price });
+    } else if (order.exec_quantity > 0) report(`Order ${order.id} is only partly filled`, `${order.id}:partial`);
     else if (DEAD.includes(order.status)) {
       await writeOnce(root, 'outcome', ticket.id, { status: order.status, at: iso(now) }, 'This ticket already ended');
       note(ticket, order.status);
     }
   }
 
+  // An opening order that no ticket allowed: a mistake, or Mathew's own trade. Either way, no more until he has looked.
+  const since = Date.parse(before.tickets.find(ticket => !ticket.test)?.createdAt);
+  for (const order of orders.filter(item => !recorded.has(item.id) && !DEAD.includes(item.status) && config.symbols.includes(item.underlying) &&
+    item.legs.some(leg => leg.positionEffect !== 'close') && !(Date.parse(item.created_at) < since) && Number.isFinite(since))) {
+    report(`Order ${order.id} opens ${order.underlying} options without a ticket`, `${order.id}:unknown`);
+  }
+
   const held = await positionsOf(feed);
-  for (const trade of (await readRealState(root, now)).trades.filter(item => !item.exit && !holdsAll(held, item))) {
+  const filled = await readRealState(root, now);
+  const settling = filled.tickets.some(ticket => ticket.outcome?.status === 'filled' && now - Date.parse(ticket.outcome.at) < SETTLING_MINUTES * 60_000);
+  for (const trade of filled.trades.filter(item => !item.exit && !holdsAll(held, item))) {
     const entry = before.tickets.find(ticket => ticket.side === 'open' && ticket.tradeId === trade.id && trade.orders.some(order => order.ticketId === ticket.id && order.status === 'filled'));
     const gone = holdings(held, trade).every(quantity => quantity === 0);
     const outside = gone ? closedOutside(orders, recorded, trade) : null;
     const touched = orders.some(order => !recorded.has(order.id) && order.status === 'filled' && order.legs.some(leg => leg.positionEffect === 'close' && contractsOf(trade).includes(leg.contract)));
     const bar = gone && !touched && easternDate(now) > trade.expiration && (feed.snapshot.history?.[trade.symbol] ?? []).find(item => item.date === trade.expiration);
     if (!outside && !bar) {
-      problems.push(`${trade.id}: Robinhood doesn't show every option as recorded. Mathew needs to look in the app`);
+      const expired = gone && !touched && easternDate(now) > trade.expiration;
+      report(expired ? `${trade.id} expired. Add daily get_equity_historicals to the capture and sync again` : `${trade.id}: Robinhood doesn't show every option as recorded`,
+        expired || settling ? null : `${trade.id}:legs`);
       continue;
     }
     const ended = outside ? { debit: outside.debit, fees: trade.fees.close, reasons: [reason('CLOSED_OUTSIDE', `Closed by Robinhood order ${outside.ids.join(', ')}, not from a ticket`)] }
@@ -454,11 +597,48 @@ export async function sync({ root, config, feed, now }) {
     await writeOnce(root, 'ended', entry.id, { closedAt: iso(now), ...ended }, 'This trade already ended');
     changes.push({ tradeId: trade.id, status: ended.reasons[0].code, price: ended.debit });
   }
-  return { changes, problems, ...summary(await readRealState(root, now), config, now) };
+
+  // Options Robinhood shows beyond our open trades and the entries still on their way.
+  const after = await readRealState(root, now);
+  const expected = new Map(counted(after).filter(trade => !trade.exit).flatMap(trade => contractsOf(trade).map(contract => [contract, trade.quantity])));
+  const extra = [...held].filter(([contract, { underlying, quantity }]) => config.symbols.includes(underlying) && Math.abs(quantity) > (expected.get(contract) ?? 0));
+  if (extra.length) report(`The account holds options these records don't have: ${extra.map(([contract]) => contract).join(', ')}`, settling ? null : `extra:${extra.map(([contract]) => contract).sort().join(',')}`);
+
+  const seen = await alreadySeen(root);
+  const fresh = problems.filter(item => item.key && !seen.has(item.key));
+  const stopping = fresh.length > 0 && !after.stopped;
+  if (stopping) await stopNow(root, fresh.map(item => item.text).join('. '), now, fresh.map(item => item.key));
+  const state = stopping ? await readRealState(root, now) : after;
+  return { changes, problems: problems.map(item => item.text), tellMathew: messages({ changes, state, stopping, problems }), ...summary(state, config, now) };
+});
+
+const money = value => `$${Math.abs(value).toFixed(2)}`;
+const REASONS = { TAKE_PROFIT: 'it reached its profit', STOP_LOSS: 'it reached its loss limit', TIME: 'it was time to close', MATHEW_ASKED: 'you asked',
+  CLOSED_OUTSIDE: 'it was closed outside our orders', EXPIRED: 'it expired' };
+
+/** One line for Mathew about each thing that happened, so no real order goes by unmentioned. */
+function messages({ changes, state, stopping, problems }) {
+  const lines = changes.flatMap(({ tradeId, side, status, price, ticketId }) => {
+    const trade = state.trades.find(item => item.id === tradeId);
+    const ticket = state.tickets.find(item => item.id === ticketId);
+    const name = `${(trade ?? ticket.trade).symbol} ${KIND[(trade ?? ticket.trade).strategy]}`;
+    if (status === 'order_found') return [];
+    if (status === 'filled' && side === 'open') {
+      return [`REAL MONEY: opened a ${name} expiring ${dayName(trade.expiration)}. Collected ${money(price * 100)}, can lose ${money(trade.maxLoss)}. Closes at ${money(trade.takeProfit * 100)} for a profit or ${money(trade.stop * 100)} for a loss.`];
+    }
+    if (trade?.exit && (status === 'filled' || !side)) {
+      return [`REAL MONEY: the ${name} is closed because ${REASONS[trade.exit.reasons[0].code] ?? 'an exit was hit'}. Result after fees: ${trade.exit.profit < 0 ? 'a loss' : 'a profit'} of ${money(trade.exit.profit)}.`];
+    }
+    const what = { canceled: 'was cancelled before it filled', expired: 'ended the day without filling', rejected: 'was rejected by Robinhood', not_placed: 'never showed up at Robinhood' }[status];
+    return [`REAL MONEY: the order to ${side} the ${name} ${what}.${side === 'close' ? ' The trade is still open.' : ''}`];
+  });
+  if (stopping) lines.push(`REAL MONEY: I stopped opening new real trades. ${problems.filter(item => item.key).map(item => item.text).join('. ')}. Please look in the Robinhood app. Open trades still close by their rules. To start again, type: resume real trades`);
+  return lines;
 }
 
 const summary = (state, config, now) => ({
   realMoney: { put_spread: config.putSpread.realMoney, condor: config.condor.realMoney },
+  approval: { open: config.real.openApproval, close: config.real.closeApproval }, stopped: state.stopped,
   open: state.trades.filter(trade => !trade.exit).map(({ id, strategy, credit, takeProfit, stop, closeBy, maxLoss: mostItCanLose }) => ({ id, strategy, credit, takeProfit, stop, closeBy, mostItCanLose })),
   pending: state.pending.map(ticket => shown(ticket, state, now)),
   closed: state.trades.filter(trade => trade.exit).map(({ id, exit }) => ({ id, reason: exit.reasons[0].code, profit: exit.profit })),

@@ -40,6 +40,7 @@ export function validateConfig(config) {
   if (!Array.isArray(config.symbols) || !config.symbols.length || config.symbols.some(symbol => !/^[A-Z]{1,6}$/.test(symbol))) fail('symbols must be a list of tickers');
   if (minutesOf(config.entryWindow?.from) >= minutesOf(config.entryWindow?.to)) fail('entryWindow must start before it ends');
   above0(config.real, 'real.', ['weeklyLossLimit']);
+  for (const key of ['openApproval', 'closeApproval']) if (!['ask', 'auto'].includes(config.real[key])) fail(`real.${key} must be "ask" or "auto"`);
   if ((config.condor.realMoney || config.putSpread.realMoney) && config.contracts !== 1) fail('contracts must be 1 while real money is on');
   above0(config.condor, 'condor.', ['minCredit', 'realTimeExitMinutesBeforeClose']);
   above0(config.putSpread, 'putSpread.', ['minDays', 'targetDays', 'maxDays', 'maxDelta', 'minCreditToRisk', 'maxOpen']);
