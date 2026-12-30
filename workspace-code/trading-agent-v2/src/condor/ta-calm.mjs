@@ -1,7 +1,8 @@
 /**
  * The 9:45 AM TA check: is SPY calm, and is QQQ calm? For an iron condor, calm means the 9 and 20
  * EMA on the 5-minute chart are flat and close together, and RSI on the 5-minute and 1-hour charts
- * is near the middle. The limits live in config/condor-ta.json.
+ * is near the middle. While `rsiDecides` is false (Mathew's choice for paper trading, 2026-12-30),
+ * RSI is only recorded: a reading outside its range is noted but never causes a SKIP. The limits live in config/condor-ta.json.
  */
 import { emaSeries, round, rsi } from '../swing/chart-math.mjs';
 import { easternClock } from '../swing/robinhood-raw.mjs';
@@ -29,9 +30,10 @@ export function calmReadings({ fiveMinute, hourly, price, settings }) {
   };
 }
 
-/** GO when every reading is inside its limit; otherwise SKIP with each reason. */
+/** GO when every reading that decides is inside its limit; otherwise SKIP with each reason. */
 export function judgeCalm(readings, settings) {
   const reasons = [];
+  const rsiNotes = [];
   const add = (code, text) => reasons.push({ code, text });
   const side = readings.emaGapPct > 0 ? 'up' : 'down';
   if (Math.abs(readings.emaGapPct) > settings.emaMaxGapPct) {
@@ -45,10 +47,13 @@ export function judgeCalm(readings, settings) {
   }
   for (const [key, chart] of [['rsi5m', '5-minute'], ['rsi1h', '1-hour']]) {
     const { min, max } = settings[key];
-    if (readings[key] < min || readings[key] > max) add(key === 'rsi5m' ? 'RSI_5M' : 'RSI_1H', `${chart} RSI is ${readings[key]} (calm is ${min} to ${max})`);
+    if (readings[key] >= min && readings[key] <= max) continue;
+    const text = `${chart} RSI is ${readings[key]} (calm is ${min} to ${max})`;
+    if (settings.rsiDecides) add(key === 'rsi5m' ? 'RSI_5M' : 'RSI_1H', text);
+    else rsiNotes.push(`${text}; recorded only`);
   }
-  if (reasons.length) return { decision: 'SKIP', reasons };
-  return { decision: 'GO', reasons: [{ code: 'CALM', text: `EMAs flat and close (${Math.abs(readings.emaGapPct)}% apart), RSI ${readings.rsi5m} on 5-minute and ${readings.rsi1h} on 1-hour` }] };
+  if (reasons.length) return { decision: 'SKIP', reasons, rsiNotes };
+  return { decision: 'GO', reasons: [{ code: 'CALM', text: `EMAs flat and close (${Math.abs(readings.emaGapPct)}% apart), RSI ${readings.rsi5m} on 5-minute and ${readings.rsi1h} on 1-hour` }], rsiNotes };
 }
 
 /** One symbol's readings from the saved replies. Throws, saying why, when they are missing or old. */

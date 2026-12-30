@@ -41,7 +41,7 @@ Send Mathew one line per symbol, copied from `lines`: GO or SKIP and why. GO mea
 Code compares the readings with `config/condor-ta.json`. Only Mathew changes those numbers; never edit them yourself.
 
 - **9 and 20 EMA, 5-minute chart:** close together, and the 20 EMA flat over the last 15 minutes. A cross in the last 30 minutes with the gap still growing is a SKIP.
-- **RSI, 5-minute and 1-hour charts:** inside the range in the settings.
+- **RSI, 5-minute and 1-hour charts:** recorded only for now (Mathew's choice, 2026-12-30). Code saves both readings and notes any outside 40 to 60 in `rsiNotes`, but RSI never causes a SKIP while `rsiDecides` is false in the settings. Add those notes to your line for the symbol.
 
 These are starting points for paper trading, not proven limits. Every reading is saved, GO or SKIP, so they can be checked against what happened.
 

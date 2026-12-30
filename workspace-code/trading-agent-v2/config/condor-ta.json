@@ -4,6 +4,7 @@
     "startTime": "09:45",
     "endTime": "10:15",
     "maxQuoteAgeMinutes": 5,
+    "rsiDecides": false,
     "rsi5m": { "min": 40, "max": 60 },
     "rsi1h": { "min": 40, "max": 60 },
     "emaMaxGapPct": 0.1,

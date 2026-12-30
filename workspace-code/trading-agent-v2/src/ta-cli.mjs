@@ -17,7 +17,7 @@ function checkSettings(settings) {
     calm?.emaMaxGapPct, calm?.emaMaxSlopePct, calm?.freshCrossBars];
   const counts = [calm?.emaSlopeBars, levels?.dailySessions, levels?.twoHourBars, levels?.pivotBars, levels?.linesPerSide];
   if (settings?.schemaVersion !== 1 || !numbers.every(value => Number.isFinite(value) && value >= 0) ||
-      !counts.every(value => Number.isInteger(value) && value > 0) ||
+      typeof calm?.rsiDecides !== 'boolean' || !counts.every(value => Number.isInteger(value) && value > 0) ||
       ![calm.startTime, calm.endTime].every(value => /^\d\d:\d\d$/.test(value ?? ''))) {
     throw new Error('config/condor-ta.json is missing a setting or has one that is not a number');
   }

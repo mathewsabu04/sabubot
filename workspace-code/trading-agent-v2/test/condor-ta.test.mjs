@@ -18,7 +18,7 @@ const at = (time, date = DAY) => Date.parse(`${date}T${time}:00-05:00`);
 const iso = ms => new Date(ms).toISOString();
 
 const quiet = { emaGapPct: 0.02, emaSlopePct: -0.01, spreading: false, barsSinceCross: 12, rsi5m: 52, rsi1h: 55 };
-const judge = extra => judgeCalm({ ...quiet, ...extra }, settings.calm);
+const judge = (extra, rsiDecides = true) => judgeCalm({ ...quiet, ...extra }, { ...settings.calm, rsiDecides });
 const codes = result => result.reasons.map(reason => reason.code);
 
 test('calm readings are GO, and each limit skips on its own', () => {
@@ -29,6 +29,14 @@ test('calm readings are GO, and each limit skips on its own', () => {
   }
   assert.equal(judge({ rsi5m: 40, rsi1h: 60, emaGapPct: 0.1 }).decision, 'GO', 'a reading on the limit still counts as calm');
   assert.equal(judge({ barsSinceCross: 2, spreading: false }).decision, 'GO', 'a fresh cross that is closing again is not a trend');
+});
+
+test('while RSI is only recorded, it is noted but never skips', () => {
+  assert.equal(settings.calm.rsiDecides, false);
+  const result = judge({ rsi5m: 75, rsi1h: 30 }, false);
+  assert.equal(result.decision, 'GO');
+  assert.equal(result.rsiNotes.length, 2);
+  assert.deepEqual(codes(judge({ emaGapPct: 0.3, rsi5m: 75 }, false)), ['EMA_APART']);
 });
 
 test('a steady climb reads as a trend and a flat wobble reads as calm', () => {
@@ -166,7 +174,7 @@ test('a sharp open is SKIP with the reasons, and a price past every line has no 
   await save('jump', { time: '09:45', price: 606, today: [603, 605, 606, 606] });
   const { SPY } = (await ta('09:46', 'calm', 'jump')).symbols;
   assert.equal(SPY.decision, 'SKIP');
-  assert.ok(codes(SPY).includes('EMA_APART') && codes(SPY).includes('RSI_5M'));
+  assert.ok(codes(SPY).includes('EMA_APART') && SPY.rsiNotes.length > 0);
 
   const other = await project();
   await other.save('high', { time: '09:00', price: 650 });
