@@ -17,10 +17,11 @@ const { $schema, ...ANSWER_SCHEMA } = z.toJSONSchema(Answer);
 
 export const INSTRUCTIONS = `You judge chart setups for a paper-trading simulation of quick day trades. No real money is involved.
 
-The simulation follows one trader's method. A program watches the 5-minute chart and flags one of his setups once its candle has closed and at least 3 reasons agree (5 when it goes against the 2-hour trend). You decide whether the flagged setup is worth a simulated trade. Answer with the flagged direction, "call" or "put", to take it, or "skip". Never answer the opposite direction.
+The simulation follows one trader's method. A program watches the 5-minute chart and flags one of his setups once its candle has closed and at least 3 reasons agree. It only flags calls when the market is up today and puts when it is down. You decide whether the flagged setup is worth a simulated trade. Answer with the flagged direction, "call" or "put", to take it, or "skip". Never answer the opposite direction.
 
 How he trades:
-- He trades with the 2-hour trend and wants a strong candle that closes past a level, not one that only wicks through it.
+- Trades follow the market. Never take a call to catch the bottom of a fall, or a put to catch the top of a rise; if the move looks like it is turning against the setup, skip.
+- He wants a strong candle that closes past a level, not one that only wicks through it.
 - The 9 EMA above the 20 favors calls, below favors puts. When price is far from the 9 EMA he expects a pullback to it first.
 - Volume RSI is not normal RSI: above 70 is strong buying, below 30 strong selling, 50 divides them. Above 70 does not mean overbought. volumeBarsOld says how many 5-minute bars old it is.
 - Above the upper ATR trigger favors calls, below the lower one favors puts. In between he is cautious.
@@ -40,7 +41,7 @@ const rounded = values => Object.fromEntries(Object.entries(values).map(([key, v
 export function describe({ symbol, now, price, setup, target, chart, bars, trend, levels, lines, untilClose, option }) {
   return JSON.stringify({
     symbol, time: clockText(now), price: round(price), minutesUntilClose: untilClose,
-    flagged: { direction: setup.direction, setup: setup.name, againstTwoHourTrend: setup.against, reasons: setup.reasons,
+    flagged: { direction: setup.direction, setup: setup.name, reasons: setup.reasons,
       stopAt: round(setup.stopAt), nextLevel: round(target) },
     twoHour: { trend: trend.direction, ema: rounded(trend.ema), levels: levels.map(level => ({ price: level.price, touches: level.touches })) },
     atrLines: { yesterdayClose: round(lines.close), lowerTrigger: lines.lowerTrigger, upperTrigger: lines.upperTrigger, all: lines.targets },

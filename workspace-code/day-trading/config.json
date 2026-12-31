@@ -1,5 +1,6 @@
 {
   "symbols": ["IWM", "SPY"],
+  "marketSymbol": "SPY",
   "takeProfit": 0.20,
   "lossCaps": [0.20, 0.30, 0.50],
   "dailyLossLimit": 75,
@@ -19,7 +20,6 @@
   },
   "setups": {
     "minReasons": 3,
-    "minReasonsAgainstTrend": 5,
     "cooldownMinutes": 10
   },
   "polling": {

@@ -71,6 +71,24 @@ test('skips and failed answers never open a trade', async t => {
   assert.equal((await world.store.events(date)).filter(event => event.kind === 'buy').length, 0);
 });
 
+test('nothing is ever bought against the market', async t => {
+  const asked = [];
+  const world = await setUp(t, { settings: { dailyLossLimit: 10_000 }, judge: async input => {
+    const question = JSON.parse(input);
+    const open = symbol => world.feed.minutes.get(symbol).find(bar => bar.t === at(date, '09:30')).o;
+    const up = question.flagged.direction === 'call';
+    for (const symbol of ['SPY', question.symbol]) assert.equal(world.feed.price(symbol) > open(symbol), up);
+    assert.notEqual(question.twoHour.trend, up ? 'down' : 'up');
+    asked.push(question);
+    return { decision: question.flagged.direction, reason: 'r' };
+  } });
+  await play(world, '09:25', '15:30', 20);
+  const events = await world.store.events(date);
+  assert.ok(asked.length > 0);
+  assert.ok(!events.some(event => /skipped, /.test(event.text)));
+  assert.ok(events.some(event => /passed over: the market is/.test(event.text)));
+});
+
 test('an answer against the setup opens nothing', async t => {
   const world = await setUp(t, { judge: async input => ({ decision: JSON.parse(input).flagged.direction === 'call' ? 'put' : 'call', reason: 'r' }) });
   await play(world, '09:25', '14:00', 20);
@@ -80,21 +98,21 @@ test('an answer against the setup opens nothing', async t => {
 });
 
 test('the daily loss limit ends new trades for the day', async t => {
-  const world = await setUp(t, { settings: { dailyLossLimit: 10 } });
+  const world = await setUp(t);
+  await world.store.addResult({ tradeId: 'earlier', cap: 0.5, exit: 1, why: 'loss cap', dollars: -80, percent: -44, openedAt: at(date, '09:36') });
   await play(world, '09:25', '15:00', 20);
   const events = await world.store.events(date);
-  const lost = events.findIndex(event => /past the \$10 daily limit/.test(event.text));
-  assert.ok(lost > 0);
-  assert.ok(!events.slice(lost).some(event => event.kind === 'buy'));
+  assert.ok(events.some(event => /Down \$80\.00 today, past the \$75 daily limit/.test(event.text)));
+  assert.ok(!events.some(event => ['setup', 'buy'].includes(event.kind)));
 });
 
 test('starting late waits for the missing minutes before looking for setups', async t => {
   const world = await setUp(t);
-  await play(world, '11:00', '11:20');
+  await play(world, '10:30', '10:50');
   const events = await world.store.events(date);
   assert.ok(events.some(event => /without a price today/.test(event.text)));
   assert.ok(!events.some(event => event.kind === 'setup'));
-  await play(world, '11:21', '15:00');
+  await play(world, '10:51', '15:00');
   assert.ok((await world.store.events(date)).some(event => event.kind === 'setup'));
 });
 
@@ -117,7 +135,7 @@ test('a restart keeps watching the open trade, even when price history is down',
   world.feed.now = now + 5000;
   world.feed.optionQuotes = async ids => new Map(ids.map(id => [id, { bid: 0.2, ask: 0.21, delta: 0.1, at: world.feed.now }]));
   await assert.rejects(second.tick(now + 5000), /bars is down/);
-  const results = await world.store.results();
+  const results = (await world.store.results()).filter(result => result.tradeId === trade.id);
   assert.deepEqual(results.map(r => [r.tradeId, r.why, r.late]), [0, 1, 2].map(() => [trade.id, 'loss cap', true]));
 });
 

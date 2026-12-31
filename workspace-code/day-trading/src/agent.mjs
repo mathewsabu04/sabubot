@@ -2,11 +2,11 @@
  * The trading day, one step at a time. `tick(now)` does everything that is due at that moment, so
  * the same code runs live, after a restart, and in the simulated day in the tests.
  */
-import { MINUTE, clockText, easternClock, session } from './clock.mjs';
+import { MINUTE, OPEN_MINUTE, clockText, easternClock, session } from './clock.mjs';
 import { MinuteBars, aggregate, endOf, finished } from './bars.mjs';
 import { atrLines } from './indicators.mjs';
 import { findLevels } from './levels.mjs';
-import { findSetup, nextTarget, readChart, readTrend, roomProblem } from './setups.mjs';
+import { findSetup, marketDirection, nextTarget, readChart, readTrend, roomProblem } from './setups.mjs';
 import { describe } from './judge.mjs';
 import { entryProblem, isClosed, openTrade, updateTrade, watchCandle, watchLevel, worstLoss } from './paper.mjs';
 import { SignInNeeded } from './robinhood.mjs';
@@ -27,6 +27,7 @@ export class Agent {
   constructor({ feed, judge, store, config, say = () => {}, notify = () => {} }) {
     Object.assign(this, { feed, judge, store, config, say, notify });
     this.state = null;
+    if (!config.symbols.includes(config.marketSymbol)) throw new Error(`symbols in config.json must include ${config.marketSymbol}, the market`);
   }
 
   /** Returns 'waiting', 'running' or 'done' for the day. */
@@ -190,8 +191,15 @@ export class Agent {
     const trend = readTrend(twoHour);
     const bars = [...stock.past[5], ...finished(aggregate(minutes, 5), 5, now)];
     const chart = readChart(bars, { levels, lines: stock.lines, trend });
-    const setup = findSetup(chart, trend, setups);
-    if (!setup) return;
+    const market = this.#marketFor(symbol, trend, day, now);
+    const setup = findSetup(chart, market, setups);
+    if (!setup) {
+      for (const move of ['up', 'down']) {
+        const against = findSetup(chart, move, setups);
+        if (against) await this.#event(now, 'pass', `${symbol} ${against.direction} setup (${against.name}) passed over: the market is ${market}`);
+      }
+      return;
+    }
     const target = nextTarget(setup.move, stock.price, levels, stock.lines);
     const key = `${symbol} ${setup.direction}`;
     if (now - (this.state.asked[key] ?? -Infinity) < setups.cooldownMinutes * MINUTE) return;
@@ -210,6 +218,18 @@ export class Agent {
     await this.store.saveState(this.state);
     await this.#event(now, 'setup', `${symbol} ${setup.direction} setup (${setup.name}) at ${stock.price}, ${setup.score} reasons: ${setup.reasons.join('; ')}`);
     this.#ask({ symbol, now, price: stock.price, setup, target, levels, lines: stock.lines, trend, chart, bars: bars.slice(-40), untilClose: day.untilClose });
+  }
+
+  /** The market's direction right now for a trade in `symbol`; 'mixed' when a price is missing. */
+  #marketFor(symbol, trend, day, now) {
+    const days = [...new Set([this.config.marketSymbol, symbol])].map(name => {
+      const { price, at, today, lines } = this.#market.get(name);
+      const fresh = price !== null && now - at <= this.config.polling.staleQuoteSeconds * 1000;
+      const [first] = today.closed(day.date, now);
+      const opened = first && easternClock(first.t).minutes === OPEN_MINUTE;
+      return fresh && opened ? { price, open: first.o, close: lines.close } : null;
+    });
+    return days.includes(null) ? 'mixed' : marketDirection(days, trend);
   }
 
   /** His daily loss limit: once any cap version has lost this much today, no new trades. */
@@ -266,7 +286,7 @@ export class Agent {
         await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but it's too close to the end of the day`);
       } else if (!await this.#doneForToday(day, now)) {
         try {
-          await this.#enter(question, answer, now);
+          await this.#enter(question, answer, day, now);
         } catch (problem) {
           if (problem instanceof SignInNeeded) throw problem;
           await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but no trade: ${problem.message}`);
@@ -275,10 +295,12 @@ export class Agent {
     }
   }
 
-  async #enter({ symbol, setup, target }, answer, now) {
+  async #enter({ symbol, setup, target, trend }, answer, day, now) {
     const { entries, polling, lossCaps, takeProfit } = this.config;
     const { price, at } = this.#market.get(symbol);
     if (now - at > polling.staleQuoteSeconds * 1000) throw new Error('the stock price is too old');
+    const market = this.#marketFor(symbol, trend, day, now);
+    if (market !== setup.move) throw new Error(`the market is now ${market}`);
     // Price moved while Claude was thinking, so the room is measured again.
     const room = roomProblem({ direction: setup.move, price, stopAt: setup.stopAt, target, minRewardToRisk: entries.minRewardToRisk });
     if (room) throw new Error(room);

@@ -26,28 +26,36 @@ here touches its trades.
    | Key level hold | A candle dips to a key level and closes back up off it |
    | Gap at the open | It opens well above yesterday's close, 9 above 20, Volume RSI above 70 |
 
-4. **At least 3 reasons must agree**, or 5 against the 2-hour trend. The setup counts as one. The
-   others are: 9 EMA above the 20, price above the 200 EMA, Volume RSI above 50, price above the upper
-   ATR trigger, the 2-hour trend, price above the busiest price, and a reversal candle.
-5. **There must be room.** The next key level or ATR line has to be at least twice as far away as the stop.
-6. **Claude answers call, put or skip.** It is asked only when a setup passes. It can take the setup
+4. **Trades only follow the market.** Calls are allowed only when the market is up, puts only when it
+   is down. Up means SPY and the stock being traded are both above yesterday's close and today's
+   open, and the 2-hour trend isn't down. Down is the reverse. Anything else is mixed, and nothing is
+   bought. A bounce on a down day isn't a call until price is back above both. On a day that falls
+   while the 2-hour trend is still up, it waits. This is checked again just before buying.
+5. **At least 3 reasons must agree.** The setup counts as one. The others are: 9 EMA above the 20,
+   price above the 200 EMA, Volume RSI above 50, price above the upper ATR trigger, the 2-hour trend,
+   price above the busiest price, and a reversal candle.
+6. **There must be room.** The next key level or ATR line has to be at least twice as far away as the stop.
+7. **Claude answers call, put or skip.** It is asked only when a setup passes. It can take the setup
    or skip it, not trade the other way. No answer means skip.
-7. **It opens one paper contract**, 2 strikes out of the money in the first expiration after today,
+8. **It opens one paper contract**, 2 strikes out of the money in the first expiration after today,
    or 3 when the second fails a check. A $1 move must gain at least 20%, implied volatility must
    be under 50%, and at least 500 contracts must have traded that day.
-8. **It sells everything** at the first of these: a 20% gain, the next level, a 5-minute candle that
+9. **It sells everything** at the first of these: a 20% gain, the next level, a 5-minute candle that
    closes back past the setup's level (a wick doesn't count), the hard loss cap, or 5 minutes before the close.
-9. **The hard loss cap is followed three ways**, at 20%, 30% and 50%, to help choose one. A new trade
+10. **The hard loss cap is followed three ways**, at 20%, 30% and 50%, to help choose one. A new trade
    in the same stock waits until all three have ended.
-10. **After losing $75 in a day**, on any of the three, it opens nothing new.
+11. **After losing $75 in a day**, on any of the three, it opens nothing new.
 
 ## What is his and what is ours
+
+Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend.
 
 He teaches the setups, the closing-price stop, 3 to 4 agreeing reasons, reward of at least twice the
 risk (3 times by late 2025), the 20% gain, the contract checks and a daily loss limit. He does these
 by eye, so the numbers below are ours:
 
 - **Key levels:** prices where 2-hour candle bodies turned, or long wicks ended, on at least two visits.
+- **Market up or down:** the SPY, open and yesterday's close test above.
 - **2-hour trend:** up when the 9 EMA is above the 20 and price is above the 20.
 - **Strong candle:** a body 1 to 2.5 times the recent average. He also skips oversized ones.
 - **Matching lows:** within a quarter of a normal candle, at least 3 candles apart.

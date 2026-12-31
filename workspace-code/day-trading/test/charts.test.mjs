@@ -4,7 +4,7 @@ import { MinuteBars, aggregate, finished } from '../src/bars.mjs';
 import { MINUTE, session } from '../src/clock.mjs';
 import { atrLines, busiestPrice, ema, rsi, volumeRsi } from '../src/indicators.mjs';
 import { findLevels } from '../src/levels.mjs';
-import { findSetup, nextTarget, readChart, readTrend, roomProblem } from '../src/setups.mjs';
+import { findSetup, marketDirection, nextTarget, readChart, readTrend, roomProblem } from '../src/setups.mjs';
 import { at } from './helpers/fake-market.mjs';
 
 const day = '2027-01-05';
@@ -123,7 +123,7 @@ function chartOf(closes, { flip = false, levels = [], trend = 'mixed', gap = 0, 
   return readChart(bars, { levels: levels.map(price => ({ price: mirror(price), touches: 2 })), lines: null, trend: { direction } });
 }
 const names = chart => ['up', 'down'].flatMap(side => chart.sides[side].setups.map(setup => `${side}: ${setup.name}`));
-const rules = { minReasons: 3, minReasonsAgainstTrend: 5 };
+const rules = { minReasons: 3 };
 
 for (const flip of [false, true]) {
   const side = flip ? 'down' : 'up';
@@ -152,15 +152,15 @@ for (const flip of [false, true]) {
     assert.ok(setupsOf([100.7], { gap: 0.6, rising: true }).includes(`${side}: gap at the open`));
     assert.ok(!setupsOf([100.7], { gap: 0.6 }).includes(`${side}: gap at the open`));
   });
-  test(`${side}: 3 reasons with the trend, 5 against it`, () => {
-    const closes = [100.2, 100, 100.3, 100.2, 100.55];
-    const chart = chartOf(closes, { flip });
-    const setup = findSetup(chart, { direction: 'mixed' }, rules);
-    assert.equal(setup.direction, flip ? 'put' : 'call');
-    assert.ok(setup.score >= 3);
+  test(`${side}: a setup needs 3 reasons`, () => {
+    const chart = chartOf([100.2, 100, 100.3, 100.2, 100.55], { flip });
+    assert.equal(findSetup(chart, side, rules).direction, flip ? 'put' : 'call');
+    assert.equal(findSetup(chart, flip ? 'up' : 'down', rules), null);
+    chart.sides[side].setups = chart.sides[side].setups.slice(0, 1);
     chart.sides[side].reasons = chart.sides[side].reasons.slice(0, 2);
-    assert.equal(findSetup(chart, { direction: side }, rules).against, false);
-    assert.equal(findSetup(chart, { direction: flip ? 'up' : 'down' }, rules), null);
+    assert.equal(findSetup(chart, side, rules).score, 3);
+    chart.sides[side].reasons.pop();
+    assert.equal(findSetup(chart, side, rules), null);
   });
 }
 
@@ -183,4 +183,16 @@ test('there must be twice as much room to the next level as to the stop', () => 
   assert.match(room(100, 98.9, 102), /1\.8 times/);
   assert.match(room(98, 99, 102), /back past/);
   assert.match(room(102.5, 99, 102), /already reached/);
+});
+
+test('the market is up or down only when everything agrees', () => {
+  const run = (days, trend = 'mixed') => marketDirection(days.map(([close, open, price]) => ({ close, open, price })), { direction: trend });
+  assert.equal(run([[100, 101, 102]]), 'up');
+  assert.equal(run([[100, 101, 102]], 'up'), 'up');
+  assert.equal(run([[100, 99, 98]]), 'down');
+  assert.equal(run([[100, 97, 99]]), 'mixed', 'a bounce on a down day is not a reason to buy calls');
+  assert.equal(run([[100, 103, 101]]), 'mixed', 'a fading gap is not up');
+  assert.equal(run([[100, 101, 102]], 'down'), 'mixed');
+  assert.equal(run([[100, 99, 98]], 'up'), 'mixed');
+  assert.equal(run([[100, 101, 102], [50, 49, 48]]), 'mixed', 'the stock and SPY must agree');
 });

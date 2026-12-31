@@ -1,7 +1,7 @@
 /**
  * FitToFlourish's method on the 5-minute chart. A closed candle must give one of his setups, and
- * enough reasons must agree: 3 with the 2-hour trend, 5 against it. README.md lists which numbers
- * are his and which are ours.
+ * at least 3 reasons must agree. Trades only follow the market's direction, which is Mathew's rule.
+ * README.md lists which numbers are the trader's and which are ours.
  */
 import { atr, busiestPrice, ema, volumeRsi } from './indicators.mjs';
 import { bodyBottom, bodyTop, bodyTurns } from './levels.mjs';
@@ -182,15 +182,28 @@ export function roomProblem({ direction, price, stopAt, target, minRewardToRisk 
 }
 
 /**
- * The setup on this chart, or null: { direction: 'call' | 'put', move: 'up' | 'down', name, stopAt,
- * score, against, reasons }. The setup itself counts as one reason, as do others on the same candle.
+ * Which way the market is going today, so trades only follow it: 'up', 'down' or 'mixed'.
+ * `days` holds { price, open, close } for SPY and for the stock being traded, where close is
+ * yesterday's. All must be above both prices, or all below, and the 2-hour trend must not point
+ * the other way. A fall that is bouncing, or a gap that is fading, is mixed.
  */
-export function findSetup(chart, trend, { minReasons, minReasonsAgainstTrend }) {
-  const found = Object.entries(chart.sides).filter(([, side]) => side.setups.length).map(([move, side]) => {
-    const against = trend.direction === OPPOSITE[move];
-    const reasons = [...side.setups.map(setup => setup.text), ...side.reasons];
-    const { name, stopAt } = side.setups[0];
-    return { direction: move === 'up' ? 'call' : 'put', move, name, stopAt, score: reasons.length, against, reasons };
-  }).filter(setup => setup.score >= (setup.against ? minReasonsAgainstTrend : minReasons)).sort((a, b) => b.score - a.score);
-  return found.length && found[0].score !== found[1]?.score ? found[0] : null;
+export function marketDirection(days, trend) {
+  for (const direction of ['up', 'down']) {
+    if (trend.direction !== OPPOSITE[direction] && days.every(({ price, open, close }) =>
+      beyond(direction, price, open) && beyond(direction, price, close))) return direction;
+  }
+  return 'mixed';
+}
+
+/**
+ * The setup on this chart in one direction, or null: { direction: 'call' | 'put', move, name, stopAt,
+ * score, reasons }. The setup itself counts as one reason, as do others on the same candle.
+ */
+export function findSetup(chart, move, { minReasons }) {
+  const side = chart.sides[move];
+  if (!side?.setups.length) return null;
+  const reasons = [...side.setups.map(setup => setup.text), ...side.reasons];
+  if (reasons.length < minReasons) return null;
+  const { name, stopAt } = side.setups[0];
+  return { direction: move === 'up' ? 'call' : 'put', move, name, stopAt, score: reasons.length, reasons };
 }

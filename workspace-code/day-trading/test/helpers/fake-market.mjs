@@ -1,4 +1,4 @@
-/** A made-up market: a repeatable random price path, late finished bars, and simple option prices. */
+/** A made-up market: a repeatable random price path that all stocks share, late finished bars, and simple option prices. */
 import { MINUTE, OPEN_MINUTE, closeMinute, easternClock, isSession } from '../../src/clock.mjs';
 
 export const at = (date, clock) => {
@@ -18,9 +18,9 @@ function randomizer(seed) {
 }
 
 export class FakeFeed {
-  constructor({ symbols, date, lagMinutes = 25, seed = 7, shape = null }) {
+  constructor({ symbols, date, lagMinutes = 25, seed = 11, shape = null }) {
     Object.assign(this, { symbols, date, lagMinutes, now: 0, calls: [], failing: new Set(), shape });
-    this.minutes = new Map(symbols.map((symbol, i) => [symbol, this.#path(seed + i, 600 + i * 50)]));
+    this.minutes = new Map(symbols.map((symbol, i) => [symbol, this.#path(seed, 600 + i * 50)]));
   }
 
   #path(seed, start) {
