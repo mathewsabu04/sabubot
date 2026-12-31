@@ -11,7 +11,7 @@ import { readJson } from '../storage/json-files.mjs';
 import { easternDate } from '../swing/robinhood-raw.mjs';
 import { dailyDir } from './daily-result.mjs';
 import { reason } from './action-gate.mjs';
-import { LEG_ROLES, STRATEGIES, closeByFor, feesFor, maxLoss, profit, rolesOf, rulesFor, valueAtExpiration } from './action-rules.mjs';
+import { LEG_ROLES, STRATEGIES, closeByFor, feesFor, maxLoss, profit, rolesOf, rulesFor, scoredApart, valueAtExpiration } from './action-rules.mjs';
 
 const isDate = name => /^\d{4}-\d{2}-\d{2}$/.test(name);
 const round = value => Math.round(value * 100) / 100;
@@ -159,10 +159,12 @@ function totals(trades) {
     averageWin: average(wins), averageLoss: average(losses), total: sum(profits) };
 }
 
-/** Each strategy and version on its own, with the trades a limit stopped kept apart. */
+/** Each strategy and version on its own, and each ticker in scoreApart on its own too, with the trades a limit stopped kept apart. */
 export function summarize({ trades, blocked, config }) {
-  return STRATEGIES.flatMap(strategy => rulesFor(config, strategy).variants.map(variant => {
-    const own = items => items.filter(trade => trade.strategy === strategy && trade.variant === variant.id);
-    return { strategy, variant: variant.id, ...totals(own(trades)), blocked: totals(own(blocked)) };
-  }));
+  const apart = scoredApart(config);
+  const groups = [config.symbols.filter(symbol => !apart.includes(symbol)), ...apart.map(symbol => [symbol])];
+  return groups.flatMap(symbols => STRATEGIES.flatMap(strategy => rulesFor(config, strategy).variants.map(variant => {
+    const own = items => items.filter(trade => symbols.includes(trade.symbol) && trade.strategy === strategy && trade.variant === variant.id);
+    return { symbols, strategy, variant: variant.id, ...totals(own(trades)), blocked: totals(own(blocked)) };
+  })));
 }

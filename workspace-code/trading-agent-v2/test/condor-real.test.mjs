@@ -36,7 +36,7 @@ const chain = symbol => [
   ...[[584, 2.80, 2.82, 0.21], [583, 2.60, 2.62, 0.195], [582, 2.42, 2.44, 0.18], [580, 2.20, 2.22, 0.165], [579, 2.07, 2.09, 0.15]].map(([strike, ...rest]) => row(symbol, 'put', twoWeeks, strike, ...rest)),
   ...[[3, 0.80, 0.81, 0.25], [6, 0.35, 0.36, 0.10], [9, 0.14, 0.15, 0.04]].flatMap(([away, ...rest]) => [row(symbol, 'put', date, 600 - away, ...rest), row(symbol, 'call', date, 600 + away, ...rest)])
 ];
-const rows = [...chain('SPY'), ...chain('QQQ')];
+const rows = [...chain('SPY'), ...chain('QQQ'), ...chain('IWM')];
 const byId = new Map(rows.map(item => [item.id, item]));
 
 /** A pretend Agentic account: it previews, takes, fills, and cancels orders the way the tool schemas describe. */
@@ -53,7 +53,7 @@ async function account({ config = on, power = '1050.00' } = {}) {
     const id = `cap-${count += 1}`;
     const quoted = sold ? rows.filter(item => [582, 579, 594, 591, 606, 609].includes(item.strike)) : rows;
     const files = {
-      'get_equity_quotes.json': { results: ['SPY', 'QQQ'].map(symbol => ({ symbol, last_trade_price: '600.0', venue_last_trade_time: asOf })) },
+      'get_equity_quotes.json': { results: ['SPY', 'QQQ', 'IWM'].map(symbol => ({ symbol, last_trade_price: '600.0', venue_last_trade_time: asOf })) },
       'get_option_instruments.json': { results: rows.map(item => ({ id: item.id, chain_symbol: item.symbol, expiration_date: item.expiration, type: item.type, strike_price: String(item.strike) })) },
       'get_option_quotes.json': { results: quoted.map(item => {
         const [bid, ask] = sold && [582, 594, 606].includes(item.strike) ? sold : sold ? [0.05, 0.06] : [item.bid, item.ask];
@@ -71,7 +71,7 @@ async function account({ config = on, power = '1050.00' } = {}) {
   };
   bot.go = async (condor = {}, spread = {}, clock = '10:01') => {
     const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
-    const both = item => ({ SPY: item, QQQ: item });
+    const both = item => ({ SPY: item, QQQ: item, ...(bot.iwm ? { IWM: item } : {}) });
     const write = (check, time, symbols, putSpread) => writeDailyResult({ root, result: { schemaVersion: 1, check, date, createdAt: iso(at(time)), symbols, putSpread } });
     await write('research', '08:45', both(go), both(go));
     const checkedAt = iso(at(clock));
@@ -117,7 +117,7 @@ async function account({ config = on, power = '1050.00' } = {}) {
 }
 
 test('off means no real trade of that kind, and real trades need the Tracker', async () => {
-  assert.deepEqual([validateConfig(saved).real, saved.contracts, saved.putSpread.maxOpen], [{ weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }, 1, 3], "Mathew's limits");
+  assert.deepEqual([validateConfig(saved).real, saved.contracts, saved.putSpread.maxOpen], [{ symbols: ['SPY', 'QQQ', 'IWM'], weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }, 1, 3], "Mathew's limits");
   const now = at('10:05');
   const off = await account({ config: base });
   await off.go();
@@ -571,6 +571,54 @@ test('repeated checks: each real trade is asked for until its one try is used or
   assert.deepEqual(await left(now + 360_000), ['putSpread QQQ']);
   await real.stop({ root: bot.root, config: auto, why: 'test', now: now + 360_000 });
   assert.deepEqual(await left(now + 360_000), []);
+});
+
+test('IWM trades with real money under the same limits as SPY and QQQ', async () => {
+  const now = at('10:05');
+  const bot = await account({ config: auto });
+  bot.iwm = true;
+  await bot.go();
+  const id = await bot.openFilled('put_spread', 'IWM', now);
+  const [trade] = await real.readReal(bot.root);
+  assert.deepEqual([trade.id, trade.symbol, trade.exit], [id, 'IWM', null]);
+  const condor = await bot.open('condor', 'IWM', now + 180_000);
+  assert.equal(condor.decision, 'PREVIEW');
+  bot.fill(await bot.order(condor.ticket, now + 180_000), condor.ticket.price);
+  await bot.sync(now + 300_000);
+  assert.equal(code(await bot.open('put_spread', 'SPY', now + 360_000)), 'WEEKLY_LIMIT', 'all three tickers share the $600');
+
+  const closing = await bot.close(id, now + 420_000, { sold: [1.20, 1.22] });
+  assert.equal(closing.decision, 'PREVIEW');
+  bot.fill(await bot.order(closing.ticket, now + 420_000), closing.ticket.price);
+  await bot.sync(now + 540_000);
+  assert.equal((await real.readReal(bot.root)).find(item => item.id === id).exit.real, true);
+});
+
+test('a ticker that is not on the real list never uses real money, whatever the switches say', async () => {
+  const now = at('10:05');
+  const paper = { ...auto, real: { ...auto.real, symbols: ['SPY', 'QQQ'] } };
+  // A settings file without the list still keeps a new ticker on paper.
+  const { symbols, ...older } = auto.real;
+  for (const config of [paper, { ...auto, real: older }]) {
+    const bot = await account({ config });
+    bot.iwm = true;
+    await bot.go();
+    for (const strategy of ['put_spread', 'condor']) {
+      assert.equal(code(await bot.open(strategy, 'IWM', now)), 'PAPER_ONLY');
+      assert.equal(real.realCanStillOpen({ state: await real.readRealState(bot.root, now), config, strategy, symbol: 'IWM', now }), false);
+    }
+    assert.equal((await real.readTickets(bot.root)).length, 0);
+    assert.equal((await bot.open('put_spread', 'SPY', now)).decision, 'PREVIEW');
+  }
+  assert.throws(() => validateConfig({ ...auto, real: { ...auto.real, symbols: ['TLT'] } }), /real.symbols/);
+
+  // Approval checks the list again.
+  const bot = await account({ config: auto });
+  bot.iwm = true;
+  await bot.go();
+  const { ticket } = await bot.open('put_spread', 'IWM', now);
+  await bot.preview(ticket, now);
+  await assert.rejects(real.autoApprove({ root: bot.root, config: paper, id: ticket.ticketId, watched: true, feed: await bot.feed(now + 1000), now: now + 1000 }), /IWM trades on paper only/);
 });
 
 test('no real order opens after noon, and one still unfilled then is cancelled', async () => {

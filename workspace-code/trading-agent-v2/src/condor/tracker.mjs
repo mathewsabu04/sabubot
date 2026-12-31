@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { appendJsonLine, readJson, writeJsonAtomic } from '../storage/json-files.mjs';
 import { buildSnapshot, capturePath, closeMinute, easternClock, easternDate, isSession, readRawCapture, records, sessionBefore } from '../swing/robinhood-raw.mjs';
 import { createSnapshotBroker } from '../swing/snapshot.mjs';
-import { minutesOf } from './action-rules.mjs';
+import { minutesOf, scoredApart } from './action-rules.mjs';
 import { readBlocked, readTrades, saveExit } from './action-trades.mjs';
 import { dayReport, logPath, readLines } from './check-log.mjs';
 import { buildScorecard } from './scorecard.mjs';
@@ -321,4 +321,6 @@ export async function makeReport({ root, settings, now }) {
 }
 
 /** Every finished trade so far, real money apart from paper, by strategy and by the TA signals it was opened on. */
-export const scorecard = async ({ root }) => buildScorecard([...await readReal(root), ...await readTrades(root), ...await readBlocked(root)]);
+export async function scorecard({ root, config }) {
+  return buildScorecard([...await readReal(root), ...await readTrades(root), ...await readBlocked(root)], scoredApart(config));
+}

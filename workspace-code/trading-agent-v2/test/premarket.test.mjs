@@ -154,6 +154,16 @@ test('report days and major news stop new put spreads too, and a half day does n
   assert.throws(() => decidePremarket({ config, now: half }), /not found/);
 });
 
+test('IWM gets its own answer, and leaving it out never stops SPY and QQQ', () => {
+  const now = at(QUIET);
+  const without = decide(now);
+  assert.deepEqual([without.symbols.SPY.decision, codes(without, 'IWM')], ['GO', ['NOT_JUDGED']]);
+  const all = decide(now, { sentiment: { SPY: mood(), QQQ: mood(), IWM: mood(0, -1.2) } });
+  assert.deepEqual([all.symbols.QQQ.decision, codes(all, 'IWM')], ['GO', ['BIG_PREMARKET_MOVE']]);
+  assert.equal(decide(now, { sentiment: { SPY: mood(), QQQ: mood(), IWM: mood() } }).putSpread.IWM.decision, 'GO');
+  assert.throws(() => decide(now, { sentiment: { SPY: mood(), QQQ: mood(), IWM: { score: 0 } } }), /IWM needs why/);
+});
+
 test('each strategy keeps its own earlier SKIP', () => {
   const now = at(QUIET);
   const previous = decide(now, { sentiment: { SPY: mood(2), QQQ: mood(-2) } });
@@ -169,7 +179,7 @@ test('events before a put spread expires are listed and skip nothing', () => {
   assert.match(premarketLines(result).at(-1), /Monthly jobs report \(Jan 8\), Consumer inflation \(CPI\) \(Jan 13\)/);
   const end = upcomingEvents({ config, date: '2027-12-20' });
   assert.equal(end.complete, false);
-  assert.equal(premarketLines(decidePremarket({ config, now: at('2027-01-27') })).length, 4);
+  assert.equal(premarketLines(decidePremarket({ config, now: at('2027-01-27') })).length, 6);
 });
 
 test('a result with no put spread answer, or a broken one, is never GO', async () => {

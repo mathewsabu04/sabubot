@@ -23,7 +23,7 @@ import { readJson } from '../storage/json-files.mjs';
 import { RAW_DIR, easternClock, easternDate, marketOpenAt, unwrap } from '../swing/robinhood-raw.mjs';
 import { readGates, reason } from './action-gate.mjs';
 import { entryTimeProblem } from './action-market.mjs';
-import { STRATEGIES, exitPrices, exitSignal, maxLoss, minutesOf, pickCondor, pickPutSpread, profit, rulesFor, valueAtExpiration } from './action-rules.mjs';
+import { STRATEGIES, exitPrices, exitSignal, isPaperOnly, maxLoss, minutesOf, pickCondor, pickPutSpread, profit, realSymbols, rulesFor, valueAtExpiration } from './action-rules.mjs';
 import { buildTrade, limitProblem, trackerExit, weekStatus } from './action-trades.mjs';
 import { createOnce, withLock } from './lock.mjs';
 
@@ -290,7 +290,7 @@ const usedUp = ({ tickets }, strategy, symbol, now) => tickets.find(ticket => ti
   ticket.strategy === strategy && ticket.trade.date === easternDate(now) && (ticket.approval || ticket.preview?.ok === false));
 
 /** Whether a real trade of this kind could still open today. False too while a ticket for it is waiting. */
-export const realCanStillOpen = ({ state, config, strategy, symbol, now }) => rulesFor(config, strategy).realMoney === true && !state.stopped &&
+export const realCanStillOpen = ({ state, config, strategy, symbol, now }) => rulesFor(config, strategy).realMoney === true && !isPaperOnly(config, symbol) && !state.stopped &&
   !state.refused.includes(refusalId(strategy, symbol, now)) && !usedUp(state, strategy, symbol, now) &&
   !state.pending.some(ticket => ticket.side === 'open' && ticket.symbol === symbol && ticket.strategy === strategy);
 
@@ -305,6 +305,7 @@ export const openTicket = locked(async options => {
 async function newOpenTicket({ root, config, strategy, symbol, feed, watched, now }) {
   nameTrade(config, strategy, symbol);
   if (rulesFor(config, strategy).realMoney !== true) return refuse(reason('REAL_OFF', `Real money is off for ${KIND[strategy]}s. Only Mathew turns it on`));
+  if (isPaperOnly(config, symbol)) return refuse(reason('PAPER_ONLY', `${symbol} trades on paper only. Only Mathew adds it to real.symbols`));
   if (!watched) return refuse(reason('NOT_WATCHED', 'This copy has no Tracker checks for real trades, so nothing real may open'));
   const state = await readRealState(root, now);
   if (state.stopped) return refuse(stoppedReason(state));
@@ -440,6 +441,7 @@ async function grant({ root, config, state, ticket, how, watched, feed, now }) {
   if (ticket.side === 'open') {
     if (state.stopped) stop(stoppedReason(state).text);
     if (rulesFor(config, ticket.strategy).realMoney !== true || !watched) stop('Real money is off');
+    if (isPaperOnly(config, ticket.symbol)) stop(`${ticket.symbol} trades on paper only`);
     if (twins.some(item => item.approval)) stop('An order for this trade was already approved today');
     const late = entryTimeProblem(config, ticket.strategy, now);
     if (late) stop(late.text);
@@ -598,7 +600,7 @@ export const sync = locked(async ({ root, config, feed, now }) => {
 
   // An opening order that no ticket allowed: a mistake, or Mathew's own trade. Either way, no more until he has looked.
   const since = Date.parse(before.tickets.find(ticket => !ticket.test)?.createdAt);
-  for (const order of orders.filter(item => !recorded.has(item.id) && !DEAD.includes(item.status) && config.symbols.includes(item.underlying) &&
+  for (const order of orders.filter(item => !recorded.has(item.id) && !DEAD.includes(item.status) && realSymbols(config).includes(item.underlying) &&
     item.legs.some(leg => leg.positionEffect !== 'close') && !(Date.parse(item.created_at) < since) && Number.isFinite(since))) {
     report(`Order ${order.id} opens ${order.underlying} options without a ticket`, `${order.id}:unknown`);
   }
@@ -627,7 +629,7 @@ export const sync = locked(async ({ root, config, feed, now }) => {
   // Options Robinhood shows beyond our open trades and the entries still on their way.
   const after = await readRealState(root, now);
   const expected = new Map(counted(after).filter(trade => !trade.exit).flatMap(trade => contractsOf(trade).map(contract => [contract, trade.quantity])));
-  const extra = [...held].filter(([contract, { underlying, quantity }]) => config.symbols.includes(underlying) && Math.abs(quantity) > (expected.get(contract) ?? 0));
+  const extra = [...held].filter(([contract, { underlying, quantity }]) => realSymbols(config).includes(underlying) && Math.abs(quantity) > (expected.get(contract) ?? 0));
   if (extra.length) report(`The account holds options these records don't have: ${extra.map(([contract]) => contract).join(', ')}`, settling ? null : `extra:${extra.map(([contract]) => contract).sort().join(',')}`);
 
   const seen = await alreadySeen(root);
@@ -663,7 +665,7 @@ function messages({ changes, state, stopping, problems }) {
 }
 
 const summary = (state, config, now) => ({
-  realMoney: { put_spread: config.putSpread.realMoney, condor: config.condor.realMoney },
+  realMoney: { put_spread: config.putSpread.realMoney, condor: config.condor.realMoney }, realSymbols: realSymbols(config),
   approval: { open: config.real.openApproval, close: config.real.closeApproval }, stopped: state.stopped,
   open: state.trades.filter(trade => !trade.exit).map(({ id, strategy, credit, takeProfit, stop, closeBy, maxLoss: mostItCanLose }) => ({ id, strategy, credit, takeProfit, stop, closeBy, mostItCanLose })),
   pending: state.pending.map(ticket => shown(ticket, state, now)),

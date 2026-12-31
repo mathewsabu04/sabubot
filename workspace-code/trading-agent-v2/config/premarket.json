@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "symbols": [
     "SPY",
-    "QQQ"
+    "QQQ",
+    "IWM"
   ],
   "skipKinds": [
     "fed",

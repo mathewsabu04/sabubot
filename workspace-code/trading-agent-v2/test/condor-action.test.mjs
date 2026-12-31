@@ -241,7 +241,8 @@ test('a full paper day: skip without checks, open both trades once, watch, close
   const won = await cli(profit, 'close', put.results[0].trade.id, '--snapshot', snapshot);
   assert.deepEqual([won.reasons[0].code, won.profit, won.limits.room], ['TAKE_PROFIT', 16.84, 600]);
   const results = (await cli(profit, 'results')).results;
-  assert.deepEqual(results.map(item => [item.strategy, item.variant, item.finished]), [['put_spread', 'main', 1], ['condor', 'd10-tp25', 1], ['condor', 'd10-tp50', 1]]);
+  assert.deepEqual(results.map(item => [item.symbols.join(' '), item.strategy, item.variant, item.finished]), [['SPY QQQ', 1], ['IWM', 0]].flatMap(([names, count]) =>
+    [['put_spread', 'main'], ['condor', 'd10-tp25'], ['condor', 'd10-tp50']].map(item => [names, ...item, count])));
   assert.equal((await readTrades(root)).every(trade => trade.exit), true);
 });
 
@@ -318,6 +319,14 @@ test('what can still open: nothing Research skipped, nothing already tried, noth
   const all = ['putSpread SPY', 'putSpread QQQ', 'condor SPY', 'condor QQQ'];
   assert.deepEqual([await left(at('09:49')), await left(at('09:50')), await left(at('12:00')), await left(at('12:01'))], [[], all, all, []]);
   assert.deepEqual(await left(at('10:05', '2027-01-01')), [], 'a holiday');
+  const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
+  const three = { SPY: go, QQQ: go, IWM: go };
+  await writeDailyResult({ root, result: { schemaVersion: 1, check: 'research', date, createdAt: new Date(open).toISOString(), symbols: three, putSpread: three } });
+  assert.deepEqual(await left(), ['putSpread SPY', 'putSpread QQQ', 'putSpread IWM', 'condor SPY', 'condor QQQ', 'condor IWM']);
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify({ ...config, real: { ...config.real, symbols: ['SPY', 'QQQ'] } }));
+  assert.deepEqual(await left(), [...all, 'putSpread IWM', 'condor IWM'], 'a paper-only ticker comes last');
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify(config));
+  await answers();
   const snapshot = await capture(open, 'open-1', { time: open, rows: [...todays, ...later] });
   await cli(open, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);
   assert.deepEqual((await cli(open, 'ready')).stillToOpen.map(item => `${item.strategy} ${item.symbol}`), all.slice(1));

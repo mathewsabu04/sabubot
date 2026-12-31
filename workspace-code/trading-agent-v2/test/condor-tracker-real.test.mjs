@@ -191,6 +191,6 @@ test('after a real close, one look confirms nothing is left, then the day can en
   const report = await makeReport({ root, settings, now: at('12:15') });
   assert.equal(report.trades[0].real, true);
   assert.match(report.lines.join('\n'), /REAL MONEY 2026-12-30-SPY-put_spread-real/);
-  const card = await scorecard({ root });
+  const card = await scorecard({ root, config });
   assert.deepEqual([card.real.put_spread.total, card.taken], [19.84, {}]);
 });

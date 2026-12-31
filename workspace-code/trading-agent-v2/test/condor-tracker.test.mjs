@@ -165,6 +165,8 @@ test('the report shows real gaps, missed runs, late-stop cost and usage, then th
 
 test('the scorecard splits results by when a trade opened, and compares only groups big enough', () => {
   const made = (clock, count) => Array.from({ length: count }, (_, i) => trade({ id: `${clock}-${i}`, openedAt: new Date(at(clock)).toISOString(), exit: { profit: 10, reasons: [] } }));
+  const iwm = made('10:30', 3).map(item => ({ ...item, symbol: 'IWM' }));
+  assert.deepEqual(Object.values(buildScorecard([...made('09:59', 2), ...iwm], ['IWM']).taken).map(item => item.finished).sort(), [2, 3], 'IWM is scored apart');
   const card = buildScorecard([...made('09:59', 20), ...made('10:00', 1), ...made('11:55', 2)]);
   const times = card.taken['condor d10-tp50'].entryTimes;
   assert.deepEqual(Object.entries(times).map(([name, item]) => [name, item.finished]), [['before 10:00', 20], ['10:00 to 11:00', 1], ['11:00 or later', 2]]);
@@ -232,7 +234,7 @@ test('a blocked trade is finished here, never sent to Action, and scored apart',
   assert.deepEqual(result.closes.map(item => item.tradeId), [trade().id]);
   assert.equal((await readBlocked(root))[0].exit.reasons[0].code, 'TAKE_PROFIT');
   await saveExit({ root, trade: (await readTrades(root))[0], debit: 0.2, reasons: [{ code: 'TAKE_PROFIT', text: '' }], now: at('11:01') });
-  const card = await scorecard({ root });
+  const card = await scorecard({ root, config });
   assert.deepEqual([card.taken['condor d10-tp50'].wins, card.taken.put_spread, card.blocked.put_spread.finished], [1, undefined, 1]);
   assert.deepEqual(Object.keys(card.taken['condor d10-tp50'].signals), ['ema']);
   assert.match(card.lines.join('\n'), /too few to judge[\s\S]*put_spread, blocked by a limit: 1 finished/);
