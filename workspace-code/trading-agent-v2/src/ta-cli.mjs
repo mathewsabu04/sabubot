@@ -3,7 +3,7 @@ import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readJson } from './storage/json-files.mjs';
 import { buildSnapshotFromRaw, capturePath, easternClock, isSession, readRawCapture, sessionBefore } from './swing/robinhood-raw.mjs';
-import { SYMBOLS, dailyPath, readDailyResult, validateDailyResult, writeDailyResult } from './condor/daily-result.mjs';
+import { SYMBOLS, answerFor, dailyPath, readDailyResult, validateDailyResult, writeDailyResult } from './condor/daily-result.mjs';
 import { levelsResult } from './condor/ta-levels.mjs';
 import { condorAnswer } from './condor/ta-calm.mjs';
 import { putSpreadAnswer } from './condor/ta-put-spread.mjs';
@@ -74,14 +74,14 @@ async function due() {
   const check = await toCheck(await savedCalm());
   if (!check.length) return { date, marketDay: true, check, next: 'Nothing left to check now. Stop and send nothing.' };
   const levels = await readDailyResult({ root, check: 'levels', now });
-  const levelsMissing = check.some(({ strategy, symbol }) => strategy === 'condor' && ['NO_RESULT', 'DATA_MISSING'].includes(levels.symbols[symbol].reasons[0].code));
+  const levelsMissing = check.some(({ strategy, symbol }) => strategy === 'condor' && ['NO_RESULT', 'DATA_MISSING'].includes(answerFor(levels, 'condor', symbol).reasons[0].code));
   return { date, marketDay: true, check, replies: repliesFor(check), levelsMissing,
     next: levelsMissing ? 'Do the 9:00 AM levels check first, then save the replies and run calm.' : 'Save the replies and run calm.' };
 }
 
 async function levelsCheck(captureId) {
   const calm = await savedCalm();
-  if (calm && SYMBOLS.some(symbol => calm.symbols[symbol].checked)) {
+  if (calm && SYMBOLS.some(symbol => calm.symbols[symbol]?.checked)) {
     throw new Error('A calm check already used the levels for one symbol, so they stay as they are');
   }
   const { optionsError, ...saved } = await capture(captureId);
@@ -111,7 +111,7 @@ async function calmCheck(captureId) {
   const checkedAt = new Date(now).toISOString();
   const work = {
     putSpread: symbol => putSpreadAnswer({ ...common, symbol, settings: settings.putSpread, maxQuoteAgeMinutes: settings.calm.maxQuoteAgeMinutes }),
-    condor: symbol => condorAnswer({ ...common, symbol, level: levels.symbols[symbol], settings: settings.calm })
+    condor: symbol => condorAnswer({ ...common, symbol, level: answerFor(levels, 'condor', symbol), settings: settings.calm })
   };
   const answer = (strategy, symbol) => {
     const last = before?.[FIELDS[strategy]]?.[symbol];

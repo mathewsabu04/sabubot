@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { readJson } from '../storage/json-files.mjs';
 import { easternDate } from '../swing/robinhood-raw.mjs';
 import { entryTimeProblem } from './action-market.mjs';
-import { STRATEGIES, rulesFor, validateConfig } from './action-rules.mjs';
+import { STRATEGIES, isPaperOnly, rulesFor, validateConfig } from './action-rules.mjs';
 import { readBlocked, readTrades } from './action-trades.mjs';
 import { answerFor, readDailyResult } from './daily-result.mjs';
 import { readRealState, realCanStillOpen } from './real-orders.mjs';
@@ -14,7 +14,8 @@ import { REAL_CHECKS } from './tracker.mjs';
 
 const NAMES = { put_spread: 'putSpread', condor: 'condor' };
 
-/** [{ strategy: 'putSpread' | 'condor', symbol }], put spreads first because they get the weekly room first. */
+/** [{ strategy: 'putSpread' | 'condor', symbol }], put spreads first because they get the weekly room first.
+ * Paper-only tickers come last, so in one check they never take room from a ticker that can use real money. */
 export async function stillToOpen({ root, now = Date.now() }) {
   const config = validateConfig(await readJson(join(root, 'config/condor.json')));
   const strategies = STRATEGIES.filter(strategy => !entryTimeProblem(config, strategy, now)).sort((a, b) => (b === 'put_spread') - (a === 'put_spread'));
@@ -27,5 +28,6 @@ export async function stillToOpen({ root, now = Date.now() }) {
   return strategies.flatMap(strategy => config.symbols
     .filter(symbol => answerFor(research, NAMES[strategy], symbol).decision === 'GO')
     .filter(symbol => paper(strategy, symbol) || (REAL_CHECKS && realCanStillOpen({ state: real, config, strategy, symbol, now })))
-    .map(symbol => ({ strategy: NAMES[strategy], symbol })));
+    .map(symbol => ({ strategy: NAMES[strategy], symbol })))
+    .sort((a, b) => isPaperOnly(config, a.symbol) - isPaperOnly(config, b.symbol));
 }

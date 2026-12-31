@@ -12,10 +12,11 @@ const [command, value] = process.argv.slice(2);
 async function main() {
   const settings = validateSettings(await readJson(join(root, 'config/condor-tracker.json')));
   if (command === 'start') return startRun({ root, settings, now });
-  if (command === 'check') return runCheck({ root, captureId: value, settings, now, config: validateConfig(await readJson(join(root, 'config/condor.json'))) });
+  const config = async () => validateConfig(await readJson(join(root, 'config/condor.json')));
+  if (command === 'check') return runCheck({ root, captureId: value, settings, now, config: await config() });
   if (command === 'usage') return recordUsage({ root, percent: value, now });
   if (command === 'report') return makeReport({ root, settings, now });
-  if (command === 'scorecard') return scorecard({ root });
+  if (command === 'scorecard') return scorecard({ root, config: await config() });
   throw new Error('Use start, check <capture-id>, report, scorecard, or usage <number>');
 }
 

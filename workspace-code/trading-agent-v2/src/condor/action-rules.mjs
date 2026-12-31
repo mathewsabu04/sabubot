@@ -19,6 +19,12 @@ export const STRATEGIES = Object.freeze(['put_spread', 'condor']);
 const isShort = role => role.startsWith('short');
 /** The legs this trade has: four for a condor, two for a put spread. */
 export const rolesOf = legs => LEG_ROLES.filter(role => legs[role]);
+/**
+ * The tickers that may use real money. The rest of config.symbols are paper only, such as IWM (Mathew, 2026-12-30).
+ * A settings file from before this list existed gets the two he approved, so a ticker added to it stays on paper.
+ */
+export const realSymbols = config => config.real?.symbols ?? ['SPY', 'QQQ'];
+export const isPaperOnly = (config, symbol) => !realSymbols(config).includes(symbol);
 export const rulesFor = (config, strategy) => (strategy === 'condor' ? config.condor : config.putSpread);
 
 /** A saved time such as "10:00" as minutes after midnight. */
@@ -42,6 +48,8 @@ export function validateConfig(config) {
     if (minutesOf(entryWindow?.from) >= minutesOf(entryWindow?.to)) fail(`${name}.entryWindow must start before it ends`);
   }
   above0(config.real, 'real.', ['weeklyLossLimit']);
+  const real = realSymbols(config);
+  if (!Array.isArray(real) || !real.length || real.some(symbol => !config.symbols.includes(symbol))) fail('real.symbols must list tickers that are also in symbols');
   for (const key of ['openApproval', 'closeApproval']) if (!['ask', 'auto'].includes(config.real[key])) fail(`real.${key} must be "ask" or "auto"`);
   if ((config.condor.realMoney || config.putSpread.realMoney) && config.contracts !== 1) fail('contracts must be 1 while real money is on');
   above0(config.condor, 'condor.', ['minCredit', 'realTimeExitMinutesBeforeClose']);

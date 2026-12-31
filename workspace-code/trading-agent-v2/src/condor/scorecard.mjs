@@ -44,8 +44,10 @@ function entryTime({ openedAt }) {
 const byEntryTime = trades => Object.fromEntries(['before 10:00', '10:00 to 11:00', '11:00 or later']
   .map(name => [name, trades.filter(trade => entryTime(trade) === name)]).filter(([, list]) => list.length).map(([name, list]) => [name, score(list)]));
 
-export function buildScorecard(trades) {
-  const section = list => Object.fromEntries(groupBy(list, nameOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group), entryTimes: byEntryTime(group) }]));
+/** `apart` lists the paper-only tickers. Each gets its own lines, so it can be judged before it uses real money. */
+export function buildScorecard(trades, apart = []) {
+  const titleOf = trade => (apart.includes(trade.symbol) ? `${trade.symbol} ${nameOf(trade)}` : nameOf(trade));
+  const section = list => Object.fromEntries(groupBy(list, titleOf).map(([name, group]) => [name, { ...score(group), signals: bySignal(group), entryTimes: byEntryTime(group) }]));
   const real = section(trades.filter(trade => trade.real));
   const taken = section(trades.filter(trade => !trade.blocked && !trade.real));
   const blocked = section(trades.filter(trade => trade.blocked));

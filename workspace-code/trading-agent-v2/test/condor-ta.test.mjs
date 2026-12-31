@@ -140,12 +140,12 @@ function sessions(count) {
   return out;
 }
 
-/** A project folder with one capture of SPY and QQQ as TA Agent would save it. */
+/** A project folder with one capture of SPY, QQQ, and IWM as TA Agent would save it. */
 async function project() {
   const root = await mkdtemp(join(tmpdir(), 'condor-ta-'));
   for (const name of ['condor-ta.json', 'condor.json']) await cp(resolve('config', name), join(root, 'config', name));
   const go = () => ({ decision: 'GO', reasons: [{ code: 'QUIET', text: 'Nothing big today' }] });
-  const both = () => ({ SPY: go(), QQQ: go() });
+  const both = () => ({ SPY: go(), QQQ: go(), IWM: go() });
   const research = change => {
     const result = { schemaVersion: 1, check: 'research', date: DAY, createdAt: iso(at('08:45')), symbols: both(), putSpread: both() };
     change?.(result);
@@ -157,7 +157,7 @@ async function project() {
     await mkdir(folder, { recursive: true });
     const write = (name, results) => writeFile(join(folder, name), JSON.stringify({ data: { results } }));
     const row = (ms, close, size) => ({ begins_at: iso(ms), close_price: String(close), high_price: String(close + size), low_price: String(close - size), volume: 1000 });
-    const all = (interval, bars) => ['SPY', 'QQQ'].map(symbol => ({ symbol, interval, ...(interval === 'day' ? {} : { bounds: 'regular' }), bars }));
+    const all = (interval, bars) => ['SPY', 'QQQ', 'IWM'].map(symbol => ({ symbol, interval, ...(interval === 'day' ? {} : { bounds: 'regular' }), bars }));
     const days = sessions(80);
     const wave = [0, 2, 4, 2, 0, -2, -4, -2];
     if (!drop.includes('day')) await write('get_equity_historicals-1.json', all('day', days.map((date, i) => ({ ...row(0, 600 + wave[(days.length - 1 - i) % 8], 3), begins_at: `${date}T00:00:00Z` }))));
@@ -166,11 +166,11 @@ async function project() {
     await write('get_equity_historicals-3.json', all('5minute', [
       ...days.slice(-3).flatMap(date => Array.from({ length: 78 }, (_, i) => row(at('09:30', date) + i * 300_000, 600 + (i % 4 < 2 ? 0.2 : -0.2), 0.1))),
       ...today.map((close, i) => row(at('09:30') + i * 300_000, close, 0.1))]));
-    await write('get_equity_quotes.json', ['SPY', 'QQQ'].map(symbol => ({ quote: { symbol, last_trade_price: '600', venue_last_trade_time: iso(at('16:00', days.at(-1))),
+    await write('get_equity_quotes.json', ['SPY', 'QQQ', 'IWM'].map(symbol => ({ quote: { symbol, last_trade_price: '600', venue_last_trade_time: iso(at('16:00', days.at(-1))),
       last_non_reg_trade_price: String(price), venue_last_non_reg_trade_time: iso(at(time)) } })));
     if (!drop.includes('options')) {
       const strike = Math.round(price);
-      const legs = ['SPY', 'QQQ'].flatMap(symbol => ['call', 'put'].map(type => ({ id: `${symbol}-${type}`, chain_symbol: symbol, expiration_date: DAY, type, strike_price: String(strike) })));
+      const legs = ['SPY', 'QQQ', 'IWM'].flatMap(symbol => ['call', 'put'].map(type => ({ id: `${symbol}-${type}`, chain_symbol: symbol, expiration_date: DAY, type, strike_price: String(strike) })));
       await write('get_option_instruments.json', legs);
       await write('get_option_quotes.json', legs.map(({ id }) => ({ quote: { instrument_id: id, bid_price: '1.90', ask_price: '2.10', updated_at: iso(at(optionTime)) } })));
     }
@@ -203,16 +203,17 @@ test('9:00 levels then a check: both answers are written with what Action needs,
   assert.equal(levels.support, Math.max(597, ...levels.daily.support, ...levels.twoHour.support));
 
   const due = await ta('09:50', 'due');
-  assert.equal(due.check.length, 4);
+  assert.equal(due.check.length, 6);
   assert.equal(due.levelsMissing, false);
-  assert.deepEqual(due.replies.fiveMinute, ['SPY', 'QQQ']);
+  assert.deepEqual(due.replies.fiveMinute, ['SPY', 'QQQ', 'IWM']);
   await save('one', { time: '09:50', today: [599.8, 599.8, 599.8, 599.9] });
   const one = await ta('09:51', 'calm', 'one');
   assert.equal(one.error, undefined);
   assert.equal(one.condor.QQQ.decision, 'GO', one.tell.join(' '));
   assert.ok(one.tellAction.includes('Open: condor SPY') && one.tellAction.includes('Open: condor QQQ'));
+  assert.equal(one.tellAction.at(-1), 'Open: condor IWM');
   assert.equal(one.tellAction.includes('Open: put_spread SPY'), one.putSpread.SPY.decision === 'GO');
-  assert.equal(one.tell.length, 4, 'Mathew gets the first check in full');
+  assert.equal(one.tell.length, 6, 'Mathew gets the first check in full');
   const saved = await readDailyResult({ root, check: 'calm', now: at('09:52') });
   const condor = answerFor(saved, 'condor', 'SPY');
   assert.deepEqual([condor.expectedMove.low, condor.expectedMove.high, condor.expectedMove.points], [596, 604, 4]);
@@ -277,7 +278,7 @@ test('a run stops when nothing can open, and only checks what still can', async 
   await save('levels', { time: '09:00' });
   await ta('09:01', 'levels', 'levels');
   for (const time of ['09:49', '12:01']) assert.deepEqual((await ta(time, 'due')).check, [], time);
-  await research(result => { result.symbols.QQQ.decision = 'SKIP'; result.putSpread.SPY.decision = 'SKIP'; result.putSpread.QQQ.decision = 'SKIP'; });
+  await research(result => { result.symbols.QQQ.decision = 'SKIP'; result.putSpread.SPY.decision = 'SKIP'; result.putSpread.QQQ.decision = 'SKIP'; result.symbols.IWM.decision = 'SKIP'; result.putSpread.IWM.decision = 'SKIP'; });
   const due = await ta('10:00', 'due');
   assert.deepEqual(due.check, [{ strategy: 'condor', symbol: 'SPY' }]);
   assert.deepEqual(due.replies, { quotes: ['SPY'], hour: ['SPY'], fiveMinute: ['SPY'], expectedMoveOptions: ['SPY'] });

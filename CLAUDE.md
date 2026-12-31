@@ -36,7 +36,7 @@ cross-linked knowledge and is read in Obsidian.
 before the open and answers trade or skip for SPY and QQQ (`npm run premarket`), once for same-day
 condors and, since 2026-12-30, once for put credit spreads about 2 weeks out, and the Analysis
 and Jev Label agents are retired. Action opens and closes
-paper condors and paper put credit spreads. Since 2026-12-30 the same trades can run with real money
+paper condors and paper put credit spreads, since 2026-12-30 on IWM too (paper only; `real.symbols` lists the tickers that may use real money). Since 2026-12-30 the same trades can run with real money
 (`npm run real`): off until Mathew sets `realMoney` in `config/condor.json`. Then Action opens and closes
 them without asking him (his choice, 2026-12-30), and Trade approvals stays off. Claude never turns it on, and never previews, places, or approves an order. Notes in this file about Jev's picks, automatic buying,
 and selling rules describe the old system, saved in

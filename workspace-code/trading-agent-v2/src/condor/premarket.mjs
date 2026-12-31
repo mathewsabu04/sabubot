@@ -12,7 +12,7 @@ const clock = time => {
 };
 
 /**
- * What the calendar alone says about today, for both symbols. `skip` rules out condors and
+ * What the calendar alone says about today, for every symbol. `skip` rules out condors and
  * `putSpreadSkip` rules out new put spreads. A half day is too short only for a same-day condor.
  */
 export function marketDay({ config, now }) {
@@ -55,12 +55,14 @@ export function validateFindings(findings, { config, now }) {
       if (!text(item?.title) || !link(item.url) || !text(item.why)) fail(`${where} needs title, url, and why`);
       if (typeof item.major !== 'boolean') fail(`${where} needs major true or false`);
       if (!Array.isArray(item.affects) || !item.affects.length || item.affects.some(symbol => !SYMBOLS.includes(symbol))) {
-        fail(`${where} needs affects with SPY, QQQ, or both`);
+        fail(`${where} needs affects with one or more of ${SYMBOLS.join(', ')}`);
       }
     });
   }
   for (const symbol of SYMBOLS) {
     const item = findings.sentiment?.[symbol];
+    // IWM is paper only, so forgetting it skips IWM alone and never stops SPY and QQQ.
+    if (item === undefined && symbol === 'IWM') continue;
     if (![-2, -1, 0, 1, 2].includes(item?.score)) fail(`sentiment ${symbol} needs a score from -2 to 2`);
     if (!text(item.why)) fail(`sentiment ${symbol} needs why`);
     const sources = Array.isArray(item.sources) ? new Set(item.sources.filter(link)) : new Set();
@@ -90,6 +92,7 @@ function answer({ strategy, symbol, config, findings, skip, previous }) {
       if (item.major && item.affects.includes(symbol)) reasons.push({ code, text: `${item.title}: ${item.why}` });
     }
   }
+  if (findings && !mood) reasons.push({ code: 'NOT_JUDGED', text: `Research gave no mood for ${symbol}` });
   if (mood && rules.mood(mood.score)) reasons.push({ code: 'ONE_SIDED_MOOD', text: `Mood is ${MOODS[mood.score]}: ${mood.why}` });
   const move = mood?.premarketMovePct;
   if (Number.isFinite(move) && rules.move(move, config.maxPremarketMovePct)) {

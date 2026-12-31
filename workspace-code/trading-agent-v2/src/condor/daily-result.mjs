@@ -5,7 +5,9 @@ import { easternDate } from '../swing/robinhood-raw.mjs';
 // One file per check in state/condor/<Eastern date>/. Each agent writes only its own; Action reads
 // them all. Anything missing, old, or unreadable must end as SKIP, never as GO.
 export const CHECKS = Object.freeze(['research', 'levels', 'calm']);
-export const SYMBOLS = Object.freeze(['SPY', 'QQQ']);
+export const SYMBOLS = Object.freeze(['SPY', 'QQQ', 'IWM']);
+// IWM came later and is paper only, so a result without it still counts for the others. answerFor says SKIP for it.
+const REQUIRED = ['SPY', 'QQQ'];
 const DECISIONS = ['GO', 'SKIP'];
 // Where each strategy's answers sit in a result. `symbols` was there first, so it stays the condor's.
 const ANSWERS = Object.freeze({ condor: 'symbols', putSpread: 'putSpread' });
@@ -30,6 +32,7 @@ export function validateDailyResult(result, { check, date }) {
     const where = field === 'symbols' ? '' : `${field} `;
     for (const symbol of SYMBOLS) {
       const item = result[field]?.[symbol];
+      if (item === undefined && !REQUIRED.includes(symbol)) continue;
       if (!DECISIONS.includes(item?.decision)) fail(`${where}${symbol} has no GO or SKIP`);
       if (!Array.isArray(item.reasons) || !item.reasons.length ||
           item.reasons.some(reason => !/^[A-Z][A-Z0-9_]*$/.test(reason?.code ?? '') || typeof reason.text !== 'string' || !reason.text.trim())) {

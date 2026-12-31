@@ -436,6 +436,13 @@ Change history:
   a go, so condors no longer wait until 10:00. Delete Action's 9:50, 10:05, and 10:20 tasks. TA and
   Action: re-read your rules files.
 
+- **2026-12-30: IWM added, on paper only** (Mathew's call). All agents now cover IWM for both put credit
+  spreads and condors. Real money stays on SPY and QQQ: `real.symbols` in `config/condor.json` lists the
+  tickers that may use it, and only Mathew changes it. IWM shares the $600 a week paper limit and the
+  three open put spreads, and goes last in each check. Its results are listed apart. Keep the "Never ask"
+  order rules in section 7 as they are, naming only SPY and QQQ. Research, TA and Action: re-read your
+  rules files.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -592,7 +599,7 @@ and the copy your agents run from is updated.
 2. Add a weekday task for **8:45 AM Eastern**, Monday to Friday, with this message:
 
    > Pre-market check: re-read grok-bot/research.md, then do the steps for this morning and send me
-   > the answers for SPY and QQQ.
+   > the answers for SPY, QQQ, and IWM.
 
 3. Delete **Analysis Agent** and **JEV Label**. If you'd rather keep them, tell each one to re-read
    its rules file, which now says it is retired.
