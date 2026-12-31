@@ -19,7 +19,7 @@ in the run folders. The agents run through the Claude Code skills or
 the Grok Bot agents in `grok-bot/`.
 
 > **Changing to daily iron condors (Mathew's call, 2026-12-29).** Research now runs before the open
-> and answers trade or skip for SPY and QQQ (next section), and since 2026-12-30 for IWM, on paper only. On 2026-12-30 he added put credit spreads,
+> and answers trade or skip for SPY and QQQ (next section), and since 2026-12-30 for IWM. On 2026-12-30 he added put credit spreads,
 > about 2 weeks out, beside the condors, so each symbol now gets two answers. Analysis and Jev Label are retired. The
 > sections on the old Research collection, Analysis, and the options swing workflow describe the
 > old debit-spread system. Its code is still here because the Tracker and Action code uses parts of
@@ -66,7 +66,7 @@ results can be compared by entry time.
 **Real trades** (Mathew's call, 2026-12-30) use `npm run real`: `status`, `test` and `open`
 `<put_spread|condor> <SYMBOL>`, `close <trade-id>`, `previewed <ticket-id>`, `approve <Mathew's words>`,
 `auto <ticket-id>`, `placed <ticket-id> <order-id>`, `sync`, `stop`, and `resume`. Each kind is off until Mathew sets its `realMoney` in
-`config/condor.json`, only for the tickers in `real.symbols` (SPY and QQQ; IWM is paper only), and code refuses to open one unless `src/condor/tracker.mjs` exports `REAL_CHECKS`.
+`config/condor.json`, only for the tickers in `real.symbols` (SPY, QQQ, and IWM), and code refuses to open one unless `src/condor/tracker.mjs` exports `REAL_CHECKS`.
 No command sends an order: `auto` prints the fields for one order, once, after Robinhood's saved preview
 accepted that ticket and the account was read again. Action places it. Mathew chose automatic opens and
 closes on 2026-12-30 (`real.openApproval`, `real.closeApproval`); set to `"ask"`, or when Robinhood raises

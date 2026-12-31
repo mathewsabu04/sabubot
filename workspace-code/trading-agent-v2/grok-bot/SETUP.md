@@ -436,12 +436,13 @@ Change history:
   a go, so condors no longer wait until 10:00. Delete Action's 9:50, 10:05, and 10:20 tasks. TA and
   Action: re-read your rules files.
 
-- **2026-12-30: IWM added, on paper only** (Mathew's call). All agents now cover IWM for both put credit
-  spreads and condors. Real money stays on SPY and QQQ: `real.symbols` in `config/condor.json` lists the
-  tickers that may use it, and only Mathew changes it. IWM shares the $600 a week paper limit and the
-  three open put spreads, and goes last in each check. Its results are listed apart. Keep the "Never ask"
-  order rules in section 7 as they are, naming only SPY and QQQ. Research, TA and Action: re-read your
-  rules files.
+- **2026-12-30: IWM added, on paper and with real money** (Mathew's call). All agents now cover IWM for both
+  put credit spreads and condors. `real.symbols` in `config/condor.json` lists the tickers that may use
+  real money, and only Mathew changes it. IWM shares every limit with SPY and QQQ: $600 a week on paper,
+  $600 a week real, and three open put spreads. Its results are listed apart (`scoreApart`).
+  **Before this code reaches Grok Bot,** change the two order rules in section 7, step 3, to name IWM too.
+  Otherwise Grok may hold an IWM order, also one that closes a trade. Research, TA and Action: re-read
+  your rules files.
 
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
@@ -701,9 +702,9 @@ you keep Trade approvals off.
    and tell both agents to re-read their rules files. Code refuses real trades without the Tracker part.
 3. Under Settings → General → Bot → Custom rules, add these, set to **Allow automatically**. Delete any
    "Ask first" rule about orders, because "Ask first" wins. Add nothing broader.
-   - `Trading Action may place one two-leg or four-leg SPY or QQQ option limit order through the Robinhood connector, with exactly the fields that npm run real -- auto or npm run real -- approve just printed.`
+   - `Trading Action may place one two-leg or four-leg SPY, QQQ, or IWM option limit order through the Robinhood connector, with exactly the fields that npm run real -- auto or npm run real -- approve just printed.`
    - `Trading Action may preview an option order with review_option_order, which places nothing.`
-   - `Trading Action may cancel an unfilled SPY or QQQ option order that it placed itself.`
+   - `Trading Action may cancel an unfilled SPY, QQQ, or IWM option order that it placed itself.`
 4. Add these weekday tasks for Action, Monday to Friday:
 
    | Time (Eastern) | Message |

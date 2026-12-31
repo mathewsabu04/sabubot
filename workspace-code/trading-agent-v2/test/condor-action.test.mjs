@@ -322,7 +322,10 @@ test('what can still open: nothing Research skipped, nothing already tried, noth
   const go = { decision: 'GO', reasons: [{ code: 'OK', text: 'fine' }] };
   const three = { SPY: go, QQQ: go, IWM: go };
   await writeDailyResult({ root, result: { schemaVersion: 1, check: 'research', date, createdAt: new Date(open).toISOString(), symbols: three, putSpread: three } });
-  assert.deepEqual(await left(), [...all, 'putSpread IWM', 'condor IWM'], 'paper-only IWM comes last');
+  assert.deepEqual(await left(), ['putSpread SPY', 'putSpread QQQ', 'putSpread IWM', 'condor SPY', 'condor QQQ', 'condor IWM']);
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify({ ...config, real: { ...config.real, symbols: ['SPY', 'QQQ'] } }));
+  assert.deepEqual(await left(), [...all, 'putSpread IWM', 'condor IWM'], 'a paper-only ticker comes last');
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify(config));
   await answers();
   const snapshot = await capture(open, 'open-1', { time: open, rows: [...todays, ...later] });
   await cli(open, 'open', 'put_spread', 'SPY', '--snapshot', snapshot);

@@ -8,7 +8,8 @@
   "maxQuoteAgeMinutes": 5,
   "feePerContract": 0.04,
   "weeklyLossLimit": 600,
-  "real": { "symbols": ["SPY", "QQQ"], "weeklyLossLimit": 600, "openApproval": "auto", "closeApproval": "auto" },
+  "scoreApart": ["IWM"],
+  "real": { "symbols": ["SPY", "QQQ", "IWM"], "weeklyLossLimit": 600, "openApproval": "auto", "closeApproval": "auto" },
   "condor": {
     "entryWindow": { "from": "09:50", "to": "12:00" },
     "realMoney": true,

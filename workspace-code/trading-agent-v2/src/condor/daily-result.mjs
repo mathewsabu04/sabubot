@@ -6,7 +6,7 @@ import { easternDate } from '../swing/robinhood-raw.mjs';
 // them all. Anything missing, old, or unreadable must end as SKIP, never as GO.
 export const CHECKS = Object.freeze(['research', 'levels', 'calm']);
 export const SYMBOLS = Object.freeze(['SPY', 'QQQ', 'IWM']);
-// IWM came later and is paper only, so a result without it still counts for the others. answerFor says SKIP for it.
+// IWM came later, so a result without it still counts for the others. answerFor says SKIP for it.
 const REQUIRED = ['SPY', 'QQQ'];
 const DECISIONS = ['GO', 'SKIP'];
 // Where each strategy's answers sit in a result. `symbols` was there first, so it stays the condor's.

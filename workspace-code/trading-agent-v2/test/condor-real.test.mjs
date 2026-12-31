@@ -117,7 +117,7 @@ async function account({ config = on, power = '1050.00' } = {}) {
 }
 
 test('off means no real trade of that kind, and real trades need the Tracker', async () => {
-  assert.deepEqual([validateConfig(saved).real, saved.contracts, saved.putSpread.maxOpen], [{ symbols: ['SPY', 'QQQ'], weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }, 1, 3], "Mathew's limits");
+  assert.deepEqual([validateConfig(saved).real, saved.contracts, saved.putSpread.maxOpen], [{ symbols: ['SPY', 'QQQ', 'IWM'], weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }, 1, 3], "Mathew's limits");
   const now = at('10:05');
   const off = await account({ config: base });
   await off.go();
@@ -573,34 +573,52 @@ test('repeated checks: each real trade is asked for until its one try is used or
   assert.deepEqual(await left(now + 360_000), []);
 });
 
-test('IWM never uses real money, whatever the switches say, and SPY still does', async () => {
+test('IWM trades with real money under the same limits as SPY and QQQ', async () => {
   const now = at('10:05');
   const bot = await account({ config: auto });
-  await writeFile(join(bot.root, 'config/condor.json'), JSON.stringify(auto));
   bot.iwm = true;
   await bot.go();
-  for (const strategy of ['put_spread', 'condor']) {
-    assert.equal(code(await bot.open(strategy, 'IWM', now)), 'PAPER_ONLY');
-    assert.equal(real.realCanStillOpen({ state: await real.readRealState(bot.root, now), config: auto, strategy, symbol: 'IWM', now }), false);
-  }
-  assert.equal((await real.readTickets(bot.root)).length, 0);
-  assert.equal((await bot.open('put_spread', 'SPY', now)).decision, 'PREVIEW');
+  const id = await bot.openFilled('put_spread', 'IWM', now);
+  const [trade] = await real.readReal(bot.root);
+  assert.deepEqual([trade.id, trade.symbol, trade.exit], [id, 'IWM', null]);
+  const condor = await bot.open('condor', 'IWM', now + 180_000);
+  assert.equal(condor.decision, 'PREVIEW');
+  bot.fill(await bot.order(condor.ticket, now + 180_000), condor.ticket.price);
+  await bot.sync(now + 300_000);
+  assert.equal(code(await bot.open('put_spread', 'SPY', now + 360_000)), 'WEEKLY_LIMIT', 'all three tickers share the $600');
 
+  const closing = await bot.close(id, now + 420_000, { sold: [1.20, 1.22] });
+  assert.equal(closing.decision, 'PREVIEW');
+  bot.fill(await bot.order(closing.ticket, now + 420_000), closing.ticket.price);
+  await bot.sync(now + 540_000);
+  assert.equal((await real.readReal(bot.root)).find(item => item.id === id).exit.real, true);
+});
+
+test('a ticker that is not on the real list never uses real money, whatever the switches say', async () => {
+  const now = at('10:05');
+  const paper = { ...auto, real: { ...auto.real, symbols: ['SPY', 'QQQ'] } };
   // A settings file without the list still keeps a new ticker on paper.
   const { symbols, ...older } = auto.real;
-  const old = await account({ config: { ...auto, real: older } });
-  old.iwm = true;
-  await old.go();
-  assert.equal(code(await old.open('condor', 'IWM', now)), 'PAPER_ONLY');
+  for (const config of [paper, { ...auto, real: older }]) {
+    const bot = await account({ config });
+    bot.iwm = true;
+    await bot.go();
+    for (const strategy of ['put_spread', 'condor']) {
+      assert.equal(code(await bot.open(strategy, 'IWM', now)), 'PAPER_ONLY');
+      assert.equal(real.realCanStillOpen({ state: await real.readRealState(bot.root, now), config, strategy, symbol: 'IWM', now }), false);
+    }
+    assert.equal((await real.readTickets(bot.root)).length, 0);
+    assert.equal((await bot.open('put_spread', 'SPY', now)).decision, 'PREVIEW');
+  }
   assert.throws(() => validateConfig({ ...auto, real: { ...auto.real, symbols: ['TLT'] } }), /real.symbols/);
 
-  // Only a ticker on the list gets a ticket, and approval checks the list again.
-  const listed = await account({ config: { ...auto, real: { ...auto.real, symbols: ['SPY', 'QQQ', 'IWM'] } } });
-  listed.iwm = true;
-  await listed.go();
-  const { ticket } = await listed.open('put_spread', 'IWM', now);
-  await listed.preview(ticket, now);
-  await assert.rejects(real.autoApprove({ root: listed.root, config: auto, id: ticket.ticketId, watched: true, feed: await listed.feed(now + 1000), now: now + 1000 }), /IWM trades on paper only/);
+  // Approval checks the list again.
+  const bot = await account({ config: auto });
+  bot.iwm = true;
+  await bot.go();
+  const { ticket } = await bot.open('put_spread', 'IWM', now);
+  await bot.preview(ticket, now);
+  await assert.rejects(real.autoApprove({ root: bot.root, config: paper, id: ticket.ticketId, watched: true, feed: await bot.feed(now + 1000), now: now + 1000 }), /IWM trades on paper only/);
 });
 
 test('no real order opens after noon, and one still unfilled then is cancelled', async () => {

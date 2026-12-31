@@ -61,7 +61,7 @@ export function validateFindings(findings, { config, now }) {
   }
   for (const symbol of SYMBOLS) {
     const item = findings.sentiment?.[symbol];
-    // IWM is paper only, so forgetting it skips IWM alone and never stops SPY and QQQ.
+    // IWM was added later, so forgetting it skips IWM alone and never stops SPY and QQQ.
     if (item === undefined && symbol === 'IWM') continue;
     if (![-2, -1, 0, 1, 2].includes(item?.score)) fail(`sentiment ${symbol} needs a score from -2 to 2`);
     if (!text(item.why)) fail(`sentiment ${symbol} needs why`);
