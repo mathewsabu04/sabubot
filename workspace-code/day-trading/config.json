@@ -1,0 +1,29 @@
+{
+  "symbols": ["SPY", "QQQ"],
+  "takeProfit": 0.20,
+  "stops": [0.10, 0.15, 0.20],
+  "entries": {
+    "startMinutesAfterOpen": 5,
+    "stopMinutesBeforeClose": 30,
+    "exitMinutesBeforeClose": 5,
+    "minDaysToExpiration": 1,
+    "maxSpreadPercent": 4
+  },
+  "setups": {
+    "intervals": [1, 5],
+    "minScore": 3,
+    "cooldownMinutes": 10
+  },
+  "polling": {
+    "quoteSeconds": 5,
+    "staleQuoteSeconds": 30,
+    "staleOptionSeconds": 60
+  },
+  "claude": {
+    "provider": "cli",
+    "model": "claude-opus-5-6",
+    "effort": "low",
+    "timeoutSeconds": 60,
+    "maxCallsPerDay": 40
+  }
+}

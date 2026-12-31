@@ -1,0 +1,35 @@
+/** Plain-text recap of one day, or of every day so far. */
+import { clockText, easternClock } from './clock.mjs';
+import { summarize } from './paper.mjs';
+
+const money = value => `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(2)}`;
+
+export function recapText({ title, results, events = [] }) {
+  const lines = [title, ''];
+  const count = kind => events.filter(event => event.kind === kind).length;
+  if (events.length) lines.push(`Setups sent to Claude: ${count('setup')}. Paper trades opened: ${count('buy')}. Skipped: ${count('skip')}.`, '');
+  if (!results.length) return [...lines, 'No finished paper trades.'].join('\n');
+  lines.push('One contract per trade, bought at the ask and sold at the bid. Fees are not included.', '');
+  lines.push('Stop   Trades  Wins  Target  Stopped  End of day  Average   Total');
+  for (const row of summarize(results)) {
+    lines.push([`${Math.round(row.stop * 100)}%`.padEnd(6), String(row.trades).padStart(6), String(row.wins).padStart(5),
+      String(row.targets).padStart(7), String(row.stopped).padStart(8), String(row.endOfDay).padStart(11),
+      (row.averagePercent === null ? '-' : `${row.averagePercent}%`).padStart(8), money(row.dollars).padStart(10)].join(' ')
+      + (row.noPrice ? `   (${row.noPrice} without a final price, left out)` : ''));
+  }
+  if (events.length) {
+    lines.push('', 'Trades');
+    for (const result of results) {
+      const outcome = result.exit === null ? `no final price: ${result.why}` : `$${result.exit.toFixed(2)} (${result.percent}%, ${result.why}${result.late ? ', after a pause' : ''})`;
+      lines.push(`${clockText(result.openedAt)}  ${result.symbol} ${result.strike} ${result.type}  ${Math.round(result.stop * 100)}% stop  $${result.entry.toFixed(2)} to ${outcome}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+export async function recap(store, date) {
+  const results = await store.results();
+  if (!date) return recapText({ title: 'Paper results, every day so far', results });
+  return recapText({ title: `Paper results for ${date}`, results: results.filter(result => easternClock(result.openedAt).date === date),
+    events: await store.events(date) });
+}

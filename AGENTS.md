@@ -22,6 +22,7 @@ them.
 - `projects/index.md`: project registry and discovery map
 - `projects/<project-id>.md`: stable profiles for each connected project (`hermes`, `memory`, `trading-agent`)
 - `workspace-code/trading-agent-v2/`: evidence-producing trading-research and analysis workflows
+- `workspace-code/day-trading/`: paper-only day trading agent for SPY and QQQ calls and puts; separate from trading-agent-v2 (see its `README.md`)
 - `hermes/bot/x-scrape.mjs`: shared X scraper used by trading-agent-v2 (folder name is historical; trading-agent-v2 doesn't use the Hermes agent or Discord)
 - `wiki/`: durable linked knowledge
 - `skills/`: reusable procedures
