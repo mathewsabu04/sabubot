@@ -1,6 +1,6 @@
 /** Plain-text recap of one day, or of every day so far. */
 import { clockText, easternClock } from './clock.mjs';
-import { summarize } from './paper.mjs';
+import { byReasons, summarize } from './paper.mjs';
 import { watchText } from './watch.mjs';
 
 const money = value => `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(2)}`;
@@ -18,6 +18,12 @@ export function recapText({ title, results, events = [], watched = null }) {
       String(row.targets).padStart(7), String(row.levels).padStart(11), String(row.chartStops).padStart(11), String(row.capped).padStart(9), String(row.endOfDay).padStart(11),
       (row.averagePercent === null ? '-' : `${row.averagePercent}%`).padStart(8), money(row.dollars).padStart(10)].join(' ')
       + (row.noPrice ? `   (${row.noPrice} without a final price, left out)` : ''));
+  }
+  const reasons = byReasons(results);
+  if (reasons.length) lines.push('', 'Average by number of agreeing reasons');
+  for (const { score, trades, averages } of reasons) {
+    lines.push(`${score} reasons, ${trades} trade${trades === 1 ? '' : 's'}: `
+      + averages.map(({ cap, percent }) => `${percent === null ? '-' : `${percent}%`} with the ${Math.round(cap * 100)}% cap`).join(', '));
   }
   if (events.length) {
     lines.push('', 'Trades');

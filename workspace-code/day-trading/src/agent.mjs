@@ -365,7 +365,7 @@ export class Agent {
     const size = day.minutes < TEN ? contracts.perTradeBeforeTen : contracts.perTrade;
     this.state.count += 1;
     const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, size, lossCaps, takeProfit, now, nextLevel: target,
-      setup: { name: setup.name, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons }, reason: answer.reason });
+      setup: { name: setup.name, score: setup.score, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons }, reason: answer.reason });
     this.state.trades.push(trade);
     await this.store.saveState(this.state);
     const left = Math.ceil((candleEnd - now) / 1000);

@@ -23,7 +23,7 @@
     "maxSpreadPercent": 4
   },
   "setups": {
-    "minReasons": 3,
+    "minReasons": 2,
     "cooldownMinutes": 10
   },
   "polling": {

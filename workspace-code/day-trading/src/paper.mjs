@@ -74,6 +74,19 @@ export function worstLoss(results) {
   return Math.max(0, ...summarize(results).map(row => -row.dollars));
 }
 
+/** Average result for each number of agreeing reasons, per loss cap, to compare weak setups with strong ones. */
+export function byReasons(results) {
+  const priced = results.filter(result => result.exit !== null && result.setup?.score);
+  const values = pick => [...new Set(priced.map(pick))].sort((a, b) => a - b);
+  return values(result => result.setup.score).map(score => {
+    const same = priced.filter(result => result.setup.score === score);
+    return { score, trades: new Set(same.map(result => result.tradeId)).size, averages: values(result => result.cap).map(cap => {
+      const list = same.filter(result => result.cap === cap);
+      return { cap, percent: list.length ? Number((list.reduce((sum, result) => sum + result.percent, 0) / list.length).toFixed(1)) : null };
+    }) };
+  });
+}
+
 /** Totals for each loss cap. Results that never got a price are counted apart. */
 export function summarize(results) {
   const caps = [...new Set(results.map(result => result.cap))].sort((a, b) => a - b);

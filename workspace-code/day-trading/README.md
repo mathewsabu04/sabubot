@@ -32,7 +32,7 @@ here touches its trades.
    open, and the 2-hour trend isn't down. Down is the reverse. Anything else is mixed, and nothing is
    bought. A bounce on a down day isn't a call until price is back above both. On a day that falls
    while the 2-hour trend is still up, it waits. This is checked again just before buying.
-5. **At least 3 reasons must agree.** The setup counts as one. The others are: 9 EMA above the 20,
+5. **At least 2 reasons must agree.** The setup counts as one. The others are: 9 EMA above the 20,
    price above the 200 EMA, Volume RSI above 50, price above the upper ATR trigger, the 2-hour trend,
    price above the busiest price, and a reversal candle.
 6. **There must be room.** The next key level or ATR line has to be at least twice as far away as the stop.
@@ -54,9 +54,11 @@ here touches its trades.
 
 ## What is his and what is ours
 
-Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend.
+Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend. Mathew
+also set the minimum at 2 agreeing reasons; FitToFlourish wants 3 to 4. The recap compares results by
+number of reasons.
 
-He teaches the setups, the closing-price stop, 3 to 4 agreeing reasons, reward of at least twice the
+He teaches the setups, the closing-price stop, reward of at least twice the
 risk (3 times by late 2025), the 20% gain, the contract checks and a daily loss limit. He does these
 by eye, so the numbers below are ours:
 
