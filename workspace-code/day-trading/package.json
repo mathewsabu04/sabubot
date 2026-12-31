@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Paper-trading day trading agent: scans SPY and QQQ charts, asks Claude about each setup, tracks paper calls and puts",
+  "description": "Paper-trading day trading agent: follows FitToFlourish's chart method on IWM and SPY, asks Claude about each setup, tracks paper calls and puts",
   "scripts": {
     "login": "node src/cli.mjs login",
     "check": "node src/cli.mjs check",

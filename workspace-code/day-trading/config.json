@@ -1,17 +1,25 @@
 {
-  "symbols": ["SPY", "QQQ"],
+  "symbols": ["IWM", "SPY"],
+  "marketSymbol": "SPY",
   "takeProfit": 0.20,
-  "stops": [0.10, 0.15, 0.20],
+  "lossCaps": [0.20, 0.30, 0.50],
+  "dailyLossLimit": 75,
   "entries": {
     "startMinutesAfterOpen": 5,
     "stopMinutesBeforeClose": 30,
     "exitMinutesBeforeClose": 5,
+    "minRewardToRisk": 2
+  },
+  "contracts": {
     "minDaysToExpiration": 1,
+    "strikesOut": [2, 3],
+    "minGainPerDollar": 0.20,
+    "maxVolatility": 0.50,
+    "minVolume": 500,
     "maxSpreadPercent": 4
   },
   "setups": {
-    "intervals": [1, 5],
-    "minScore": 3,
+    "minReasons": 3,
     "cooldownMinutes": 10
   },
   "polling": {

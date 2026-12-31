@@ -1,4 +1,4 @@
-/** A made-up market: a repeatable random price path, late finished bars, and simple option prices. */
+/** A made-up market: a repeatable random price path that all stocks share, late finished bars, and simple option prices. */
 import { MINUTE, OPEN_MINUTE, closeMinute, easternClock, isSession } from '../../src/clock.mjs';
 
 export const at = (date, clock) => {
@@ -18,9 +18,9 @@ function randomizer(seed) {
 }
 
 export class FakeFeed {
-  constructor({ symbols, date, lagMinutes = 25, seed = 7, shape = null }) {
+  constructor({ symbols, date, lagMinutes = 25, seed = 11, shape = null }) {
     Object.assign(this, { symbols, date, lagMinutes, now: 0, calls: [], failing: new Set(), shape });
-    this.minutes = new Map(symbols.map((symbol, i) => [symbol, this.#path(seed + i, 600 + i * 50)]));
+    this.minutes = new Map(symbols.map((symbol, i) => [symbol, this.#path(seed, 600 + i * 50)]));
   }
 
   #path(seed, start) {
@@ -37,7 +37,7 @@ export class FakeFeed {
         if (m % 45 === 0) drift = (random() - 0.5) * 0.12;
         const o = price;
         const c = date === this.date && this.shape ? this.shape(m) : o + drift + (random() - 0.5) * 0.4;
-        bars.push({ t: open + m * MINUTE, o, h: Math.max(o, c) + random() * 0.08, l: Math.min(o, c) - random() * 0.08, c });
+        bars.push({ t: open + m * MINUTE, o, h: Math.max(o, c) + random() * 0.08, l: Math.min(o, c) - random() * 0.08, c, v: Math.round(1000 + random() * 1000) });
         price = c;
       }
     }
@@ -67,17 +67,19 @@ export class FakeFeed {
       const out = [];
       for (const bar of bars) {
         const t = Math.floor(bar.t / (size * MINUTE)) * size * MINUTE;
-        if (out.at(-1)?.t === t) Object.assign(out.at(-1), { h: Math.max(out.at(-1).h, bar.h), l: Math.min(out.at(-1).l, bar.l), c: bar.c });
+        if (out.at(-1)?.t === t) Object.assign(out.at(-1), { h: Math.max(out.at(-1).h, bar.h), l: Math.min(out.at(-1).l, bar.l), c: bar.c, v: out.at(-1).v + bar.v });
         else out.push({ ...bar, t });
       }
       return [symbol, out];
     }));
   }
 
-  async contract(symbol, type, price) {
-    this.#check('contract');
-    const strike = Math.round(price);
-    return { id: `${symbol}|${type}|${strike}`, symbol, type, expiration: '2027-01-08', strike };
+  async contracts(symbol, type, price) {
+    this.#check('contracts');
+    return [1, 2, 3, 4].map(out => {
+      const strike = type === 'call' ? Math.floor(price) + out : Math.ceil(price) - out;
+      return { id: `${symbol}|${type}|${strike}`, symbol, type, expiration: '2027-01-08', strike };
+    });
   }
 
   async optionQuotes(ids) {
@@ -85,8 +87,9 @@ export class FakeFeed {
     return new Map(ids.map(id => {
       const [symbol, type, strike] = id.split('|');
       const move = (this.price(symbol) - Number(strike)) * (type === 'call' ? 1 : -1);
-      const mid = Math.max(0.05, 3 + move * 0.5);
-      return [id, { bid: Number((mid - 0.01).toFixed(2)), ask: Number((mid + 0.01).toFixed(2)), delta: type === 'call' ? 0.5 : -0.5, at: this.now }];
+      const mid = Math.max(0.05, 1.6 + move * 0.35);
+      return [id, { bid: Number((mid - 0.01).toFixed(2)), ask: Number((mid + 0.01).toFixed(2)), delta: type === 'call' ? 0.35 : -0.35,
+        volatility: 0.2, volume: 5000, at: this.now }];
     }));
   }
 }

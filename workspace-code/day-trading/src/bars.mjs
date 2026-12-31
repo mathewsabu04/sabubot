@@ -1,8 +1,9 @@
 /**
- * Price bars. A bar is { t, o, h, l, c } where t is its start in epoch milliseconds.
+ * Price bars. A bar is { t, o, h, l, c, v } where t is its start in epoch milliseconds and v is its
+ * volume, or null when that isn't known yet.
  *
  * Robinhood's finished bars can arrive many minutes late, so today's 1-minute bars are built here
- * from live quotes and replaced by Robinhood's own bars once those show up.
+ * from live quotes and replaced by Robinhood's own bars once those show up. Only Robinhood's have volume.
  */
 import { MINUTE, OPEN_MINUTE, closeMinute, easternClock, isSession } from './clock.mjs';
 
@@ -18,19 +19,20 @@ export function aggregate(bars, minutes) {
     const next = `${clock.date}#${bucket}`;
     if (next !== key) {
       key = next;
-      out.push({ t: bar.t - ((clock.minutes - OPEN_MINUTE) - bucket * minutes) * MINUTE, o: bar.o, h: bar.h, l: bar.l, c: bar.c });
+      out.push({ t: bar.t - ((clock.minutes - OPEN_MINUTE) - bucket * minutes) * MINUTE, o: bar.o, h: bar.h, l: bar.l, c: bar.c, v: bar.v ?? null });
     } else {
       const last = out.at(-1);
       last.h = Math.max(last.h, bar.h);
       last.l = Math.min(last.l, bar.l);
       last.c = bar.c;
+      last.v = last.v === null || (bar.v ?? null) === null ? null : last.v + bar.v;
     }
   }
   return out;
 }
 
 /** When an N-minute bar that starts at t ends; the day's last bar is cut short by the close. */
-function endOf(t, minutes) {
+export function endOf(t, minutes) {
   const { date, minutes: start } = easternClock(t);
   return t + Math.min(minutes, closeMinute(date) - start) * MINUTE;
 }
@@ -45,7 +47,7 @@ export class MinuteBars {
   addQuote(price, at) {
     const t = floorMinute(at);
     const bar = this.#live.get(t);
-    if (!bar) this.#live.set(t, { t, o: price, h: price, l: price, c: price });
+    if (!bar) this.#live.set(t, { t, o: price, h: price, l: price, c: price, v: null });
     else {
       bar.h = Math.max(bar.h, price);
       bar.l = Math.min(bar.l, price);

@@ -1,24 +1,45 @@
 /**
- * Paper trades. One entry is followed by one exit per stop size, all on the same contract, so the
- * stops can be compared on identical trades. Buys fill at the ask and sells at the bid.
+ * Paper trades. Every trade leaves when a 5-minute candle closes back past its level. One entry is
+ * followed once per hard loss cap, all on the same contract, so the caps can be compared on
+ * identical trades. Buys fill at the ask and sells at the bid.
  */
 const cents = value => Math.round(value * 100) / 100;
 
-export function openTrade({ id, symbol, contract, quote, setup, reason, stops, takeProfit, now }) {
+/** `stopAt` and `nextLevel` are stock prices; `target` and the caps are option prices. */
+export function openTrade({ id, symbol, contract, quote, setup, reason, lossCaps, takeProfit, nextLevel, now }) {
   return {
     id, symbol, contract, entry: quote.ask, openedAt: now, target: cents(quote.ask * (1 + takeProfit)),
-    setup, reason, last: quote.bid,
-    exits: stops.map(stop => ({ stop, stopPrice: cents(quote.ask * (1 - stop)), closed: null }))
+    stopAt: setup.stopAt, nextLevel, leave: null, judgedTo: now, setup, reason, last: quote.bid,
+    exits: lossCaps.map(cap => ({ cap, capPrice: cents(quote.ask * (1 - cap)), closed: null }))
   };
 }
 
 /** Why a quote can't be bought, or null when it can. */
-export function entryProblem(quote, { now, staleSeconds, maxSpreadPercent }) {
+export function entryProblem(quote, { now, staleSeconds, maxSpreadPercent, minGainPerDollar, maxVolatility, minVolume }) {
   if (!quote) return 'no option quote';
   if (now - quote.at > staleSeconds * 1000) return 'option quote is too old';
   if (!(quote.bid > 0) || !(quote.ask >= quote.bid)) return 'no real bid and ask';
   const spread = (quote.ask - quote.bid) / ((quote.ask + quote.bid) / 2) * 100;
-  return spread > maxSpreadPercent ? `bid-ask gap is ${spread.toFixed(1)}%` : null;
+  if (spread > maxSpreadPercent) return `bid-ask gap is ${spread.toFixed(1)}%`;
+  if (!quote.delta || quote.volatility === null || quote.volume === null) return 'no delta, volatility or volume';
+  const gain = Math.abs(quote.delta) / quote.ask;
+  if (gain < minGainPerDollar) return `a $1 move gains only ${(gain * 100).toFixed(0)}%`;
+  if (quote.volatility >= maxVolatility) return `implied volatility is ${(quote.volatility * 100).toFixed(0)}%`;
+  return quote.volume < minVolume ? `only ${quote.volume} contracts traded today` : null;
+}
+
+/** Notes why a trade should leave because of the stock's price. The next option quote sells it. */
+export function watchLevel(trade, price) {
+  if (trade.leave || trade.nextLevel === null) return;
+  const reached = trade.contract.type === 'call' ? price >= trade.nextLevel : price <= trade.nextLevel;
+  if (reached) trade.leave = 'next level';
+}
+
+/** The same for a finished 5-minute candle that ended at `end`. Only its close counts, not its wicks. */
+export function watchCandle(trade, bar, end) {
+  if (trade.leave || end <= trade.judgedTo) return;
+  trade.judgedTo = end;
+  if (trade.contract.type === 'call' ? bar.c < trade.stopAt : bar.c > trade.stopAt) trade.leave = 'chart stop';
 }
 
 /** Applies one fresh quote to an open trade and returns the results of any exits it caused. */
@@ -29,15 +50,16 @@ export function updateTrade(trade, quote, { now, endOfDay = false, late = false 
     if (exit.closed) continue;
     let price = null;
     let why = null;
-    // A resting sell order at the target fills at the target; a stop sells at whatever the bid is by then.
+    // A resting sell order at the target fills at the target; everything else sells at whatever the bid is by then.
     if (quote.bid >= trade.target) [price, why] = [trade.target, 'target'];
-    else if (quote.bid <= exit.stopPrice) [price, why] = [quote.bid, 'stop'];
+    else if (trade.leave) [price, why] = [quote.bid, trade.leave];
+    else if (quote.bid <= exit.capPrice) [price, why] = [quote.bid, 'loss cap'];
     else if (endOfDay) [price, why] = [quote.bid, 'end of day'];
     if (why === null) continue;
     exit.closed = { price, why, at: now };
     results.push({
       tradeId: trade.id, symbol: trade.symbol, type: trade.contract.type, strike: trade.contract.strike,
-      expiration: trade.contract.expiration, stop: exit.stop, entry: trade.entry, exit: price, why,
+      expiration: trade.contract.expiration, cap: exit.cap, entry: trade.entry, exit: price, why,
       percent: Number(((price / trade.entry - 1) * 100).toFixed(1)), dollars: cents((price - trade.entry) * 100),
       openedAt: trade.openedAt, closedAt: now, setup: trade.setup, ...(late ? { late: true } : {})
     });
@@ -47,17 +69,22 @@ export function updateTrade(trade, quote, { now, endOfDay = false, late = false 
 
 export const isClosed = trade => trade.exits.every(exit => exit.closed);
 
-/** Totals for each stop size. Results that never got a price are counted apart. */
+/** The largest loss any cap version has taken in these results, in dollars; 0 when none lost. */
+export function worstLoss(results) {
+  return Math.max(0, ...summarize(results).map(row => -row.dollars));
+}
+
+/** Totals for each loss cap. Results that never got a price are counted apart. */
 export function summarize(results) {
-  const stops = [...new Set(results.map(result => result.stop))].sort((a, b) => a - b);
-  return stops.map(stop => {
-    const all = results.filter(result => result.stop === stop);
+  const caps = [...new Set(results.map(result => result.cap))].sort((a, b) => a - b);
+  return caps.map(cap => {
+    const all = results.filter(result => result.cap === cap);
     const priced = all.filter(result => result.exit !== null);
     const count = why => priced.filter(result => result.why === why).length;
     const dollars = cents(priced.reduce((sum, result) => sum + result.dollars, 0));
     return {
-      stop, trades: priced.length, wins: priced.filter(result => result.dollars > 0).length,
-      targets: count('target'), stopped: count('stop'), endOfDay: count('end of day'),
+      cap, trades: priced.length, wins: priced.filter(result => result.dollars > 0).length,
+      targets: count('target'), levels: count('next level'), chartStops: count('chart stop'), capped: count('loss cap'), endOfDay: count('end of day'),
       averagePercent: priced.length ? Number((priced.reduce((sum, r) => sum + r.percent, 0) / priced.length).toFixed(1)) : null,
       dollars, noPrice: all.length - priced.length
     };

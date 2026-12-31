@@ -131,6 +131,7 @@ const number = (value, label) => {
   if (!Number.isFinite(parsed)) throw new Error(`Robinhood sent no usable ${label}`);
   return parsed;
 };
+const optional = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
 const time = (value, label) => {
   const parsed = Date.parse(value);
   if (!Number.isFinite(parsed)) throw new Error(`Robinhood sent no usable ${label}`);
@@ -210,6 +211,7 @@ export class Robinhood {
         t: time(bar.begins_at, 'bar time'),
         o: number(bar.open_price, 'open'), h: number(bar.high_price, 'high'),
         l: number(bar.low_price, 'low'), c: number(bar.close_price, 'close'),
+        v: optional(bar.volume),
         filled: Boolean(bar.interpolated)
       }))
       // A recent filled-in bar only means the real one hasn't arrived yet.
@@ -217,8 +219,8 @@ export class Robinhood {
       .map(({ filled, ...bar }) => bar)]));
   }
 
-  /** The at-the-money contract for a symbol: the strike nearest `price`, first expiration that is late enough. */
-  async contract(symbol, type, price, minDays, now) {
+  /** Out-of-the-money contracts, the nearest strike first, in the first expiration that is late enough. */
+  async contracts(symbol, type, price, minDays, now) {
     const { date } = easternClock(now);
     const earliest = new Date(Date.parse(`${date}T00:00:00Z`) + minDays * 86_400_000).toISOString().slice(0, 10);
     const key = `${symbol}|${type}|${earliest}`;
@@ -244,15 +246,16 @@ export class Robinhood {
     }
     const list = this.#contracts.get(key);
     if (!list.length) throw new Error(`Robinhood lists no ${symbol} ${type} contracts`);
-    return list.reduce((best, item) => (Math.abs(item.strike - price) < Math.abs(best.strike - price) ? item : best));
+    return list.filter(item => (type === 'call' ? item.strike > price : item.strike < price))
+      .sort((a, b) => Math.abs(a.strike - price) - Math.abs(b.strike - price));
   }
 
-  /** Map of contract id to { bid, ask, delta, at }. */
+  /** Map of contract id to { bid, ask, delta, volatility, volume, at }. */
   async optionQuotes(ids) {
     const { results } = await this.read('get_option_quotes', { instrument_ids: ids });
     return new Map((results ?? []).filter(item => item?.quote).map(({ quote }) => [quote.instrument_id, {
       bid: number(quote.bid_price, 'bid'), ask: number(quote.ask_price, 'ask'),
-      delta: quote.delta ? Number(quote.delta) : null,
+      delta: optional(quote.delta), volatility: optional(quote.implied_volatility), volume: optional(quote.volume),
       at: time(quote.updated_at, 'option quote time')
     }]));
   }
