@@ -15,15 +15,16 @@ here touches its trades.
 2. **Every 5 seconds** it reads the IWM and SPY prices and builds its own bars. Robinhood's finished
    bars replace them when they arrive. One outside test in August 2026 found Robinhood's 5-minute bars
    about five bars late, so waiting for them would be too slow.
-3. **When a 5-minute candle closes**, code looks for one of his setups (calls shown; puts mirror them):
+3. **In the last minute of each 5-minute candle**, code looks for one of his setups as if the candle
+   closed at the current price. It looks once more at the close (calls shown; puts mirror them):
 
    | Setup | What has to happen |
    | --- | --- |
-   | Opening range breakout | A strong candle closes above the first 15 minutes' candle bodies |
-   | Double bottom | A strong candle closes above the push between two matching lows |
-   | Key level break | A strong candle closes above a 2-hour key level |
-   | 9/20 EMA cross | The 9 crosses above the 20 and a strong candle closes above the last 10 |
-   | Key level hold | A candle dips to a key level and closes back up off it |
+   | Opening range breakout | A strong candle is above the first 15 minutes' candle bodies |
+   | Double bottom | A strong candle is above the push between two matching lows |
+   | Key level break | A strong candle is above a 2-hour key level |
+   | 9/20 EMA cross | The 9 crosses above the 20 and a strong candle is above the last 10 |
+   | Key level hold | A candle dips to a key level and comes back up off it |
    | Gap at the open | It opens well above yesterday's close, 9 above 20, Volume RSI above 70 |
 
 4. **Trades only follow the market.** Calls are allowed only when the market is up, puts only when it
@@ -31,26 +32,33 @@ here touches its trades.
    open, and the 2-hour trend isn't down. Down is the reverse. Anything else is mixed, and nothing is
    bought. A bounce on a down day isn't a call until price is back above both. On a day that falls
    while the 2-hour trend is still up, it waits. This is checked again just before buying.
-5. **At least 3 reasons must agree.** The setup counts as one. The others are: 9 EMA above the 20,
+5. **At least 2 reasons must agree.** The setup counts as one. The others are: 9 EMA above the 20,
    price above the 200 EMA, Volume RSI above 50, price above the upper ATR trigger, the 2-hour trend,
    price above the busiest price, and a reversal candle.
 6. **There must be room.** The next key level or ATR line has to be at least twice as far away as the stop.
 7. **Claude answers call, put or skip.** It is asked only when a setup passes. It can take the setup
    or skip it, not trade the other way. No answer means skip.
-8. **It opens one paper contract**, 2 strikes out of the money in the first expiration after today,
-   or 3 when the second fails a check. A $1 move must gain at least 20%, implied volatility must
-   be under 50%, and at least 500 contracts must have traded that day.
-9. **It sells everything** at the first of these: a 20% gain, the next level, a 5-minute candle that
+8. **It buys in the last 15 seconds before the candle closes**, if the setup is still there. If price has
+   slipped back it keeps checking until the close, then gives up. An answer that comes after the close,
+   or a setup that only appears in the final seconds, can still be bought just after it. If the candle
+   closes back past the level right after the buy, the trade is sold at once.
+9. **It buys 2 paper contracts, or 1 before 10:00 AM ET**, 2 strikes out of the money, or 3 when the
+   second fails a check. They expire the same day. It uses the next expiration in the last 2 hours
+   before the close, or when no same-day contract passes. A $1 move must gain at least 20%, implied
+   volatility must be under 50%, and at least 500 contracts must have traded that day.
+10. **It sells everything** at the first of these: a 20% gain, the next level, a 5-minute candle that
    closes back past the setup's level (a wick doesn't count), the hard loss cap, or 5 minutes before the close.
-10. **The hard loss cap is followed three ways**, at 20%, 30% and 50%, to help choose one. A new trade
+11. **The hard loss cap is followed three ways**, at 20%, 30% and 50%, to help choose one. A new trade
    in the same stock waits until all three have ended.
-11. **After losing $75 in a day**, on any of the three, it opens nothing new.
+12. **After losing $75 in a day**, on any of the three, it opens nothing new.
 
 ## What is his and what is ours
 
-Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend.
+Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend. Mathew
+also set the minimum at 2 agreeing reasons; FitToFlourish wants 3 to 4. The recap compares results by
+number of reasons.
 
-He teaches the setups, the closing-price stop, 3 to 4 agreeing reasons, reward of at least twice the
+He teaches the setups, the closing-price stop, reward of at least twice the
 risk (3 times by late 2025), the 20% gain, the contract checks and a daily loss limit. He does these
 by eye, so the numbers below are ours:
 
@@ -59,13 +67,18 @@ by eye, so the numbers below are ours:
 - **2-hour trend:** up when the 9 EMA is above the 20 and price is above the 20.
 - **Strong candle:** a body 1 to 2.5 times the recent average. He also skips oversized ones.
 - **Matching lows:** within a quarter of a normal candle, at least 3 candles apart.
-- **Gap:** at least one normal candle. It waits for the first candle to close.
+- **Gap:** at least one normal candle. It waits for the end of the first candle.
+- **Buying early:** he often buys before the candle closes but gives no number of seconds. Ours are 60 to
+  ask Claude and 15 to buy, in `config.json`. It sometimes buys a breakout that fails at the close.
 - **Hard loss cap:** he names none. Without one, a closing-price stop can sell very late.
 - **$75 a day:** he suggests $50 to $75 for a $500 account.
 
-Left out: news, Nvidia and Bitcoin checks, same-day expirations, adding size, and buying before the
-candle closes. He trades smaller before 10:00 AM ET; one contract can't be smaller, so Claude is told
-to be stricter then.
+Left out: news, Nvidia and Bitcoin checks, and adding to a trade.
+
+**Same-day contracts are Mathew's choice.** FitToFlourish teaches next-day ones as the default and
+same-day only for fast moves, though he often trades same-day himself. They swing much more, so the
+20% and 30% caps will often sell before the chart stop gets a chance. Half size before 10:00 is his
+advice without a number; 2 contracts and 1 are ours.
 
 **Volume arrives late.** Live prices carry no volume, so Volume RSI and the busiest price use
 Robinhood's finished bars. They are ignored once they are more than 30 minutes behind.

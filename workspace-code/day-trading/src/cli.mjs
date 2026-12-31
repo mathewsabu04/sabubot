@@ -70,7 +70,7 @@ async function check(config) {
     const length = (interval === 'minute' ? 1 : 5) * MINUTE;
     console.log(`${interval} bars: ${bars.length}${bars.length ? `, the newest ended ${Math.round((Date.now() - bars.at(-1).t - length) / MINUTE)} minutes ago, volume ${bars.at(-1).v ?? 'missing'}` : ''}`);
   }
-  const contracts = await feed.contracts(symbol, 'call', quote.price, config.contracts.minDaysToExpiration, now);
+  const contracts = await feed.contracts(symbol, 'call', quote.price, 0, now);
   const contract = contracts[config.contracts.strikesOut[0] - 1];
   if (!contract) throw new Error(`Robinhood lists too few ${symbol} strikes above ${quote.price}`);
   const option = (await feed.optionQuotes([contract.id])).get(contract.id);

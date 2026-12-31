@@ -18,7 +18,7 @@ function randomizer(seed) {
 }
 
 export class FakeFeed {
-  constructor({ symbols, date, lagMinutes = 25, seed = 11, shape = null }) {
+  constructor({ symbols, date, lagMinutes = 25, seed = 12, shape = null }) {
     Object.assign(this, { symbols, date, lagMinutes, now: 0, calls: [], failing: new Set(), shape });
     this.minutes = new Map(symbols.map((symbol, i) => [symbol, this.#path(seed, 600 + i * 50)]));
   }
@@ -74,11 +74,12 @@ export class FakeFeed {
     }));
   }
 
-  async contracts(symbol, type, price) {
+  async contracts(symbol, type, price, daysOut) {
     this.#check('contracts');
+    const expiration = daysOut === 0 ? this.date : '2027-01-06';
     return [1, 2, 3, 4].map(out => {
       const strike = type === 'call' ? Math.floor(price) + out : Math.ceil(price) - out;
-      return { id: `${symbol}|${type}|${strike}`, symbol, type, expiration: '2027-01-08', strike };
+      return { id: `${symbol}|${type}|${strike}|${expiration}`, symbol, type, expiration, strike };
     });
   }
 

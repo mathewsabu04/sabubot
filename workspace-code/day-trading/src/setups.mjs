@@ -1,6 +1,6 @@
 /**
  * FitToFlourish's method on the 5-minute chart. A closed candle must give one of his setups, and
- * at least 3 reasons must agree. Trades only follow the market's direction, which is Mathew's rule.
+ * at least 2 reasons must agree (`minReasons`). Trades only follow the market's direction, which is Mathew's rule.
  * README.md lists which numbers are the trader's and which are ours.
  */
 import { atr, busiestPrice, ema, volumeRsi } from './indicators.mjs';

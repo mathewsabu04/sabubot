@@ -3,11 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
+import { byReasons, entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
 import { Store } from '../src/store.mjs';
 
 const contract = { id: 'x', symbol: 'SPY', type: 'call', strike: 600, expiration: '2027-01-06' };
-const open = (extra = {}) => openTrade({ id: 't1', symbol: 'SPY', contract, quote: { bid: 1.98, ask: 2 }, setup: { stopAt: 598 }, reason: '',
+const open = (extra = {}) => openTrade({ id: 't1', symbol: 'SPY', contract, size: 1, quote: { bid: 1.98, ask: 2 }, setup: { stopAt: 598 }, reason: '',
   lossCaps: [0.20, 0.30, 0.50], takeProfit: 0.20, nextLevel: 603, now: 0, ...extra });
 const quote = bid => ({ bid, ask: bid + 0.02, at: 0 });
 const candle = (c, l = c) => ({ o: 599, h: 600, l, c });
@@ -22,6 +22,11 @@ test('each loss cap closes on its own, and caps sell at the bid', () => {
   assert.deepEqual(rest.map(r => [r.cap, r.exit, r.why]), [[0.3, 2.4, 'target'], [0.5, 2.4, 'target']]);
   assert.ok(isClosed(trade));
   assert.deepEqual(updateTrade(trade, quote(1), { now: 4 }), []);
+});
+
+test('dollars count every contract', () => {
+  const [first] = updateTrade(open({ size: 2 }), quote(2.5), { now: 1 });
+  assert.deepEqual([first.size, first.dollars, first.percent], [2, 80, 20]);
 });
 
 test('the chart stop needs a close past the level, not a wick, and only after the entry', () => {
@@ -76,6 +81,15 @@ test('the summary leaves out trades that never got a price, and the worst cap se
   assert.deepEqual(summarize(results)[0], { cap: 0.2, trades: 2, wins: 1, targets: 1, levels: 0, chartStops: 1, capped: 0, endOfDay: 0, averagePercent: 5, dollars: 20, noPrice: 1 });
   assert.equal(worstLoss(results), 100);
   assert.equal(worstLoss([]), 0);
+});
+
+test('results are averaged by number of reasons', () => {
+  const result = (tradeId, score, cap, percent) => ({ tradeId, cap, percent, exit: 1, setup: { score } });
+  assert.deepEqual(byReasons([result('a', 2, 0.2, 20), result('b', 2, 0.2, -10), result('a', 2, 0.5, 20), result('c', 5, 0.2, 8),
+    { tradeId: 'd', cap: 0.2, exit: null, setup: { score: 2 } }, { tradeId: 'e', cap: 0.2, exit: 1, percent: 1 }]), [
+    { score: 2, trades: 2, averages: [{ cap: 0.2, percent: 5 }, { cap: 0.5, percent: 20 }] },
+    { score: 5, trades: 1, averages: [{ cap: 0.2, percent: 8 }, { cap: 0.5, percent: null }] }
+  ]);
 });
 
 test('the store drops repeated results and lets only one copy run', async t => {
