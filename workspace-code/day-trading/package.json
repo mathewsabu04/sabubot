@@ -1,0 +1,22 @@
+{
+  "name": "day-trading",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Paper-trading day trading agent: scans SPY and QQQ charts, asks Claude about each setup, tracks paper calls and puts",
+  "scripts": {
+    "login": "node src/cli.mjs login",
+    "check": "node src/cli.mjs check",
+    "start": "node src/cli.mjs run",
+    "recap": "node src/cli.mjs recap",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
+}
