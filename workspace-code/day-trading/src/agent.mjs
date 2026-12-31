@@ -10,6 +10,7 @@ import { findSetup, marketDirection, nextTarget, readChart, readTrend, roomProbl
 import { describe } from './judge.mjs';
 import { entryProblem, isClosed, openTrade, updateTrade, watchCandle, watchLevel, worstLoss } from './paper.mjs';
 import { SignInNeeded } from './robinhood.mjs';
+import { newWatch, sawPrices } from './watch.mjs';
 
 const DAY = 86_400_000;
 const ANSWER_TOO_OLD = 90_000;
@@ -20,6 +21,7 @@ export class Agent {
   #waiting = []; // finished Claude answers, handled on the next tick
   #asking = new Set(); // symbols with a question out
   #market = null; // prices loaded for today
+  #watch = null; // how much of today had live prices
   #lastMinute = null;
   #lastTick = null;
   #said = new Map();
@@ -52,10 +54,13 @@ export class Agent {
     if (!this.#market) await this.#loadHistory(day, now);
     if (day.phase === 'before') return 'waiting';
     await this.#readQuotes(now);
+    const { polling, symbols } = this.config;
+    if (symbols.every(symbol => now - (this.#market.get(symbol).at ?? 0) <= polling.staleQuoteSeconds * 1000)) sawPrices(this.#watch, now);
     await this.#handleAnswers(day, now);
     const minute = Math.floor(now / MINUTE);
     if (minute !== this.#lastMinute) {
       this.#lastMinute = minute;
+      await this.store.saveWatch(this.#watch);
       await this.#refreshBars(day, now);
       for (const symbol of this.config.symbols) await this.#checkCharts(symbol, day, now);
     }
@@ -80,6 +85,7 @@ export class Agent {
   }
 
   async #startDay(day, now) {
+    if (this.#watch?.date !== day.date) this.#watch = (await this.store.loadWatch(day.date)) ?? newWatch(day.date);
     if (!this.state) this.state = (await this.store.loadState()) ?? { date: day.date, trades: [], asked: {}, calls: 0, count: 0 };
     if (this.state.date === day.date) return;
     await this.#giveUpOnOpenTrades(now, `the agent wasn't running at the close on ${this.state.date}`);

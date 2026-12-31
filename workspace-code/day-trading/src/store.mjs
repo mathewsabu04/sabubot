@@ -1,6 +1,7 @@
 /** Small files on disk, so a restart picks up where the last run stopped. */
 import { appendFile, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DATA_DIR = process.env.DAY_TRADING_DATA ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -29,6 +30,9 @@ export class Store {
 
   loadState() { return readJson(join(this.folder, 'state.json')); }
   saveState(state) { return writeJson(join(this.folder, 'state.json'), state); }
+
+  loadWatch(date) { return readJson(join(this.folder, `watch-${date}.json`)); }
+  saveWatch(watch) { return writeJson(join(this.folder, `watch-${watch.date}.json`), watch); }
 
   async #append(name, record) {
     await mkdir(this.folder, { recursive: true });
@@ -74,7 +78,7 @@ export class Store {
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
         const pid = Number(await readFile(file, 'utf8').catch(() => ''));
-        if (pid && isRunning(pid)) throw new Error(`The agent is already running (process ${pid})`);
+        if (pid && isRunning(pid, basename(process.argv[1]))) throw new Error(`The agent is already running (process ${pid})`);
         await rm(file, { force: true });
       }
     }
@@ -82,11 +86,18 @@ export class Store {
   }
 }
 
-function isRunning(pid) {
+/** Whether `pid` is alive and running `script`. A restarted computer gives old numbers to other
+ *  programs, so on Linux the program's name is checked too. */
+export function isRunning(pid, script) {
   try {
     process.kill(pid, 0);
-    return true;
   } catch (error) {
-    return error.code === 'EPERM';
+    if (error.code !== 'EPERM') return false;
+  }
+  if (process.platform !== 'linux') return true;
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(script);
+  } catch {
+    return false;
   }
 }

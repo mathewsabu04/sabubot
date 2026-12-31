@@ -1,11 +1,13 @@
 /** Plain-text recap of one day, or of every day so far. */
 import { clockText, easternClock } from './clock.mjs';
 import { summarize } from './paper.mjs';
+import { watchText } from './watch.mjs';
 
 const money = value => `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(2)}`;
 
-export function recapText({ title, results, events = [] }) {
+export function recapText({ title, results, events = [], watched = null }) {
   const lines = [title, ''];
+  if (watched) lines.push(watched, '');
   const count = kind => events.filter(event => event.kind === kind).length;
   if (events.length) lines.push(`Setups sent to Claude: ${count('setup')}. Paper trades opened: ${count('buy')}. Skipped: ${count('skip')}.`, '');
   if (!results.length) return [...lines, 'No finished paper trades.'].join('\n');
@@ -27,9 +29,9 @@ export function recapText({ title, results, events = [] }) {
   return lines.join('\n');
 }
 
-export async function recap(store, date) {
+export async function recap(store, date, now = Date.now()) {
   const results = await store.results();
   if (!date) return recapText({ title: 'Paper results, every day so far', results });
   return recapText({ title: `Paper results for ${date}`, results: results.filter(result => easternClock(result.openedAt).date === date),
-    events: await store.events(date) });
+    events: await store.events(date), watched: watchText(await store.loadWatch(date), date, now) });
 }

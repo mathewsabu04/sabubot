@@ -72,7 +72,7 @@ Robinhood's finished bars. They are ignored once they are more than 30 minutes b
 
 ## Setup
 
-Needs Node 22 or newer.
+Needs Node 22.9 or newer.
 
 ```sh
 npm install
@@ -99,15 +99,17 @@ trading hours, contract checks, the reasons needed for a setup, and the daily li
 ## Where it can run
 
 - **Your Mac:** keep it awake from 9:30 AM to 4:00 PM ET, for example with `caffeinate -i npm start`.
-- **Grok Bot's cloud computer:** not suitable yet. [xAI says](https://docs.grok.com/grok-bot/security)
-  idle computers hibernate, and [one developer reports](https://github.com/realTaki/bot-keepalive)
-  that this freezes background programs after about 5 minutes. A frozen program misses its stop.
+- **Grok Bot's cloud computer** (Mathew's choice, 2026-12-31): it freezes programs when no bot is
+  working, so a bot waits on `npm run shift` all day to keep it awake. Run the awake test there before
+  trusting it. Steps are in [grok-bot/SETUP.md](grok-bot/SETUP.md), the bot's rules in
+  [grok-bot/rules.md](grok-bot/rules.md).
 - **A small always-on server:** the same commands work. Set `DAY_TRADING_HOME` for the sign-in folder
   and `DAY_TRADING_DATA` for the results folder. Use the `api` provider there.
 
 If it stops or freezes, it picks up its open paper trades on restart. It marks any exit made right
 after a pause, and it looks for no new setups until every missing minute is filled in. A trade that
-never got a closing price is listed without a result.
+never got a closing price is listed without a result. A day's recap also says whether prices were
+watched the whole time, or which minutes were missed.
 
 ## Reading the results
 
