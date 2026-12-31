@@ -17,33 +17,39 @@ const { $schema, ...ANSWER_SCHEMA } = z.toJSONSchema(Answer);
 
 export const INSTRUCTIONS = `You judge chart setups for a paper-trading simulation of quick day trades. No real money is involved.
 
-A program watches the charts and flags a setup when several signals line up. You decide whether the flagged setup is worth a simulated trade: "call" if the price is likely to rise over roughly the next hour, "put" if it is likely to fall, "skip" if neither is clear.
+The simulation follows one trader's method. A program watches the 5-minute chart and flags one of his setups once its candle has closed and at least 3 reasons agree (5 when it goes against the 2-hour trend). You decide whether the flagged setup is worth a simulated trade. Answer with the flagged direction, "call" or "put", to take it, or "skip". Never answer the opposite direction.
 
-The simulated trade buys one at-the-money option that expires in the next few days. It ends at a 20% gain, at a 10%, 15% or 20% loss, or shortly before the close. moveForTarget is roughly how far the stock must move for the 20% gain.
+How he trades:
+- He trades with the 2-hour trend and wants a strong candle that closes past a level, not one that only wicks through it.
+- The 9 EMA above the 20 favors calls, below favors puts. When price is far from the 9 EMA he expects a pullback to it first.
+- Volume RSI is not normal RSI: above 70 is strong buying, below 30 strong selling, 50 divides them. Above 70 does not mean overbought. volumeBarsOld says how many 5-minute bars old it is.
+- Above the upper ATR trigger favors calls, below the lower one favors puts. In between he is cautious.
+- He avoids buying calls into a double top or resistance, and puts into a double bottom or support.
+- He expects the market to turn around 10:00 and 11:00 AM ET, and takes less risk before 10:00.
+- No clean setup means no trade.
 
-Weigh whether the trend on the 5-minute and 2-hour charts agrees with the setup, whether a 2-hour level or a longer EMA stands in the way before the target, whether RSI supports the move, and whether the bars show a clean pattern or choppy back-and-forth. Bars are [time, open, high, low, close], oldest first. The newest ones are sampled every few seconds, so their highs and lows are approximate. There is no volume.
+The simulated trade buys one option 2 or 3 strikes out of the money that expires in the next few days. It ends at a 20% gain, when the stock reaches nextLevel, when a 5-minute candle closes back past stopAt, at a hard loss cap, or shortly before the close. moveForTarget is roughly how far the stock must move for the 20% gain.
 
-Skipping costs nothing, and most flagged setups are ordinary noise. Give the reason in one or two plain sentences that name the deciding facts.`;
+Weigh whether the chart really shows what was flagged, whether something stands in the way before the target, and whether the bars show a clean move or choppy back-and-forth. Bars are [time, open, high, low, close], oldest first. The newest ones are sampled every few seconds, so their highs and lows are approximate.
+
+Skipping costs nothing. Give the reason in one or two plain sentences that name the deciding facts.`;
 
 const round = value => (value === null || value === undefined ? null : Number(value.toFixed(2)));
+const rounded = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, round(value)]));
 
-export function describe({ symbol, now, price, setup, charts, trend, levels, untilClose, option }) {
-  const bars = list => list.map(bar => [clockText(bar.t).replace(' ET', ''), round(bar.o), round(bar.h), round(bar.l), round(bar.c)]);
-  const chart = ({ interval, ema, rsi, bars: list }) => ({
-    interval: `${interval} minutes`,
-    ema: Object.fromEntries(Object.entries(ema).map(([length, value]) => [length, round(value)])),
-    rsiLastBars: rsi.map(round), bars: bars(list)
-  });
+export function describe({ symbol, now, price, setup, target, chart, bars, trend, levels, lines, untilClose, option }) {
   return JSON.stringify({
     symbol, time: clockText(now), price: round(price), minutesUntilClose: untilClose,
-    flagged: { direction: setup.direction, chart: `${setup.interval} minutes`, reasons: setup.reasons },
-    twoHour: {
-      ema: Object.fromEntries(Object.entries(trend.ema).map(([length, value]) => [length, round(value)])),
-      rsi: round(trend.rsi.at(-1)),
-      levels: levels.map(level => ({ price: level.price, turns: level.touches }))
-    },
+    flagged: { direction: setup.direction, setup: setup.name, againstTwoHourTrend: setup.against, reasons: setup.reasons,
+      stopAt: round(setup.stopAt), nextLevel: round(target) },
+    twoHour: { trend: trend.direction, ema: rounded(trend.ema), levels: levels.map(level => ({ price: level.price, touches: level.touches })) },
+    atrLines: { yesterdayClose: round(lines.close), lowerTrigger: lines.lowerTrigger, upperTrigger: lines.upperTrigger, all: lines.targets },
     option: option && { ask: option.ask, bid: option.bid, moveForTarget: round(option.moveForTarget) },
-    charts: charts.map(chart)
+    fiveMinute: {
+      ema: rounded(chart.ema), normalCandle: round(chart.atr), volumeRsi: round(chart.volume.rsi), volumeBarsOld: chart.volume.barsOld,
+      busiestPrice: round(chart.volume.busiest),
+      bars: bars.map(bar => [clockText(bar.t).replace(' ET', ''), round(bar.o), round(bar.h), round(bar.l), round(bar.c)])
+    }
   });
 }
 

@@ -68,11 +68,13 @@ async function check(config) {
   for (const interval of ['minute', '5minute']) {
     const bars = (await feed.bars([symbol], interval, now - 5 * 86_400_000, now)).get(symbol) ?? [];
     const length = (interval === 'minute' ? 1 : 5) * MINUTE;
-    console.log(`${interval} bars: ${bars.length}${bars.length ? `, the newest ended ${Math.round((Date.now() - bars.at(-1).t - length) / MINUTE)} minutes ago` : ''}`);
+    console.log(`${interval} bars: ${bars.length}${bars.length ? `, the newest ended ${Math.round((Date.now() - bars.at(-1).t - length) / MINUTE)} minutes ago, volume ${bars.at(-1).v ?? 'missing'}` : ''}`);
   }
-  const contract = await feed.contract(symbol, 'call', quote.price, config.entries.minDaysToExpiration, now);
+  const contracts = await feed.contracts(symbol, 'call', quote.price, config.contracts.minDaysToExpiration, now);
+  const contract = contracts[config.contracts.strikesOut[0] - 1];
+  if (!contract) throw new Error(`Robinhood lists too few ${symbol} strikes above ${quote.price}`);
   const option = (await feed.optionQuotes([contract.id])).get(contract.id);
-  console.log(`Option price: ${symbol} ${contract.strike} call, expires ${contract.expiration}, ${option ? `bid ${option.bid}, ask ${option.ask}, ${age(option.at)}` : 'no quote'}`);
+  console.log(`Option price: ${symbol} ${contract.strike} call, expires ${contract.expiration}, ${option ? `bid ${option.bid}, ask ${option.ask}, volatility ${option.volatility ?? 'missing'}, volume ${option.volume ?? 'missing'}, ${age(option.at)}` : 'no quote'}`);
   if (phase !== 'open') console.log('The market is closed, so old prices are normal. Run this again after 9:30 AM ET to see the real delay.');
   const started = Date.now();
   const answer = await createJudge(config.claude)('Connection test, not a setup. Answer skip.');

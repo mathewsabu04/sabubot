@@ -3,11 +3,12 @@
  * the same code runs live, after a restart, and in the simulated day in the tests.
  */
 import { MINUTE, clockText, easternClock, session } from './clock.mjs';
-import { MinuteBars, aggregate, finished } from './bars.mjs';
+import { MinuteBars, aggregate, endOf, finished } from './bars.mjs';
+import { atrLines } from './indicators.mjs';
 import { findLevels } from './levels.mjs';
-import { findSetup, readChart } from './setups.mjs';
+import { findSetup, nextTarget, readChart, readTrend, roomProblem } from './setups.mjs';
 import { describe } from './judge.mjs';
-import { entryProblem, isClosed, openTrade, updateTrade } from './paper.mjs';
+import { entryProblem, isClosed, openTrade, updateTrade, watchCandle, watchLevel, worstLoss } from './paper.mjs';
 import { SignInNeeded } from './robinhood.mjs';
 
 const DAY = 86_400_000;
@@ -92,7 +93,7 @@ export class Agent {
       for (const exit of trade.exits.filter(item => !item.closed)) {
         await this.store.addResult({
           tradeId: trade.id, symbol: trade.symbol, type: trade.contract.type, strike: trade.contract.strike,
-          expiration: trade.contract.expiration, stop: exit.stop, entry: trade.entry, exit: null, why,
+          expiration: trade.contract.expiration, cap: exit.cap, entry: trade.entry, exit: null, why,
           percent: null, dollars: null, openedAt: trade.openedAt, closedAt: now, setup: trade.setup
         });
       }
@@ -110,13 +111,14 @@ export class Agent {
     const before = bars => (bars ?? []).filter(bar => easternClock(bar.t).date < day.date);
     const market = new Map();
     for (const symbol of symbols) {
-      const past = { 1: before(one.get(symbol)), 5: before(five.get(symbol)), 120: aggregate(before(half.get(symbol)), 120) };
-      if (past[1].length < 200 || past[5].length < 200 || past[120].length < 200) {
-        throw new Error(`Robinhood sent too little ${symbol} history for the 200 EMA (${past[1].length}, ${past[5].length} and ${past[120].length} bars)`);
+      const past = { 5: before(five.get(symbol)), 120: aggregate(before(half.get(symbol)), 120) };
+      const lines = atrLines(aggregate(before(half.get(symbol)), 390));
+      if (past[5].length < 200 || past[120].length < 200 || !lines) {
+        throw new Error(`Robinhood sent too little ${symbol} history for the 200 EMA (${past[5].length} and ${past[120].length} bars)`);
       }
       const today = new MinuteBars();
       today.addOfficial((one.get(symbol) ?? []).filter(bar => easternClock(bar.t).date === day.date));
-      market.set(symbol, { past, today, price: null, at: null });
+      market.set(symbol, { past, lines, today, price: null, at: null });
     }
     this.#market = market;
     await this.#event(now, 'ready', `Loaded price history for ${symbols.join(' and ')}`);
@@ -141,6 +143,7 @@ export class Agent {
       stock.price = price;
       stock.at = at;
       stock.today.addQuote(price, at);
+      for (const trade of this.state.trades) if (trade.symbol === symbol) watchLevel(trade, price);
     }
   }
 
@@ -156,32 +159,48 @@ export class Agent {
     }
   }
 
+  /** The chart stop: a 5-minute candle that closes back past the trade's level. */
+  async #checkChartStop(symbol, minutes, now) {
+    const open = this.state.trades.filter(trade => trade.symbol === symbol);
+    const bar = finished(aggregate(minutes, 5), 5, now).at(-1);
+    if (!open.length || !bar) return;
+    const end = endOf(bar.t, 5);
+    if (minutes.findLast(minute => minute.t < end).t !== end - MINUTE) return; // its close isn't known yet
+    for (const trade of open) watchCandle(trade, bar, end);
+    await this.store.saveState(this.state);
+  }
+
   async #checkCharts(symbol, day, now) {
     const { entries, setups, claude } = this.config;
     const stock = this.#market.get(symbol);
+    const minutes = stock.today.closed(day.date, now);
+    await this.#checkChartStop(symbol, minutes, now);
     const missing = stock.today.missing(day.date, now);
     if (missing > 0) {
       await this.#problem(now, `missing ${symbol}`, `${symbol} has ${missing} minutes without a price today, so no new setups until Robinhood fills them in`);
       return;
     }
-    const minutes = stock.today.closed(day.date, now);
+    // The chart is only checked at the moment a 5-minute bar closes.
+    if (day.sinceOpen % 5 !== 0 || day.sinceOpen < entries.startMinutesAfterOpen || day.untilClose <= entries.stopMinutesBeforeClose) return;
+    if (this.#asking.has(symbol) || this.state.trades.some(trade => trade.symbol === symbol)) return;
+    if (stock.price === null || now - stock.at > this.config.polling.staleQuoteSeconds * 1000) return;
+
     const twoHour = finished([...stock.past[120], ...aggregate(minutes, 120)], 120, now);
     const levels = findLevels(twoHour);
-    const all = [1, 5].map(interval => {
-      const bars = [...stock.past[interval], ...finished(aggregate(minutes, interval), interval, now)];
-      return { ...readChart(bars, interval, levels), bars };
-    });
-    if (day.sinceOpen < entries.startMinutesAfterOpen || day.untilClose <= entries.stopMinutesBeforeClose) return;
-    if (this.#asking.has(symbol) || this.state.trades.some(trade => trade.symbol === symbol)) return;
-
-    // A chart is only checked at the moment one of its bars closes.
-    const setup = all.filter(chart => setups.intervals.includes(chart.interval) && day.sinceOpen % chart.interval === 0)
-      .map(chart => ({ interval: chart.interval, ...findSetup(chart, setups.minScore) }))
-      .filter(found => found.direction)
-      .sort((a, b) => b.score - a.score || b.interval - a.interval)[0];
+    const trend = readTrend(twoHour);
+    const bars = [...stock.past[5], ...finished(aggregate(minutes, 5), 5, now)];
+    const chart = readChart(bars, { levels, lines: stock.lines, trend });
+    const setup = findSetup(chart, trend, setups);
     if (!setup) return;
+    const target = nextTarget(setup.move, stock.price, levels, stock.lines);
     const key = `${symbol} ${setup.direction}`;
     if (now - (this.state.asked[key] ?? -Infinity) < setups.cooldownMinutes * MINUTE) return;
+    const room = roomProblem({ direction: setup.move, price: stock.price, stopAt: setup.stopAt, target, minRewardToRisk: entries.minRewardToRisk });
+    if (room) {
+      await this.#event(now, 'pass', `${symbol} ${setup.direction} setup (${setup.name}) passed over: ${room}`);
+      return;
+    }
+    if (await this.#doneForToday(day, now)) return;
     if (this.state.calls >= claude.maxCallsPerDay) {
       await this.#problem(now, 'limit', `Reached today's limit of ${claude.maxCallsPerDay} questions to Claude`);
       return;
@@ -189,67 +208,87 @@ export class Agent {
     this.state.asked[key] = now;
     this.state.calls += 1;
     await this.store.saveState(this.state);
-    await this.#event(now, 'setup', `${symbol} ${setup.direction} setup on the ${setup.interval}-minute chart at ${stock.price}: ${setup.reasons.join('; ')}`);
-    this.#ask({ symbol, now, price: stock.price, setup, levels, untilClose: day.untilClose,
-      trend: readChart(twoHour, 120, []), charts: all.map(chart => ({ ...chart, bars: chart.bars.slice(chart.interval === 1 ? -30 : -40) })) });
+    await this.#event(now, 'setup', `${symbol} ${setup.direction} setup (${setup.name}) at ${stock.price}, ${setup.score} reasons: ${setup.reasons.join('; ')}`);
+    this.#ask({ symbol, now, price: stock.price, setup, target, levels, lines: stock.lines, trend, chart, bars: bars.slice(-40), untilClose: day.untilClose });
+  }
+
+  /** His daily loss limit: once any cap version has lost this much today, no new trades. */
+  async #doneForToday(day, now) {
+    const today = (await this.store.results()).filter(result => easternClock(result.openedAt).date === day.date);
+    const loss = worstLoss(today);
+    if (loss < this.config.dailyLossLimit) return false;
+    await this.#problem(now, 'loss limit', `Down $${loss.toFixed(2)} today, past the $${this.config.dailyLossLimit} daily limit, so no new trades`);
+    return true;
   }
 
   /** Asks in the background, so exits keep being watched while Claude thinks. */
   #ask(question) {
     this.#asking.add(question.symbol);
     (async () => {
-      const option = await this.#optionFor(question).catch(() => null);
-      return this.judge(describe({ ...question, option }));
+      const { quote } = await this.#pickOption(question.symbol, question.setup.direction, question.price, question.now);
+      return this.judge(describe({ ...question, option: { bid: quote.bid, ask: quote.ask,
+        moveForTarget: quote.ask * this.config.takeProfit / Math.abs(quote.delta) } }));
     })().then(answer => ({ answer }), error => ({ error })).then(result => {
       this.#waiting.push({ question, ...result });
       this.#asking.delete(question.symbol);
     });
   }
 
-  async #optionFor({ symbol, setup, price, now }) {
-    const contract = await this.feed.contract(symbol, setup.direction, price, this.config.entries.minDaysToExpiration, now);
-    const quote = (await this.feed.optionQuotes([contract.id])).get(contract.id);
-    if (!quote) return null;
-    return { bid: quote.bid, ask: quote.ask,
-      moveForTarget: quote.delta ? quote.ask * this.config.takeProfit / Math.abs(quote.delta) : null };
+  /** The first contract 2 or 3 strikes out of the money that passes his checks. */
+  async #pickOption(symbol, type, price, now) {
+    const { contracts, polling } = this.config;
+    const list = await this.feed.contracts(symbol, type, price, contracts.minDaysToExpiration, now);
+    const picks = contracts.strikesOut.map(out => list[out - 1]).filter(Boolean);
+    if (!picks.length) throw new Error('no strike far enough out');
+    const quotes = await this.feed.optionQuotes(picks.map(pick => pick.id));
+    const problems = [];
+    for (const contract of picks) {
+      const quote = quotes.get(contract.id);
+      const problem = entryProblem(quote, { now, staleSeconds: polling.staleOptionSeconds, ...contracts });
+      if (!problem) return { contract, quote };
+      problems.push(`$${contract.strike} ${type}: ${problem}`);
+    }
+    throw new Error(problems.join('; '));
   }
 
   async #handleAnswers(day, now) {
     for (const { question, answer, error } of this.#waiting.splice(0)) {
       const { symbol, setup } = question;
       if (error) {
-        await this.#event(now, 'skip', `${symbol}: skipped, no answer from Claude (${error.message})`);
+        await this.#event(now, 'skip', `${symbol}: skipped, ${error.message}`);
       } else if (answer.decision === 'skip') {
         await this.#event(now, 'skip', `${symbol}: Claude says skip. ${answer.reason}`);
+      } else if (answer.decision !== setup.direction) {
+        await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision} on a ${setup.direction} setup, so no trade`);
       } else if (now - question.now > ANSWER_TOO_OLD) {
         await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but the answer came too late`);
       } else if (day.untilClose <= this.config.entries.stopMinutesBeforeClose) {
         await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but it's too close to the end of the day`);
-      } else {
+      } else if (!await this.#doneForToday(day, now)) {
         try {
-          await this.#enter(symbol, answer, setup, now);
+          await this.#enter(question, answer, now);
         } catch (problem) {
           if (problem instanceof SignInNeeded) throw problem;
-          await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but the option couldn't be priced (${problem.message})`);
+          await this.#event(now, 'skip', `${symbol}: Claude said ${answer.decision}, but no trade: ${problem.message}`);
         }
       }
     }
   }
 
-  async #enter(symbol, answer, setup, now) {
-    const { entries, polling, stops, takeProfit } = this.config;
+  async #enter({ symbol, setup, target }, answer, now) {
+    const { entries, polling, lossCaps, takeProfit } = this.config;
     const { price, at } = this.#market.get(symbol);
     if (now - at > polling.staleQuoteSeconds * 1000) throw new Error('the stock price is too old');
-    const contract = await this.feed.contract(symbol, answer.decision, price, entries.minDaysToExpiration, now);
-    const quote = (await this.feed.optionQuotes([contract.id])).get(contract.id);
-    const problem = entryProblem(quote, { now, staleSeconds: polling.staleOptionSeconds, maxSpreadPercent: entries.maxSpreadPercent });
-    if (problem) throw new Error(problem);
+    // Price moved while Claude was thinking, so the room is measured again.
+    const room = roomProblem({ direction: setup.move, price, stopAt: setup.stopAt, target, minRewardToRisk: entries.minRewardToRisk });
+    if (room) throw new Error(room);
+    const { contract, quote } = await this.#pickOption(symbol, setup.direction, price, now);
     this.state.count += 1;
-    const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, stops, takeProfit, now,
-      setup: { direction: setup.direction, interval: setup.interval, reasons: setup.reasons }, reason: answer.reason });
+    const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, lossCaps, takeProfit, now, nextLevel: target,
+      setup: { name: setup.name, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons }, reason: answer.reason });
     this.state.trades.push(trade);
     await this.store.saveState(this.state);
-    const text = `Paper buy: ${symbol} $${contract.strike} ${contract.type}, expires ${contract.expiration}, at $${trade.entry.toFixed(2)}. Target $${trade.target.toFixed(2)}`;
+    const text = `Paper buy: ${symbol} $${contract.strike} ${contract.type}, expires ${contract.expiration}, at $${trade.entry.toFixed(2)}. Target $${trade.target.toFixed(2)}${target === null ? '' : ` or ${symbol} at ${target.toFixed(2)}`}. Out if a 5-minute candle closes back past ${setup.stopAt.toFixed(2)}`;
     await this.#event(now, 'buy', `${text}. ${answer.reason}`, { trade: trade.id });
     this.notify(text);
   }
@@ -276,7 +315,7 @@ export class Agent {
       for (const result of updateTrade(trade, quote, { now, endOfDay, late })) {
         changed = true;
         await this.store.addResult(result);
-        const text = `Paper sell: ${trade.symbol} ${trade.contract.type}, ${Math.round(result.stop * 100)}% stop version, at $${result.exit.toFixed(2)} (${result.percent > 0 ? '+' : ''}${result.percent}%, ${result.why})`;
+        const text = `Paper sell: ${trade.symbol} ${trade.contract.type}, ${Math.round(result.cap * 100)}% cap version, at $${result.exit.toFixed(2)} (${result.percent > 0 ? '+' : ''}${result.percent}%, ${result.why})`;
         await this.#event(now, 'sell', text, { trade: trade.id });
         this.notify(text);
       }

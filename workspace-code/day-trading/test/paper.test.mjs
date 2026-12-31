@@ -3,24 +3,50 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { entryProblem, isClosed, openTrade, summarize, updateTrade } from '../src/paper.mjs';
+import { entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
 import { Store } from '../src/store.mjs';
 
 const contract = { id: 'x', symbol: 'SPY', type: 'call', strike: 600, expiration: '2027-01-06' };
-const open = () => openTrade({ id: 't1', symbol: 'SPY', contract, quote: { bid: 1.98, ask: 2 }, setup: {}, reason: '',
-  stops: [0.10, 0.15, 0.20], takeProfit: 0.20, now: 0 });
+const open = (extra = {}) => openTrade({ id: 't1', symbol: 'SPY', contract, quote: { bid: 1.98, ask: 2 }, setup: { stopAt: 598 }, reason: '',
+  lossCaps: [0.20, 0.30, 0.50], takeProfit: 0.20, nextLevel: 603, now: 0, ...extra });
 const quote = bid => ({ bid, ask: bid + 0.02, at: 0 });
+const candle = (c, l = c) => ({ o: 599, h: 600, l, c });
 
-test('each stop size closes on its own, and stops sell at the bid', () => {
+test('each loss cap closes on its own, and caps sell at the bid', () => {
   const trade = open();
   assert.equal(trade.target, 2.4);
-  assert.deepEqual(updateTrade(trade, quote(1.81), { now: 1 }), []);
-  const first = updateTrade(trade, quote(1.78), { now: 2 });
-  assert.deepEqual(first.map(r => [r.stop, r.exit, r.percent, r.dollars, r.why]), [[0.1, 1.78, -11, -22, 'stop']]);
+  assert.deepEqual(updateTrade(trade, quote(1.61), { now: 1 }), []);
+  const first = updateTrade(trade, quote(1.58), { now: 2 });
+  assert.deepEqual(first.map(r => [r.cap, r.exit, r.percent, r.dollars, r.why]), [[0.2, 1.58, -21, -42, 'loss cap']]);
   const rest = updateTrade(trade, quote(2.5), { now: 3 });
-  assert.deepEqual(rest.map(r => [r.stop, r.exit, r.why]), [[0.15, 2.4, 'target'], [0.2, 2.4, 'target']]);
+  assert.deepEqual(rest.map(r => [r.cap, r.exit, r.why]), [[0.3, 2.4, 'target'], [0.5, 2.4, 'target']]);
   assert.ok(isClosed(trade));
   assert.deepEqual(updateTrade(trade, quote(1), { now: 4 }), []);
+});
+
+test('the chart stop needs a close past the level, not a wick, and only after the entry', () => {
+  const trade = open();
+  watchCandle(trade, candle(597), 0);
+  watchCandle(trade, candle(599, 596), 5);
+  assert.equal(trade.leave, null);
+  watchCandle(trade, candle(597.9), 10);
+  assert.deepEqual(updateTrade(trade, quote(1.9), { now: 11 }).map(r => [r.exit, r.why]), Array(3).fill([1.9, 'chart stop']));
+  const put = open({ contract: { ...contract, type: 'put' } });
+  watchCandle(put, candle(597), 5);
+  assert.equal(put.leave, null);
+  watchCandle(put, candle(598.1), 10);
+  assert.equal(put.leave, 'chart stop');
+});
+
+test('reaching the next level sells everything', () => {
+  const trade = open();
+  watchLevel(trade, 602.9);
+  assert.deepEqual(updateTrade(trade, quote(2.2), { now: 1 }), []);
+  watchLevel(trade, 603);
+  assert.deepEqual(updateTrade(trade, quote(2.2), { now: 2 }).map(r => r.why), Array(3).fill('next level'));
+  const free = open({ nextLevel: null });
+  watchLevel(free, 700);
+  assert.equal(free.leave, null);
 });
 
 test('the end of the day closes what is left', () => {
@@ -28,27 +54,37 @@ test('the end of the day closes what is left', () => {
   assert.deepEqual(results.map(r => r.why), ['end of day', 'end of day', 'end of day']);
 });
 
-test('old, empty and wide option quotes are refused', () => {
-  const limits = { now: 100_000, staleSeconds: 60, maxSpreadPercent: 4 };
-  assert.equal(entryProblem({ bid: 2, ask: 2.02, at: 90_000 }, limits), null);
-  assert.match(entryProblem({ bid: 2, ask: 2.02, at: 1 }, limits), /too old/);
-  assert.match(entryProblem({ bid: 0, ask: 2.02, at: 90_000 }, limits), /no real bid/);
-  assert.match(entryProblem({ bid: 2, ask: 2.2, at: 90_000 }, limits), /gap/);
+test('contracts that fail his checks are refused', () => {
+  const limits = { now: 100_000, staleSeconds: 60, maxSpreadPercent: 4, minGainPerDollar: 0.2, maxVolatility: 0.5, minVolume: 500 };
+  const good = { bid: 1.4, ask: 1.42, at: 90_000, delta: -0.3, volatility: 0.2, volume: 800 };
+  const problem = change => entryProblem({ ...good, ...change }, limits);
+  assert.equal(problem({}), null);
+  assert.match(problem({ at: 1 }), /too old/);
+  assert.match(problem({ bid: 0 }), /no real bid/);
+  assert.match(problem({ ask: 1.6 }), /gap/);
+  assert.match(problem({ delta: 0.2 }), /gains only 14%/);
+  assert.match(problem({ delta: null }), /no delta/);
+  assert.match(problem({ volatility: 0.5 }), /volatility is 50%/);
+  assert.match(problem({ volume: 499 }), /only 499/);
   assert.match(entryProblem(undefined, limits), /no option quote/);
 });
 
-test('the summary leaves out trades that never got a price', () => {
-  const [row] = summarize([{ stop: 0.1, exit: 2.4, why: 'target', dollars: 40, percent: 20 },
-    { stop: 0.1, exit: 1.8, why: 'stop', dollars: -20, percent: -10 }, { stop: 0.1, exit: null, dollars: null, percent: null }]);
-  assert.deepEqual(row, { stop: 0.1, trades: 2, wins: 1, targets: 1, stopped: 1, endOfDay: 0, averagePercent: 5, dollars: 20, noPrice: 1 });
+test('the summary leaves out trades that never got a price, and the worst cap sets the day\'s loss', () => {
+  const results = [{ cap: 0.2, exit: 2.4, why: 'target', dollars: 40, percent: 20 },
+    { cap: 0.2, exit: 1.8, why: 'chart stop', dollars: -20, percent: -10 }, { cap: 0.2, exit: null, dollars: null, percent: null },
+    { cap: 0.5, exit: 1, why: 'loss cap', dollars: -100, percent: -50 }];
+  assert.deepEqual(summarize(results)[0], { cap: 0.2, trades: 2, wins: 1, targets: 1, levels: 0, chartStops: 1, capped: 0, endOfDay: 0, averagePercent: 5, dollars: 20, noPrice: 1 });
+  assert.equal(worstLoss(results), 100);
+  assert.equal(worstLoss([]), 0);
 });
 
 test('the store drops repeated results and lets only one copy run', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'day-trading-'));
   t.after(() => rm(folder, { recursive: true }));
   const store = new Store(folder);
-  await store.addResult({ tradeId: 'a', stop: 0.1 });
-  await store.addResult({ tradeId: 'a', stop: 0.1 });
+  await store.addResult({ tradeId: 'a', cap: 0.2 });
+  await store.addResult({ tradeId: 'a', cap: 0.2 });
+  await store.addResult({ tradeId: 'old', stop: 0.1 }); // from the rules before FitToFlourish
   assert.equal((await store.results()).length, 1);
   const unlock = await store.lock();
   await assert.rejects(store.lock(), /already running/);

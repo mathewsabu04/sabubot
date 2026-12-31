@@ -10,10 +10,10 @@ export function recapText({ title, results, events = [] }) {
   if (events.length) lines.push(`Setups sent to Claude: ${count('setup')}. Paper trades opened: ${count('buy')}. Skipped: ${count('skip')}.`, '');
   if (!results.length) return [...lines, 'No finished paper trades.'].join('\n');
   lines.push('One contract per trade, bought at the ask and sold at the bid. Fees are not included.', '');
-  lines.push('Stop   Trades  Wins  Target  Stopped  End of day  Average   Total');
+  lines.push('Cap    Trades  Wins  Target  Next level  Chart stop  Loss cap  End of day  Average      Total');
   for (const row of summarize(results)) {
-    lines.push([`${Math.round(row.stop * 100)}%`.padEnd(6), String(row.trades).padStart(6), String(row.wins).padStart(5),
-      String(row.targets).padStart(7), String(row.stopped).padStart(8), String(row.endOfDay).padStart(11),
+    lines.push([`${Math.round(row.cap * 100)}%`.padEnd(6), String(row.trades).padStart(6), String(row.wins).padStart(5),
+      String(row.targets).padStart(7), String(row.levels).padStart(11), String(row.chartStops).padStart(11), String(row.capped).padStart(9), String(row.endOfDay).padStart(11),
       (row.averagePercent === null ? '-' : `${row.averagePercent}%`).padStart(8), money(row.dollars).padStart(10)].join(' ')
       + (row.noPrice ? `   (${row.noPrice} without a final price, left out)` : ''));
   }
@@ -21,7 +21,7 @@ export function recapText({ title, results, events = [] }) {
     lines.push('', 'Trades');
     for (const result of results) {
       const outcome = result.exit === null ? `no final price: ${result.why}` : `$${result.exit.toFixed(2)} (${result.percent}%, ${result.why}${result.late ? ', after a pause' : ''})`;
-      lines.push(`${clockText(result.openedAt)}  ${result.symbol} ${result.strike} ${result.type}  ${Math.round(result.stop * 100)}% stop  $${result.entry.toFixed(2)} to ${outcome}`);
+      lines.push(`${clockText(result.openedAt)}  ${result.symbol} ${result.strike} ${result.type}  ${Math.round(result.cap * 100)}% cap  $${result.entry.toFixed(2)} to ${outcome}`);
     }
   }
   return lines.join('\n');

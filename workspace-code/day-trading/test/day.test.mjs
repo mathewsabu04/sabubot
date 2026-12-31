@@ -13,12 +13,12 @@ const date = '2027-01-05';
 const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
 const agree = async input => ({ decision: JSON.parse(input).flagged.direction, reason: 'test' });
 
-async function setUp(t, { judge = agree, ...feedOptions } = {}) {
+async function setUp(t, { judge = agree, settings = {}, ...feedOptions } = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'day-trading-'));
   t.after(() => rm(folder, { recursive: true }));
   const store = new Store(folder);
   const feed = new FakeFeed({ symbols: config.symbols, date, ...feedOptions });
-  return { store, feed, agent: new Agent({ feed, judge, store, config }) };
+  return { store, feed, agent: new Agent({ feed, judge, store, config: { ...config, ...settings } }) };
 }
 
 async function play({ agent, feed }, from, to, seconds = 5) {
@@ -42,16 +42,19 @@ test('a whole simulated day: setups, entries, exits and a recap', async t => {
   assert.ok(kinds('setup').length > 0, 'found setups');
   assert.ok(kinds('buy').length > 0, 'opened paper trades');
   assert.deepEqual(kinds('problem'), []);
-  assert.equal(results.length, kinds('buy').length * 3, 'every trade ends for all three stops');
+  assert.equal(results.length, kinds('buy').length * 3, 'every trade ends for all three caps');
   for (const result of results) {
     assert.ok(result.exit !== null && result.closedAt > result.openedAt);
     assert.ok(easternClock(result.openedAt).minutes >= 9 * 60 + 35 && easternClock(result.openedAt).minutes < 15 * 60 + 31);
     assert.ok(easternClock(result.closedAt).minutes <= 15 * 60 + 55);
     if (result.why === 'target') assert.ok(Math.abs(result.percent - 20) < 0.5);
-    if (result.why === 'stop') assert.ok(result.percent <= -result.stop * 100 + 0.5);
+    if (result.why === 'loss cap') assert.ok(result.percent <= -result.cap * 100 + 0.5);
+    // A chart stop is only noticed when a 5-minute candle has just closed.
+    if (result.why === 'chart stop') assert.ok(easternClock(result.closedAt).minutes % 5 === 0);
   }
+  assert.ok(results.some(result => result.why === 'chart stop') && results.some(result => result.why === 'target'));
   assert.deepEqual((await world.store.loadState()).trades, []);
-  assert.match(await recap(world.store, date), /10% .*\n15% .*\n20% /);
+  assert.match(await recap(world.store, date), /20% .*\n30% .*\n50% /);
   if (process.env.SHOW_RECAP) console.log(events.map(e => e.text).join('\n'), '\n', await recap(world.store, date));
 });
 
@@ -62,10 +65,27 @@ test('skips and failed answers never open a trade', async t => {
     if (turn % 2) throw new Error('offline');
     return { decision: 'skip', reason: 'choppy' };
   } });
-  await play(world, '09:25', '12:00');
+  await play(world, '09:25', '15:30', 20);
   assert.ok(turn > 1);
   assert.deepEqual(await world.store.results(), []);
   assert.equal((await world.store.events(date)).filter(event => event.kind === 'buy').length, 0);
+});
+
+test('an answer against the setup opens nothing', async t => {
+  const world = await setUp(t, { judge: async input => ({ decision: JSON.parse(input).flagged.direction === 'call' ? 'put' : 'call', reason: 'r' }) });
+  await play(world, '09:25', '14:00', 20);
+  const events = await world.store.events(date);
+  assert.ok(events.some(event => /so no trade/.test(event.text)));
+  assert.ok(!events.some(event => event.kind === 'buy'));
+});
+
+test('the daily loss limit ends new trades for the day', async t => {
+  const world = await setUp(t, { settings: { dailyLossLimit: 10 } });
+  await play(world, '09:25', '15:00', 20);
+  const events = await world.store.events(date);
+  const lost = events.findIndex(event => /past the \$10 daily limit/.test(event.text));
+  assert.ok(lost > 0);
+  assert.ok(!events.slice(lost).some(event => event.kind === 'buy'));
 });
 
 test('starting late waits for the missing minutes before looking for setups', async t => {
@@ -74,7 +94,7 @@ test('starting late waits for the missing minutes before looking for setups', as
   const events = await world.store.events(date);
   assert.ok(events.some(event => /without a price today/.test(event.text)));
   assert.ok(!events.some(event => event.kind === 'setup'));
-  await play(world, '11:21', '13:30');
+  await play(world, '11:21', '15:00');
   assert.ok((await world.store.events(date)).some(event => event.kind === 'setup'));
 });
 
@@ -95,10 +115,10 @@ test('a restart keeps watching the open trade, even when price history is down',
   const second = new Agent({ feed: world.feed, judge: agree, store: world.store, config });
   world.feed.failing.add('bars');
   world.feed.now = now + 5000;
-  world.feed.optionQuotes = async ids => new Map(ids.map(id => [id, { bid: 0.5, ask: 0.51, delta: 0.1, at: world.feed.now }]));
+  world.feed.optionQuotes = async ids => new Map(ids.map(id => [id, { bid: 0.2, ask: 0.21, delta: 0.1, at: world.feed.now }]));
   await assert.rejects(second.tick(now + 5000), /bars is down/);
   const results = await world.store.results();
-  assert.deepEqual(results.map(r => [r.tradeId, r.why, r.late]), [0, 1, 2].map(() => [trade.id, 'stop', true]));
+  assert.deepEqual(results.map(r => [r.tradeId, r.why, r.late]), [0, 1, 2].map(() => [trade.id, 'loss cap', true]));
 });
 
 test('a trade nobody could price is recorded without a result', async t => {

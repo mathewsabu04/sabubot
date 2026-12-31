@@ -1,4 +1,4 @@
-/** Indicators, one value per input price; null until there is enough history. */
+/** Indicators, one value per input; null until there is enough history. */
 export function ema(values, length) {
   const out = [];
   const k = 2 / (length + 1);
@@ -34,13 +34,56 @@ export function rsi(values, length = 14) {
   return out;
 }
 
+const trueRanges = bars => bars.slice(1).map((bar, i) => Math.max(bar.h, bars[i].c) - Math.min(bar.l, bars[i].c));
+
 /** Average true range over the last `length` bars: how far a normal bar moves. */
 export function atr(bars, length = 14) {
-  const recent = bars.slice(-length - 1);
-  if (recent.length < 2) return null;
-  let sum = 0;
-  for (let i = 1; i < recent.length; i += 1) {
-    sum += Math.max(recent[i].h, recent[i - 1].c) - Math.min(recent[i].l, recent[i - 1].c);
+  const ranges = trueRanges(bars.slice(-length - 1));
+  return ranges.length ? ranges.reduce((sum, range) => sum + range, 0) / ranges.length : null;
+}
+
+/** Wilder's average true range, the version TradingView draws, at the last bar. */
+export function wilderAtr(bars, length = 14) {
+  const ranges = trueRanges(bars);
+  if (ranges.length < length) return null;
+  return ranges.slice(length).reduce((last, range) => (last * (length - 1) + range) / length,
+    ranges.slice(0, length).reduce((sum, range) => sum + range, 0) / length);
+}
+
+/**
+ * Volume RSI by The_Peaceful_Lizard (open source on TradingView): a running total of volume, added
+ * when a bar closes at or above its open and subtracted when it closes lower, smoothed over four
+ * bars with weights 1, 2, 2, 1, then a 14-bar RSI. Above 70 is strong buying, below 30 strong selling.
+ */
+export function volumeRsi(bars) {
+  let total = 0;
+  const totals = bars.map(bar => { total += bar.o > bar.c ? -bar.v : bar.v; return total; });
+  const smooth = totals.slice(3).map((value, i) => (value + 2 * totals[i + 2] + 2 * totals[i + 1] + totals[i]) / 6);
+  return [...bars.slice(0, 3).map(() => null), ...rsi(smooth)].slice(0, bars.length);
+}
+
+/** Saty ATR Levels, day setting: yesterday's close plus and minus parts of the 14-day ATR. */
+export function atrLines(days) {
+  const size = wilderAtr(days);
+  if (!size) return null;
+  const close = days.at(-1).c;
+  const at = part => Number((close + part * size).toFixed(2));
+  return { atr: size, close, upperTrigger: at(0.236), lowerTrigger: at(-0.236),
+    targets: [-1, -0.618, -0.236, 0.236, 0.618, 1].map(at) };
+}
+
+/** The price with the most volume, from 24 rows of a volume profile. */
+export function busiestPrice(bars, rows = 24) {
+  if (!bars.length) return null;
+  const low = Math.min(...bars.map(bar => bar.l));
+  const step = (Math.max(...bars.map(bar => bar.h)) - low) / rows;
+  if (!step) return low;
+  const volume = Array(rows).fill(0);
+  for (const bar of bars) {
+    const row = price => Math.min(rows - 1, Math.floor((price - low) / step));
+    const [from, to] = [row(bar.l), row(bar.h)];
+    for (let i = from; i <= to; i += 1) volume[i] += bar.v / (to - from + 1);
   }
-  return sum / (recent.length - 1);
+  const top = Math.max(...volume);
+  return top ? low + (volume.indexOf(top) + 0.5) * step : null;
 }

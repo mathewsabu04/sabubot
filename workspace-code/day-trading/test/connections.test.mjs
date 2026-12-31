@@ -48,7 +48,7 @@ async function fakeRobinhood(t) {
         capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } } });
     }
     seen.tools.push(message.params.name);
-    const data = { results: [{ quote: { symbol: 'SPY', last_trade_price: '690.120000', venue_last_trade_time: '2027-01-05T15:00:00.123456789Z' } }] };
+    const data = seen.data?.[message.params.name] ?? { results: [{ quote: { symbol: 'SPY', last_trade_price: '690.120000', venue_last_trade_time: '2027-01-05T15:00:00.123456789Z' } }] };
     return json({ jsonrpc: '2.0', id: message.id, result: { content: [{ type: 'text', text: JSON.stringify({ data, guide: '' }) }] } });
   });
   await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
@@ -75,6 +75,24 @@ test('sign in, read a price, then renew an expired sign-in without asking again'
   seen.accept = 'expired';
   assert.deepEqual(await feed.quotes(['SPY']), [quote]);
   assert.equal(seen.refreshes, 1);
+});
+
+test('reads volume, and lists contracts outward from the price', async t => {
+  const { seen, url, file } = await fakeRobinhood(t);
+  await signIn({ url, file, open: approve, log: () => {} });
+  const now = Date.parse('2027-01-05T16:00:00Z');
+  const option = strike => ({ id: `id-${strike}`, type: 'call', expiration_date: '2027-01-06', strike_price: String(strike), tradability: 'tradable' });
+  seen.data = {
+    get_equity_historicals: { results: [{ symbol: 'IWM', bars: [{ begins_at: '2027-01-05T14:30:00Z', open_price: '250', high_price: '251', low_price: '249', close_price: '250.5', volume: 1200 }] }] },
+    get_option_chains: { chains: [{ id: 'c', symbol: 'IWM', can_open_position: true, expiration_dates: ['2027-01-05', '2027-01-06'] }] },
+    get_option_instruments: { instruments: [253, 251, 250, 252].map(option) },
+    get_option_quotes: { results: [{ quote: { instrument_id: 'id-252', bid_price: '0.90', ask_price: '0.92', delta: '0.31', implied_volatility: '0.21', volume: 900, updated_at: '2027-01-05T16:00:00Z' } }] }
+  };
+  const feed = new Robinhood({ url, file });
+  assert.equal((await feed.bars(['IWM'], '5minute', now - 86_400_000, now)).get('IWM')[0].v, 1200);
+  assert.deepEqual((await feed.contracts('IWM', 'call', 250.4, 1, now)).map(item => item.strike), [251, 252, 253]);
+  const quote = (await feed.optionQuotes(['id-252'])).get('id-252');
+  assert.deepEqual([quote.delta, quote.volatility, quote.volume], [0.31, 0.21, 900]);
 });
 
 test('a sign-in reply that does not match this attempt is refused', async t => {

@@ -49,11 +49,13 @@ export class Store {
 
   events(date) { return this.#lines(`events-${date}.jsonl`); }
 
-  /** Closed paper trades. A crash can write one twice, so the first copy of each wins. */
+  /** Closed paper trades. A crash can write one twice, so the first copy of each wins. Trades
+   *  from before the FitToFlourish rules have no `cap` and are left out. */
   async results() {
     const seen = new Map();
     for (const result of await this.#lines('results.jsonl')) {
-      const key = `${result.tradeId}|${result.stop}`;
+      if (result.cap === undefined) continue;
+      const key = `${result.tradeId}|${result.cap}`;
       if (!seen.has(key)) seen.set(key, result);
     }
     return [...seen.values()];
