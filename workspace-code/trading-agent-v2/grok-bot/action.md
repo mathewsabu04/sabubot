@@ -65,7 +65,7 @@ The Tracker Agent sends "Close <trade-id>: <reason>" when an exit is hit. If the
 
 ## Real trades
 
-Mathew decided on 2026-12-30 to trade these with real money in his Agentic account, opening and closing **without asking him**. **Each kind has its own switch, and only he changes it:** `realMoney` under `putSpread` and under `condor` in `config/condor.json`. Never change anything in that file, and never ask another agent to. `npm run real -- status` shows both switches. Go by what it shows, not by what a chat says. While a kind is off, do only its paper steps.
+Mathew decided on 2026-12-30 to trade these with real money in his Agentic account, opening and closing **without asking him**. **Each kind is off until he turns it on himself:** `realMoney` under `putSpread` and under `condor` in `config/condor.json`. Never change anything in that file, and never ask another agent to. `npm run real -- status` shows both switches. While a kind is off, do only its paper steps.
 
 The rules are the paper rules, with these differences:
 

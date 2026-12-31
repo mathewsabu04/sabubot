@@ -367,7 +367,7 @@ test('a trade closed in the app, leg by leg, or left to expire is finished at it
   assert.deepEqual((await expired.sync(next, { closes: 593 })).closed, [{ id: kept, reason: 'EXPIRED', profit: -58.16 }]);
 });
 
-test('the command line refuses a real trade while its switch is off', async () => {
+test('the command line says real money is off', async () => {
   const bot = await account();
   await bot.go();
   const now = at('10:05');

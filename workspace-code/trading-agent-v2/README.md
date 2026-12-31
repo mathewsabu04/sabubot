@@ -65,8 +65,8 @@ results can be compared by entry time.
 
 **Real trades** (Mathew's call, 2026-12-30) use `npm run real`: `status`, `test` and `open`
 `<put_spread|condor> <SYMBOL>`, `close <trade-id>`, `previewed <ticket-id>`, `approve <Mathew's words>`,
-`auto <ticket-id>`, `placed <ticket-id> <order-id>`, `sync`, `stop`, and `resume`. Each kind has its own switch, `realMoney` in
-`config/condor.json`. Mathew switched both on (2026-12-30), and only he changes them. Code refuses to open one unless `src/condor/tracker.mjs` exports `REAL_CHECKS`.
+`auto <ticket-id>`, `placed <ticket-id> <order-id>`, `sync`, `stop`, and `resume`. Each kind is off until Mathew sets its `realMoney` in
+`config/condor.json`, and code refuses to open one unless `src/condor/tracker.mjs` exports `REAL_CHECKS`.
 No command sends an order: `auto` prints the fields for one order, once, after Robinhood's saved preview
 accepted that ticket and the account was read again. Action places it. Mathew chose automatic opens and
 closes on 2026-12-30 (`real.openApproval`, `real.closeApproval`); set to `"ask"`, or when Robinhood raises
