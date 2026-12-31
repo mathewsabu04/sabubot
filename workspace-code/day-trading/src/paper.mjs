@@ -6,9 +6,9 @@
 const cents = value => Math.round(value * 100) / 100;
 
 /** `stopAt` and `nextLevel` are stock prices; `target` and the caps are option prices. */
-export function openTrade({ id, symbol, contract, quote, setup, reason, lossCaps, takeProfit, nextLevel, now }) {
+export function openTrade({ id, symbol, contract, quote, size, setup, reason, lossCaps, takeProfit, nextLevel, now }) {
   return {
-    id, symbol, contract, entry: quote.ask, openedAt: now, target: cents(quote.ask * (1 + takeProfit)),
+    id, symbol, contract, size, entry: quote.ask, openedAt: now, target: cents(quote.ask * (1 + takeProfit)),
     stopAt: setup.stopAt, nextLevel, leave: null, judgedTo: now, setup, reason, last: quote.bid,
     exits: lossCaps.map(cap => ({ cap, capPrice: cents(quote.ask * (1 - cap)), closed: null }))
   };
@@ -60,7 +60,7 @@ export function updateTrade(trade, quote, { now, endOfDay = false, late = false 
     results.push({
       tradeId: trade.id, symbol: trade.symbol, type: trade.contract.type, strike: trade.contract.strike,
       expiration: trade.contract.expiration, cap: exit.cap, entry: trade.entry, exit: price, why,
-      percent: Number(((price / trade.entry - 1) * 100).toFixed(1)), dollars: cents((price - trade.entry) * 100),
+      percent: Number(((price / trade.entry - 1) * 100).toFixed(1)), size: trade.size, dollars: cents((price - trade.entry) * 100 * trade.size),
       openedAt: trade.openedAt, closedAt: now, setup: trade.setup, ...(late ? { late: true } : {})
     });
   }

@@ -11,7 +11,7 @@ export function recapText({ title, results, events = [], watched = null }) {
   const count = kind => events.filter(event => event.kind === kind).length;
   if (events.length) lines.push(`Setups sent to Claude: ${count('setup')}. Paper trades opened: ${count('buy')}. Skipped: ${count('skip')}.`, '');
   if (!results.length) return [...lines, 'No finished paper trades.'].join('\n');
-  lines.push('One contract per trade, bought at the ask and sold at the bid. Fees are not included.', '');
+  lines.push('Dollars count every contract in a trade. Bought at the ask and sold at the bid. Fees are not included.', '');
   lines.push('Cap    Trades  Wins  Target  Next level  Chart stop  Loss cap  End of day  Average      Total');
   for (const row of summarize(results)) {
     lines.push([`${Math.round(row.cap * 100)}%`.padEnd(6), String(row.trades).padStart(6), String(row.wins).padStart(5),
@@ -23,7 +23,7 @@ export function recapText({ title, results, events = [], watched = null }) {
     lines.push('', 'Trades');
     for (const result of results) {
       const outcome = result.exit === null ? `no final price: ${result.why}` : `$${result.exit.toFixed(2)} (${result.percent}%, ${result.why}${result.late ? ', after a pause' : ''})`;
-      lines.push(`${clockText(result.openedAt)}  ${result.symbol} ${result.strike} ${result.type}  ${Math.round(result.cap * 100)}% cap  $${result.entry.toFixed(2)} to ${outcome}`);
+      lines.push(`${clockText(result.openedAt)}  ${result.size ?? 1} ${result.symbol} ${result.strike} ${result.type}  ${Math.round(result.cap * 100)}% cap  $${result.entry.toFixed(2)} to ${outcome}`);
     }
   }
   return lines.join('\n');

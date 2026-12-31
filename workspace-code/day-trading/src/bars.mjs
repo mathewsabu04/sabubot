@@ -66,11 +66,16 @@ export class MinuteBars {
 
   /** Finished 1-minute bars of `date`, oldest first. */
   closed(date, now) {
+    return this.soFar(date, now).filter(bar => bar.t + MINUTE <= now);
+  }
+
+  /** The same, plus the minute still being built. */
+  soFar(date, now) {
     const all = new Map([...this.#live, ...this.#official]);
     return [...all.values()]
       .filter(bar => {
         const clock = easternClock(bar.t);
-        return clock.date === date && clock.minutes >= OPEN_MINUTE && clock.minutes < closeMinute(date) && bar.t + MINUTE <= now;
+        return clock.date === date && clock.minutes >= OPEN_MINUTE && clock.minutes < closeMinute(date) && bar.t <= now;
       })
       .sort((a, b) => a.t - b.t);
   }

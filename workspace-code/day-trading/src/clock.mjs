@@ -14,10 +14,18 @@ const eastern = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
+const HOUR = 60 * MINUTE;
+const hours = new Map(); // the slow formatter runs once per hour of prices, since Eastern time only shifts on the hour
+
 /** The Eastern date (YYYY-MM-DD) and minutes since midnight of a moment. */
 export function easternClock(ms) {
-  const p = Object.fromEntries(eastern.formatToParts(new Date(ms)).map(part => [part.type, part.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+  const hour = Math.floor(ms / HOUR);
+  if (!hours.has(hour)) {
+    const p = Object.fromEntries(eastern.formatToParts(new Date(hour * HOUR)).map(part => [part.type, part.value]));
+    hours.set(hour, { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) });
+  }
+  const { date, minutes } = hours.get(hour);
+  return { date, minutes: minutes + Math.floor((ms - hour * HOUR) / MINUTE) };
 }
 
 export function isSession(date) {
