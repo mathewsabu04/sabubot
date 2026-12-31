@@ -55,6 +55,7 @@ test('a whole simulated day: setups, entries, exits and a recap', async t => {
   assert.ok(results.some(result => result.why === 'chart stop') && results.some(result => result.why === 'target'));
   assert.deepEqual((await world.store.loadState()).trades, []);
   assert.match(await recap(world.store, date), /20% .*\n30% .*\n50% /);
+  assert.match(await recap(world.store, date, at(date, '16:10')), /Watched the whole time/);
   if (process.env.SHOW_RECAP) console.log(events.map(e => e.text).join('\n'), '\n', await recap(world.store, date));
 });
 
