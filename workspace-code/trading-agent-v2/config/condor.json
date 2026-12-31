@@ -11,7 +11,7 @@
   "real": { "weeklyLossLimit": 600, "openApproval": "auto", "closeApproval": "auto" },
   "condor": {
     "entryWindow": { "from": "09:50", "to": "12:00" },
-    "realMoney": false,
+    "realMoney": true,
     "realVariant": "d10-tp50",
     "realTimeExitMinutesBeforeClose": 60,
     "minCredit": 0.20,
@@ -22,7 +22,7 @@
   },
   "putSpread": {
     "entryWindow": { "from": "09:50", "to": "12:00" },
-    "realMoney": false,
+    "realMoney": true,
     "minDays": 10,
     "targetDays": 14,
     "maxDays": 21,

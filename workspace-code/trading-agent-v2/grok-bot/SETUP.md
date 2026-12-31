@@ -42,7 +42,7 @@ write tools that nobody's rules allow (`place_equity_order`, `place_advanced_ord
 `place_crypto_order`, `exercise_option`, `cancel_option_exercise`,
 `decline_trade_approval`).
 
-> **No agent may place an order until you turn real money on.** Then only Trading Action may, and only
+> **No agent may place an order while real money is off.** While it is on, only Trading Action may, and only
 > orders that `npm run real` allows. The rest of this section is about the old automatic trading. Section 7 says what to switch
 > off, and how real money works now.
 
@@ -436,6 +436,10 @@ Change history:
   a go, so condors no longer wait until 10:00. Delete Action's 9:50, 10:05, and 10:20 tasks. TA and
   Action: re-read your rules files.
 
+- **2026-12-30: real money on for put spreads and condors** (Mathew's call). `realMoney` is `true` for both
+  in `config/condor.json`. A copy with this file opens and closes real trades by itself. Finish the steps under
+  "Turning on real money" in section 7 before you update that copy. Action: re-read `action.md`.
+
 `technicals.md` was written on 2026-12-02 from TA Agent's chat history (the criteria
 Mathew gave it and what it confirmed it saved). Check with TA Agent that it reads
 this file and that it agrees with what it saved in its memory.
@@ -630,8 +634,8 @@ To see today's answers at any time: `npm run ta -- show`.
 
 2. Under Settings → General → Bot → Custom rules, remove the two rules from section 2 that allow
    option orders automatically. Paper trades don't need them.
-3. Robinhood's **Trade approvals** stays off (your choice, 2026-12-30). So until you turn real money on, a
-   bot that breaks its rules could still trade. Delete every old task (sections 2 and 4) to lower that risk.
+3. Robinhood's **Trade approvals** stays off (your choice, 2026-12-30). So a
+   bot that breaks its rules could trade even with real money off. Delete every old task (sections 2 and 4) to lower that risk.
 
 To see the paper results at any time: `npm run condor -- results`.
 
@@ -670,7 +674,8 @@ strategy and by TA signal, with blocked trades apart: `npm run condor-tracker --
 
 ### Turning on real money (your choices, 2026-12-30)
 
-Real put spreads and condors are **off** until you do this. Each kind has its own switch. Once a kind is
+Each kind has its own switch in `config/condor.json`, and **both are on in this version** (your call,
+2026-12-30). A copy that gets this version trades real money from its next opening. While a kind is
 on, it **opens and closes by itself**, and nobody asks you first: not Grok, and not Robinhood, because
 you keep Trade approvals off.
 
@@ -705,10 +710,10 @@ you keep Trade approvals off.
    | 3:00 PM, 3:10 PM, and 3:20 PM | `Scheduled real close: do "The real check" in action.md. A real condor must close now.` |
 
 5. Between 9:35 AM and 3:30 PM Eastern, type `test real preview` to Action. It should say Robinhood accepted both kinds.
-   If it shows an alert or an error, stop there and leave real money off.
+   If it shows an alert or an error, stop there: type `stop real` if real money is already on.
 6. Let the paper trades open and close at least once with live prices, so a mistake shows up there first.
-7. In `config/condor.json`, change `"realMoney": false` to `true` under `putSpread`, `condor`, or both.
-   Do it yourself; no agent may.
+7. Update the copy your agents run from to this version, then ask Action to run `npm run real -- status`. Both
+   `realMoney` values should be true. To turn a kind off, set it to `false` yourself; no agent may.
 8. Watch the first real trade open and close in the Robinhood app.
 
 **Grok can still hold an order.** Its Auto Review reads your rules as plain text, not as a strict permission,

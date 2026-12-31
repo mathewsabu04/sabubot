@@ -1,5 +1,5 @@
 /**
- * Real put credit spreads and same-day condors. Each kind is off until Mathew sets its realMoney in
+ * Real put credit spreads and same-day condors. Each kind runs only while Mathew has its realMoney on in
  * config/condor.json.
  *
  * This code never sends an order. It builds a ticket, and gives out the fields for Robinhood's
