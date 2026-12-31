@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -14,7 +14,10 @@ import { writeCapture } from './helpers/raw-replies.mjs';
 
 const run = promisify(execFile);
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// These tests are about paper trades, so real money is off here whatever Mathew's own setting is.
 const config = JSON.parse(await readFile(join(project, 'config/condor.json'), 'utf8'));
+config.condor.realMoney = false;
+config.putSpread.realMoney = false;
 const [tp25, tp50] = config.condor.variants;
 const [main] = config.putSpread.variants;
 const date = '2026-12-30';
@@ -173,7 +176,8 @@ const heldSpread = later.filter(row => [582, 579].includes(row.strike));
 
 async function day() {
   const root = await mkdtemp(join(tmpdir(), 'condor-day-'));
-  await cp(join(project, 'config/condor.json'), join(root, 'config/condor.json'));
+  await mkdir(join(root, 'config'));
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify(config));
   const cli = async (time, ...args) => {
     const env = { ...process.env, TEST_NOW: String(time) };
     const { stdout } = await run('node', ['--import', join(project, 'test/helpers/fixed-clock.mjs'), join(project, 'src/condor-cli.mjs'), ...args], { cwd: root, env });

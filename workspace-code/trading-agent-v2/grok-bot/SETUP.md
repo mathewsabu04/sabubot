@@ -670,8 +670,8 @@ strategy and by TA signal, with blocked trades apart: `npm run condor-tracker --
 
 ### Turning on real money (your choices, 2026-12-30)
 
-Real put spreads and condors are **off** until you do this. Each kind has its own switch. Once a kind is
-on, it **opens and closes by itself**, and nobody asks you first: not Grok, and not Robinhood, because
+Each kind has its own switch in `config/condor.json`, and **both are on in this version**. Finish these steps
+before the copy your agents run from gets it. While a kind is on, it **opens and closes by itself**, and nobody asks you first: not Grok, and not Robinhood, because
 you keep Trade approvals off.
 
 **Read this first:**
@@ -707,8 +707,8 @@ you keep Trade approvals off.
 5. Between 9:35 AM and 3:30 PM Eastern, type `test real preview` to Action. It should say Robinhood accepted both kinds.
    If it shows an alert or an error, stop there and leave real money off.
 6. Let the paper trades open and close at least once with live prices, so a mistake shows up there first.
-7. In `config/condor.json`, change `"realMoney": false` to `true` under `putSpread`, `condor`, or both.
-   Do it yourself; no agent may.
+7. Check that `npm run real -- status` shows `realMoney` as true for both kinds. To turn a kind off, set its
+   `realMoney` to `false` in `config/condor.json`. Do it yourself; no agent may.
 8. Watch the first real trade open and close in the Robinhood app.
 
 **Grok can still hold an order.** Its Auto Review reads your rules as plain text, not as a strict permission,

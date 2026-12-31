@@ -1,13 +1,14 @@
 // Real orders, on a made-up Robinhood account. Nothing here reaches Robinhood.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { readMarket } from '../src/condor/action-market.mjs';
+import { validateConfig } from '../src/condor/action-rules.mjs';
 import { readTrades } from '../src/condor/action-trades.mjs';
 import { writeDailyResult } from '../src/condor/daily-result.mjs';
 import { createOnce, withLock } from '../src/condor/lock.mjs';
@@ -17,7 +18,9 @@ import { buildSnapshot } from '../src/swing/robinhood-raw.mjs';
 import { writeCapture } from './helpers/raw-replies.mjs';
 
 const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const base = JSON.parse(await readFile(join(project, 'config/condor.json'), 'utf8'));
+const saved = JSON.parse(await readFile(join(project, 'config/condor.json'), 'utf8'));
+// Mathew's settings with both switches off, whatever they are now.
+const base = { ...saved, condor: { ...saved.condor, realMoney: false }, putSpread: { ...saved.putSpread, realMoney: false } };
 // Both kinds on. `on` asks Mathew each time, `auto` (his choice, 2026-12-30) never does.
 const auto = { ...base, condor: { ...base.condor, realMoney: true }, putSpread: { ...base.putSpread, realMoney: true } };
 const on = { ...auto, real: { ...base.real, openApproval: 'ask', closeApproval: 'ask' } };
@@ -39,7 +42,8 @@ const byId = new Map(rows.map(item => [item.id, item]));
 /** A pretend Agentic account: it previews, takes, fills, and cancels orders the way the tool schemas describe. */
 async function account({ config = on, power = '1050.00' } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'condor-real-'));
-  await cp(join(project, 'config/condor.json'), join(root, 'config/condor.json'));
+  await mkdir(join(root, 'config'));
+  await writeFile(join(root, 'config/condor.json'), JSON.stringify(base));
   const orders = [];
   const held = new Map();
   let count = 0;
@@ -112,8 +116,8 @@ async function account({ config = on, power = '1050.00' } = {}) {
   return bot;
 }
 
-test('real money is off by default for both kinds, and needs the Tracker', async () => {
-  assert.deepEqual([base.condor.realMoney, base.putSpread.realMoney, base.real], [false, false, { weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }]);
+test('off means no real trade of that kind, and real trades need the Tracker', async () => {
+  assert.deepEqual([validateConfig(saved).real, saved.contracts, saved.putSpread.maxOpen], [{ weeklyLossLimit: 600, openApproval: 'auto', closeApproval: 'auto' }, 1, 3], "Mathew's limits");
   const now = at('10:05');
   const off = await account({ config: base });
   await off.go();
