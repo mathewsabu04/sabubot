@@ -14,17 +14,16 @@ export function openTrade({ id, symbol, contract, quote, size, setup, reason, lo
   };
 }
 
-/** Why a quote can't be bought, or null when it can. */
-export function entryProblem(quote, { now, staleSeconds, maxSpreadPercent, minGainPerDollar, maxVolatility, minVolume }) {
+/** Why a quote can't be bought, or null when it can. `dollar` is the stock move that has to gain `minGainPerDollar`. */
+export function entryProblem(quote, { now, staleSeconds, maxSpreadPercent, minGainPerDollar, dollar = 1, minVolume }) {
   if (!quote) return 'no option quote';
   if (now - quote.at > staleSeconds * 1000) return 'option quote is too old';
   if (!(quote.bid > 0) || !(quote.ask >= quote.bid)) return 'no real bid and ask';
   const spread = (quote.ask - quote.bid) / ((quote.ask + quote.bid) / 2) * 100;
   if (spread > maxSpreadPercent) return `bid-ask gap is ${spread.toFixed(1)}%`;
-  if (!quote.delta || quote.volatility === null || quote.volume === null) return 'no delta, volatility or volume';
-  const gain = Math.abs(quote.delta) / quote.ask;
-  if (gain < minGainPerDollar) return `a $1 move gains only ${(gain * 100).toFixed(0)}%`;
-  if (quote.volatility >= maxVolatility) return `implied volatility is ${(quote.volatility * 100).toFixed(0)}%`;
+  if (!quote.delta || quote.volume === null) return 'no delta or volume';
+  const gain = Math.abs(quote.delta) * dollar / quote.ask;
+  if (gain < minGainPerDollar) return `a $${dollar.toFixed(2)} move gains only ${(gain * 100).toFixed(0)}%`;
   return quote.volume < minVolume ? `only ${quote.volume} contracts traded today` : null;
 }
 

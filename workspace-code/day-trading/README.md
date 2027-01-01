@@ -1,8 +1,8 @@
 # Day trading agent (paper only)
 
 Follows the chart method of the YouTube trader [FitToFlourish](https://www.youtube.com/@FitToFlourish/videos)
-on IWM and SPY from the open to the close, asks Claude about each setup, and tracks paper calls and
-puts. **It cannot place a real order.** `src/robinhood.mjs` holds the only
+on IWM, SPY, QQQ, NVDA, TSLA, AAPL and AMZN from the open to the close, asks Claude about each setup,
+and tracks paper calls and puts. **It cannot place a real order.** `src/robinhood.mjs` holds the only
 connection to Robinhood and refuses every tool except five that read prices.
 
 This is separate from `../trading-agent-v2`. Its swing-trade rules don't apply here, and nothing
@@ -12,7 +12,7 @@ here touches its trades.
 
 1. **Before the open** it loads past prices. From the 2-hour chart it works out the key levels and
    the trend. From daily prices it works out the day's ATR lines.
-2. **Every 5 seconds** it reads the IWM and SPY prices and builds its own bars. Robinhood's finished
+2. **Every 5 seconds** it reads every stock's price and builds its own bars. Robinhood's finished
    bars replace them when they arrive. One outside test in August 2026 found Robinhood's 5-minute bars
    about five bars late, so waiting for them would be too slow.
 3. **In the last minute of each 5-minute candle**, code looks for one of his setups as if the candle
@@ -43,14 +43,19 @@ here touches its trades.
    or a setup that only appears in the final seconds, can still be bought just after it. If the candle
    closes back past the level right after the buy, the trade is sold at once.
 9. **It buys 2 paper contracts, or 1 before 10:00 AM ET**, 2 strikes out of the money, or 3 when the
-   second fails a check. They expire the same day. It uses the next expiration in the last 2 hours
-   before the close, or when no same-day contract passes. A $1 move must gain at least 20%, implied
-   volatility must be under 50%, and at least 500 contracts must have traded that day.
+   second fails a check. They expire the same day when possible. IWM, SPY and QQQ have same-day
+   contracts every day; NVDA, TSLA, AAPL and AMZN only on
+   [Mondays, Wednesdays and Fridays](https://www.cboe.com/notices/content/?id=60869), and the exchange leaves
+   out days they report earnings after the close. On other days, in the last 2 hours before the close, or
+   when no same-day contract passes, it uses the next expiration. A $1 move must gain at least 20%, and at
+   least 500 contracts must have traded that day. Stocks that swing more than SPY get a bigger move than
+   $1, in proportion to their daily range.
 10. **It sells everything** at the first of these: a 20% gain, the next level, a 5-minute candle that
    closes back past the setup's level (a wick doesn't count), the hard loss cap, or 5 minutes before the close.
 11. **The hard loss cap is followed three ways**, at 20%, 30% and 50%, to help choose one. A new trade
    in the same stock waits until all three have ended.
-12. **After losing $75 in a day**, on any of the three, it opens nothing new.
+12. **At most 3 trades are open at once**, because these stocks mostly move together.
+13. **After losing $75 in a day**, on any of the three, it opens nothing new.
 
 ## What is his and what is ours
 
@@ -71,6 +76,7 @@ by eye, so the numbers below are ours:
 - **Buying early:** he often buys before the candle closes but gives no number of seconds. Ours are 60 to
   ask Claude and 15 to buy, in `config.json`. It sometimes buys a breakout that fails at the close.
 - **Hard loss cap:** he names none. Without one, a closing-price stop can sell very late.
+- **3 open trades, and the bigger move for stocks that swing more than SPY:** he gives neither.
 - **$75 a day:** he suggests $50 to $75 for a $500 account.
 
 Left out: news, Nvidia and Bitcoin checks, and adding to a trade.
@@ -79,6 +85,9 @@ Left out: news, Nvidia and Bitcoin checks, and adding to a trade.
 same-day only for fast moves, though he often trades same-day himself. They swing much more, so the
 20% and 30% caps will often sell before the chart stop gets a chance. Half size before 10:00 is his
 advice without a number; 2 contracts and 1 are ours.
+
+**QQQ and the four stocks are Mathew's choice.** FitToFlourish mostly trades IWM and SPY, and big tech
+when there is news. The agent doesn't see news or earnings dates.
 
 **Volume arrives late.** Live prices carry no volume, so Volume RSI and the busiest price use
 Robinhood's finished bars. They are ignored once they are more than 30 minutes behind.

@@ -1,9 +1,10 @@
 {
-  "symbols": ["IWM", "SPY"],
+  "symbols": ["IWM", "SPY", "QQQ", "NVDA", "TSLA", "AAPL", "AMZN"],
   "marketSymbol": "SPY",
   "takeProfit": 0.20,
   "lossCaps": [0.20, 0.30, 0.50],
   "dailyLossLimit": 75,
+  "maxOpenTrades": 3,
   "entries": {
     "askSecondsBeforeClose": 60,
     "buySecondsBeforeClose": 15,
@@ -18,7 +19,6 @@
     "sameDayUntilMinutesBeforeClose": 120,
     "strikesOut": [2, 3],
     "minGainPerDollar": 0.20,
-    "maxVolatility": 0.50,
     "minVolume": 500,
     "maxSpreadPercent": 4
   },

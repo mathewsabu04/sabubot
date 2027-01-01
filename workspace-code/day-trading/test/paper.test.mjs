@@ -60,7 +60,7 @@ test('the end of the day closes what is left', () => {
 });
 
 test('contracts that fail his checks are refused', () => {
-  const limits = { now: 100_000, staleSeconds: 60, maxSpreadPercent: 4, minGainPerDollar: 0.2, maxVolatility: 0.5, minVolume: 500 };
+  const limits = { now: 100_000, staleSeconds: 60, maxSpreadPercent: 4, minGainPerDollar: 0.2, minVolume: 500 };
   const good = { bid: 1.4, ask: 1.42, at: 90_000, delta: -0.3, volatility: 0.2, volume: 800 };
   const problem = change => entryProblem({ ...good, ...change }, limits);
   assert.equal(problem({}), null);
@@ -69,7 +69,8 @@ test('contracts that fail his checks are refused', () => {
   assert.match(problem({ ask: 1.6 }), /gap/);
   assert.match(problem({ delta: 0.2 }), /gains only 14%/);
   assert.match(problem({ delta: null }), /no delta/);
-  assert.match(problem({ volatility: 0.5 }), /volatility is 50%/);
+  assert.equal(problem({ volatility: 0.9 }), null, 'he only minds high volatility overnight');
+  assert.equal(entryProblem({ ...good, delta: 0.2 }, { ...limits, dollar: 2 }), null);
   assert.match(problem({ volume: 499 }), /only 499/);
   assert.match(entryProblem(undefined, limits), /no option quote/);
 });

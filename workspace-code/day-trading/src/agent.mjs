@@ -56,7 +56,8 @@ export class Agent {
     if (day.phase === 'before') return 'waiting';
     await this.#readQuotes(now);
     const { polling, symbols } = this.config;
-    if (symbols.every(symbol => now - (this.#market.get(symbol).at ?? 0) <= polling.staleQuoteSeconds * 1000)) sawPrices(this.#watch, now);
+    const needed = symbols.filter(symbol => symbol === this.config.marketSymbol || this.state.trades.some(trade => trade.symbol === symbol));
+    if (needed.every(symbol => now - (this.#market.get(symbol).at ?? 0) <= polling.staleQuoteSeconds * 1000)) sawPrices(this.#watch, now);
     await this.#handleAnswers(day, now);
     const minute = Math.floor(now / MINUTE);
     if (minute !== this.#lastMinute) {
@@ -210,6 +211,8 @@ export class Agent {
     if (day.sinceOpen + left < entries.startMinutesAfterOpen || day.untilClose - left <= entries.stopMinutesBeforeClose) return;
     if (this.#asking.has(symbol) || this.#waiting.some(({ question }) => question.symbol === symbol)) return;
     if (this.state.trades.some(trade => trade.symbol === symbol)) return;
+    // These stocks mostly move together, so trades at once are limited. Open questions hold a place.
+    if (this.state.trades.length + this.#asking.size + this.#waiting.length >= this.config.maxOpenTrades) return;
     const stock = this.#market.get(symbol);
     if (stock.today.missing(day.date, now) > 0) return;
     if (stock.price === null || now - stock.at > this.config.polling.staleQuoteSeconds * 1000) return;
@@ -290,9 +293,14 @@ export class Agent {
    */
   async #pickOption(symbol, type, price, untilClose, now) {
     const { contracts, polling } = this.config;
+    // His test is a $1 move. Stocks that swing more than SPY get a move that is as common for them.
+    const dollar = Math.max(1, this.#market.get(symbol).lines.atr / this.#market.get(this.config.marketSymbol).lines.atr);
     const problems = [];
+    let tried = null;
     for (const daysOut of untilClose > contracts.sameDayUntilMinutesBeforeClose ? [0, 1] : [1]) {
       const list = await this.feed.contracts(symbol, type, price, daysOut, now);
+      if (list[0] && list[0].expiration === tried) break; // nothing expires today, so this is the same list
+      tried = list[0]?.expiration;
       const picks = contracts.strikesOut.map(out => list[out - 1]).filter(Boolean);
       if (!picks.length) {
         problems.push('no strike far enough out');
@@ -301,7 +309,7 @@ export class Agent {
       const quotes = await this.feed.optionQuotes(picks.map(pick => pick.id));
       for (const contract of picks) {
         const quote = quotes.get(contract.id);
-        const problem = entryProblem(quote, { now, staleSeconds: polling.staleOptionSeconds, ...contracts });
+        const problem = entryProblem(quote, { now, staleSeconds: polling.staleOptionSeconds, ...contracts, dollar });
         if (!problem) return { contract, quote };
         problems.push(`$${contract.strike} ${type} expiring ${contract.expiration}: ${problem}`);
       }
