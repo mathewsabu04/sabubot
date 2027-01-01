@@ -9,6 +9,7 @@ import { findLevels } from './levels.mjs';
 import { findSetup, marketDirection, nextTarget, readChart, readTrend, roomProblem } from './setups.mjs';
 import { describe } from './judge.mjs';
 import { entryProblem, isClosed, openTrade, updateTrade, watchCandle, watchLevel, worstLoss } from './paper.mjs';
+import { readProfile } from './profile.mjs';
 import { SignInNeeded } from './robinhood.mjs';
 import { newWatch, sawPrices } from './watch.mjs';
 
@@ -122,7 +123,7 @@ export class Agent {
     const before = bars => (bars ?? []).filter(bar => easternClock(bar.t).date < day.date);
     const market = new Map();
     for (const symbol of symbols) {
-      const past = { 5: before(five.get(symbol)), 120: aggregate(before(half.get(symbol)), 120) };
+      const past = { 5: before(five.get(symbol)), 30: before(half.get(symbol)), 120: aggregate(before(half.get(symbol)), 120) };
       const lines = atrLines(aggregate(before(half.get(symbol)), 390));
       if (past[5].length < 200 || past[120].length < 200 || !lines) {
         throw new Error(`Robinhood sent too little ${symbol} history for the 200 EMA (${past[5].length} and ${past[120].length} bars)`);
@@ -197,6 +198,23 @@ export class Agent {
     return minutes.length && endOf(bars.at(-1).t, 5) === candleEnd ? bars : null;
   }
 
+  #twoHour(symbol, day, now) {
+    const { past, today } = this.#market.get(symbol);
+    return finished([...past[120], ...aggregate(today.closed(day.date, now), 120)], 120, now);
+  }
+
+  /** The anchored volume profile to save with a trade. It is only a record, so a failure here never stops the trade. */
+  async #profile(symbol, setup, price, day, now) {
+    const { past, today, lines } = this.#market.get(symbol);
+    try {
+      return readProfile({ twoHour: this.#twoHour(symbol, day, now), bars: [...past[30], ...today.closed(day.date, now)], dayMove: lines.atr,
+        direction: setup.move, price, stopAt: setup.stopAt, minRewardToRisk: this.config.entries.minRewardToRisk });
+    } catch (error) {
+      await this.#problem(now, 'profile', `Couldn't record ${symbol}'s volume profile: ${error.message}`);
+      return null;
+    }
+  }
+
   /**
    * Looks at the 5-minute candle that is about to close, all through its last minute, and once more
    * when it has just closed, for setups that only showed up in the final seconds.
@@ -219,7 +237,7 @@ export class Agent {
     const bars = this.#barsTo(symbol, day, now, candleEnd);
     if (!bars) return;
 
-    const twoHour = finished([...stock.past[120], ...aggregate(stock.today.closed(day.date, now), 120)], 120, now);
+    const twoHour = this.#twoHour(symbol, day, now);
     const levels = findLevels(twoHour);
     const trend = readTrend(twoHour);
     const chart = readChart(bars, { levels, lines: stock.lines, trend });
@@ -371,9 +389,10 @@ export class Agent {
     if (room) throw new Error(room);
     const { contract, quote } = await this.#pickOption(symbol, setup.direction, price, day.untilClose, now);
     const size = day.minutes < TEN ? contracts.perTradeBeforeTen : contracts.perTrade;
+    const profile = await this.#profile(symbol, setup, price, day, now);
     this.state.count += 1;
     const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, size, lossCaps, takeProfit, now, nextLevel: target,
-      setup: { name: setup.name, score: setup.score, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons }, reason: answer.reason });
+      setup: { name: setup.name, score: setup.score, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons, profile }, reason: answer.reason });
     this.state.trades.push(trade);
     await this.store.saveState(this.state);
     const left = Math.ceil((candleEnd - now) / 1000);

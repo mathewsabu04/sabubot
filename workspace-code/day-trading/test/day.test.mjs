@@ -96,6 +96,17 @@ test('it buys in the last 15 seconds of the candle, after asking Claude during t
   for (const event of events.filter(({ kind }) => kind === 'setup')) assert.ok(leftInCandle(event.at) <= 60 || leftInCandle(event.at) === 300);
 });
 
+test('every trade records the anchored volume profile, and Claude never sees it', async t => {
+  const asked = [];
+  const world = await setUp(t, { judge: input => { asked.push(input); return agree(input); } });
+  await play(world, '09:20', '12:00', 10);
+  await play(world, '15:50', '16:10', 10);
+  const results = await world.store.results();
+  assert.ok(results.length > 0 && results.every(result => result.setup.profile.busiest > 0 && result.setup.profile.from < at(date, '09:30')));
+  assert.ok(asked.length > 0 && !asked.some(input => /profile|nextBusy|rightSide/.test(input)));
+  assert.match(await recap(world.store, date), /recorded only, it changed no trade/);
+});
+
 test('same-day contracts first, the next day late or when they fail, and half size before 10:00', async t => {
   const buys = async (options, change = () => {}) => {
     const world = await setUp(t, options);

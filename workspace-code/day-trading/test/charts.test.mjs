@@ -5,6 +5,7 @@ import { MINUTE, session } from '../src/clock.mjs';
 import { atrLines, busiestPrice, ema, rsi, volumeRsi } from '../src/indicators.mjs';
 import { findLevels } from '../src/levels.mjs';
 import { findSetup, marketDirection, nextTarget, readChart, readTrend, roomProblem } from '../src/setups.mjs';
+import { lastSwing, readProfile } from '../src/profile.mjs';
 import { at } from './helpers/fake-market.mjs';
 
 const day = '2027-01-05';
@@ -82,6 +83,36 @@ test('the busiest price is where most volume traded', () => {
   const price = busiestPrice([bar(0, 100, 101, 100, 101, 10), bar(1, 105, 105.5, 105, 105, 900), bar(2, 110, 112, 110, 111, 10)]);
   assert.ok(price > 104.9 && price < 105.6);
 });
+
+test('the last major swing is the one price has since moved far away from', () => {
+  const run = closes => closes.map((c, i) => bar(i, c, c, c, c));
+  assert.equal(lastSwing(run([100, 101, 100, 101]), 5), null);
+  assert.equal(lastSwing([], 5), null);
+  const low = lastSwing(run([110, 104, 100, 103, 108, 106, 109]), 5);
+  assert.deepEqual([low.t, low.price, low.side], [2, 100, 'low']); // the dip from 108 to 106 is too small to count
+  const high = lastSwing(run([110, 104, 100, 103, 108, 106, 109, 103]), 5);
+  assert.deepEqual([high.t, high.price, high.side], [6, 109, 'high']);
+});
+
+for (const direction of ['up', 'down']) {
+  test(`${direction}: the anchored profile finds the busiest price, the next busy one and the thin stretch`, () => {
+    const mirror = price => (direction === 'up' ? price : 200 - price);
+    const flat = (t, c, v) => bar(t, mirror(c), mirror(c) + 0.1, mirror(c) - 0.1, mirror(c), v);
+    // The swing is at 1. Busy at 100 and 108, little traded in between.
+    const closes = [[104, 9000], [95, 10], [100, 1000], [108, 700], [104, 50], [101, 50], [101.5, null]];
+    const bars = closes.map(([c, v], i) => flat(i, c, v));
+    const read = (price, stopAt) => readProfile({ twoHour: bars, bars, dayMove: 4, direction, price: mirror(price), stopAt: mirror(stopAt), minRewardToRisk: 2 });
+    const found = read(101.5, 101);
+    assert.equal(found.from, 1);
+    assert.ok(Math.abs(found.busiest - mirror(100)) < 0.6 && Math.abs(found.nextBusy - mirror(108)) < 0.6);
+    assert.deepEqual([found.rightSide, found.thinAhead, found.tooClose], [true, true, false]);
+    assert.equal(read(101.5, 96).tooClose, true);
+    assert.equal(read(98, 97).rightSide, false);
+    const beyondAll = read(109, 108);
+    assert.deepEqual([beyondAll.nextBusy, beyondAll.thinAhead, beyondAll.tooClose], [null, false, false]);
+    assert.equal(readProfile({ twoHour: bars, bars: bars.map(item => ({ ...item, v: null })), dayMove: 4, direction, price: 100, stopAt: 99, minRewardToRisk: 2 }), null);
+  });
+}
 
 test('a key level needs two separate visits, and one candle handing over to the next is one visit', () => {
   const two = closes => closes.slice(1).map((c, i) => bar(i, closes[i], Math.max(c, closes[i]) + 0.1, Math.min(c, closes[i]) - 0.1, c));

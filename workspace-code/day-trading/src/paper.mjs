@@ -73,17 +73,30 @@ export function worstLoss(results) {
   return Math.max(0, ...summarize(results).map(row => -row.dollars));
 }
 
+/** How many trades these results come from, and their average result for each of `caps`. */
+function averagesOf(results, caps) {
+  return { trades: new Set(results.map(result => result.tradeId)).size, averages: caps.map(cap => {
+    const list = results.filter(result => result.cap === cap);
+    return { cap, percent: list.length ? Number((list.reduce((sum, result) => sum + result.percent, 0) / list.length).toFixed(1)) : null };
+  }) };
+}
+
+const sorted = values => [...new Set(values)].sort((a, b) => a - b);
+
 /** Average result for each number of agreeing reasons, per loss cap, to compare weak setups with strong ones. */
 export function byReasons(results) {
   const priced = results.filter(result => result.exit !== null && result.setup?.score);
-  const values = pick => [...new Set(priced.map(pick))].sort((a, b) => a - b);
-  return values(result => result.setup.score).map(score => {
-    const same = priced.filter(result => result.setup.score === score);
-    return { score, trades: new Set(same.map(result => result.tradeId)).size, averages: values(result => result.cap).map(cap => {
-      const list = same.filter(result => result.cap === cap);
-      return { cap, percent: list.length ? Number((list.reduce((sum, result) => sum + result.percent, 0) / list.length).toFixed(1)) : null };
-    }) };
-  });
+  const caps = sorted(priced.map(result => result.cap));
+  return sorted(priced.map(result => result.setup.score))
+    .map(score => ({ score, ...averagesOf(priced.filter(result => result.setup.score === score), caps) }));
+}
+
+/** The same for each yes-or-no answer of the recorded volume profile, to see whether it tells good trades from bad. */
+export function byProfile(results) {
+  const priced = results.filter(result => result.exit !== null && result.setup?.profile);
+  const caps = sorted(priced.map(result => result.cap));
+  return ['rightSide', 'thinAhead', 'tooClose'].flatMap(check => [true, false].map(answer =>
+    ({ check, answer, ...averagesOf(priced.filter(result => result.setup.profile[check] === answer), caps) }))).filter(row => row.trades);
 }
 
 /** Totals for each loss cap. Results that never got a price are counted apart. */

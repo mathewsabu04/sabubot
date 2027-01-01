@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { byReasons, entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
+import { byProfile, byReasons, entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
 import { Store } from '../src/store.mjs';
 
 const contract = { id: 'x', symbol: 'SPY', type: 'call', strike: 600, expiration: '2027-01-06' };
@@ -91,6 +91,18 @@ test('results are averaged by number of reasons', () => {
     { score: 2, trades: 2, averages: [{ cap: 0.2, percent: 5 }, { cap: 0.5, percent: 20 }] },
     { score: 5, trades: 1, averages: [{ cap: 0.2, percent: 8 }, { cap: 0.5, percent: null }] }
   ]);
+});
+
+test('results are averaged by what the volume profile said, without older trades', () => {
+  const result = (tradeId, rightSide, percent) => ({ tradeId, cap: 0.2, percent, exit: 1, setup: { score: 2, profile: { rightSide, thinAhead: false, tooClose: false } } });
+  const results = [result('a', true, 20), result('b', true, 10), result('c', false, -20), { tradeId: 'd', cap: 0.2, exit: 1, percent: 5, setup: { score: 2 } },
+    { tradeId: 'e', cap: 0.2, exit: 1, percent: 5, setup: { score: 2, profile: null } }];
+  assert.deepEqual(byProfile(results).slice(0, 3), [
+    { check: 'rightSide', answer: true, trades: 2, averages: [{ cap: 0.2, percent: 15 }] },
+    { check: 'rightSide', answer: false, trades: 1, averages: [{ cap: 0.2, percent: -20 }] },
+    { check: 'thinAhead', answer: false, trades: 3, averages: [{ cap: 0.2, percent: 3.3 }] }
+  ]);
+  assert.deepEqual(byProfile(results.slice(3)), []);
 });
 
 test('the store drops repeated results and lets only one copy run', async t => {
