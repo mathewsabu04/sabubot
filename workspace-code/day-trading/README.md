@@ -57,6 +57,22 @@ here touches its trades.
 12. **At most 3 trades are open at once**, because these stocks mostly move together.
 13. **After losing $75 in a day**, on any of the three, it opens nothing new.
 
+## Recorded, but not used yet
+
+FitToFlourish's **anchored volume profile** shows how much volume traded at each price since a swing high
+or low. Mathew chose on 2026-12-31 to record it first. Each paper trade saves the profile as it was at the buy,
+and the recap compares results by three answers: was price on the right side of the busiest price, was
+there little volume on the way to the next busy price, and was that next busy price too close to leave
+twice as much room as the stop. It changes no trade, and Claude isn't shown it.
+
+He picks the swing by eye. Ours is the last 2-hour high or low that price then moved at least two average
+days away from. A busy price has at least half the volume of the busiest one, and a thin stretch averages
+under a quarter of it. Those numbers are ours. Until Robinhood's finished bars arrive, the newest minutes are missing from it.
+
+**How old prices are at each buy** is saved too, for the stock and the option. One number uses Robinhood's own time
+for the price, the other counts from when the agent received it. The recap shows both, and compares results for stock
+prices up to 5 seconds old with older ones. Mathew chose to check this before paying for a live price feed.
+
 ## What is his and what is ours
 
 Mathew chose to trade only with the market. FitToFlourish sometimes trades against the trend. Mathew

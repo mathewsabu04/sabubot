@@ -72,18 +72,24 @@ export function atrLines(days) {
     targets: [-1, -0.618, -0.236, 0.236, 0.618, 1].map(at) };
 }
 
-/** The price with the most volume, from 24 rows of a volume profile. */
-export function busiestPrice(bars, rows = 24) {
-  if (!bars.length) return null;
+/** A volume profile: the price range cut into rows, lowest first, as { price, volume }. */
+export function volumeRows(bars, rows = 24) {
+  if (!bars.length) return [];
   const low = Math.min(...bars.map(bar => bar.l));
   const step = (Math.max(...bars.map(bar => bar.h)) - low) / rows;
-  if (!step) return low;
+  if (!step) return [{ price: low, volume: bars.reduce((sum, bar) => sum + bar.v, 0) }];
   const volume = Array(rows).fill(0);
   for (const bar of bars) {
     const row = price => Math.min(rows - 1, Math.floor((price - low) / step));
     const [from, to] = [row(bar.l), row(bar.h)];
     for (let i = from; i <= to; i += 1) volume[i] += bar.v / (to - from + 1);
   }
-  const top = Math.max(...volume);
-  return top ? low + (volume.indexOf(top) + 0.5) * step : null;
+  return volume.map((value, i) => ({ price: low + (i + 0.5) * step, volume: value }));
+}
+
+/** The price with the most volume, or null without any. */
+export function busiestPrice(bars) {
+  const rows = volumeRows(bars);
+  const top = Math.max(0, ...rows.map(row => row.volume));
+  return top ? rows.find(row => row.volume === top).price : null;
 }

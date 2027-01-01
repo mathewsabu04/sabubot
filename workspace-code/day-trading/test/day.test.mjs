@@ -18,7 +18,7 @@ async function setUp(t, { judge = agree, settings = {}, ...feedOptions } = {}) {
   t.after(() => rm(folder, { recursive: true }));
   const store = new Store(folder);
   const feed = new FakeFeed({ symbols: config.symbols, date, ...feedOptions });
-  return { store, feed, agent: new Agent({ feed, judge, store, config: { ...config, ...settings } }) };
+  return { store, feed, agent: new Agent({ feed, judge, store, config: { ...config, ...settings }, clock: () => feed.now }) };
 }
 
 async function play({ agent, feed }, from, to, seconds = 5) {
@@ -94,6 +94,38 @@ test('it buys in the last 15 seconds of the candle, after asking Claude during t
   assert.ok(early.length > 0);
   for (const event of early) assert.ok(leftInCandle(event.at) <= 15);
   for (const event of events.filter(({ kind }) => kind === 'setup')) assert.ok(leftInCandle(event.at) <= 60 || leftInCandle(event.at) === 300);
+});
+
+test('every trade records the anchored volume profile, and Claude never sees it', async t => {
+  const asked = [];
+  const world = await setUp(t, { judge: input => { asked.push(input); return agree(input); } });
+  await play(world, '09:20', '12:00', 10);
+  await play(world, '15:50', '16:10', 10);
+  const results = await world.store.results();
+  assert.ok(results.length > 0 && results.every(result => result.setup.profile.busiest > 0 && result.setup.profile.from < at(date, '09:30')));
+  assert.ok(asked.length > 0 && !asked.some(input => /profile|nextBusy|rightSide/.test(input)));
+  assert.match(await recap(world.store, date), /recorded only, it changed no trade/);
+});
+
+test('every buy records how old its prices really were, counting the time spent reading them', async t => {
+  const world = await setUp(t);
+  const { feed } = world;
+  const [quotes, optionQuotes] = [feed.quotes.bind(feed), feed.optionQuotes.bind(feed)];
+  // Stock trades are 2 seconds old when fetched, and option quotes 3 seconds old after a 4-second wait.
+  feed.quotes = async symbols => (await quotes(symbols)).map(quote => ({ ...quote, at: quote.at - 2000 }));
+  feed.optionQuotes = async ids => {
+    const found = await optionQuotes(ids);
+    feed.now += 4000;
+    return new Map([...found].map(([id, quote]) => [id, { ...quote, at: feed.now - 3000 }]));
+  };
+  await play(world, '09:20', '12:00', 10);
+  const buys = (await world.store.events(date)).filter(event => event.kind === 'buy');
+  assert.ok(buys.length > 0);
+  // Several stocks can be bought in one look, so later ones have waited longer.
+  assert.deepEqual(buys[0].priceAge, { stock: 6, stockFetched: 4, option: 3, optionFetched: 0 });
+  const results = await world.store.results();
+  assert.ok(results.length > 0 && results.every(result => result.priceAge.stock >= 6));
+  assert.match(await recap(world.store, date), /Stock price more than 5 seconds old, /);
 });
 
 test('same-day contracts first, the next day late or when they fail, and half size before 10:00', async t => {

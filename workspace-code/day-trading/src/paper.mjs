@@ -5,11 +5,14 @@
  */
 const cents = value => Math.round(value * 100) / 100;
 
-/** `stopAt` and `nextLevel` are stock prices; `target` and the caps are option prices. */
-export function openTrade({ id, symbol, contract, quote, size, setup, reason, lossCaps, takeProfit, nextLevel, now }) {
+/**
+ * `stopAt` and `nextLevel` are stock prices; `target` and the caps are option prices. `priceAge` is how many
+ * seconds old the prices were at the buy: by Robinhood's own times, and since each was fetched.
+ */
+export function openTrade({ id, symbol, contract, quote, size, setup, reason, lossCaps, takeProfit, nextLevel, priceAge, now }) {
   return {
     id, symbol, contract, size, entry: quote.ask, openedAt: now, target: cents(quote.ask * (1 + takeProfit)),
-    stopAt: setup.stopAt, nextLevel, leave: null, judgedTo: now, setup, reason, last: quote.bid,
+    stopAt: setup.stopAt, nextLevel, leave: null, judgedTo: now, setup, priceAge, reason, last: quote.bid,
     exits: lossCaps.map(cap => ({ cap, capPrice: cents(quote.ask * (1 - cap)), closed: null }))
   };
 }
@@ -60,7 +63,7 @@ export function updateTrade(trade, quote, { now, endOfDay = false, late = false 
       tradeId: trade.id, symbol: trade.symbol, type: trade.contract.type, strike: trade.contract.strike,
       expiration: trade.contract.expiration, cap: exit.cap, entry: trade.entry, exit: price, why,
       percent: Number(((price / trade.entry - 1) * 100).toFixed(1)), size: trade.size, dollars: cents((price - trade.entry) * 100 * trade.size),
-      openedAt: trade.openedAt, closedAt: now, setup: trade.setup, ...(late ? { late: true } : {})
+      openedAt: trade.openedAt, closedAt: now, setup: trade.setup, priceAge: trade.priceAge, ...(late ? { late: true } : {})
     });
   }
   return results;
@@ -73,17 +76,47 @@ export function worstLoss(results) {
   return Math.max(0, ...summarize(results).map(row => -row.dollars));
 }
 
+/** How many trades these results come from, and their average result for each of `caps`. */
+function averagesOf(results, caps) {
+  return { trades: new Set(results.map(result => result.tradeId)).size, averages: caps.map(cap => {
+    const list = results.filter(result => result.cap === cap);
+    return { cap, percent: list.length ? Number((list.reduce((sum, result) => sum + result.percent, 0) / list.length).toFixed(1)) : null };
+  }) };
+}
+
+const sorted = values => [...new Set(values)].sort((a, b) => a - b);
+
 /** Average result for each number of agreeing reasons, per loss cap, to compare weak setups with strong ones. */
 export function byReasons(results) {
   const priced = results.filter(result => result.exit !== null && result.setup?.score);
-  const values = pick => [...new Set(priced.map(pick))].sort((a, b) => a - b);
-  return values(result => result.setup.score).map(score => {
-    const same = priced.filter(result => result.setup.score === score);
-    return { score, trades: new Set(same.map(result => result.tradeId)).size, averages: values(result => result.cap).map(cap => {
-      const list = same.filter(result => result.cap === cap);
-      return { cap, percent: list.length ? Number((list.reduce((sum, result) => sum + result.percent, 0) / list.length).toFixed(1)) : null };
-    }) };
-  });
+  const caps = sorted(priced.map(result => result.cap));
+  return sorted(priced.map(result => result.setup.score))
+    .map(score => ({ score, ...averagesOf(priced.filter(result => result.setup.score === score), caps) }));
+}
+
+/** The same for each yes-or-no answer of the recorded volume profile, to see whether it tells good trades from bad. */
+export function byProfile(results) {
+  const priced = results.filter(result => result.exit !== null && result.setup?.profile);
+  const caps = sorted(priced.map(result => result.cap));
+  return ['rightSide', 'thinAhead', 'tooClose'].flatMap(check => [true, false].map(answer =>
+    ({ check, answer, ...averagesOf(priced.filter(result => result.setup.profile[check] === answer), caps) }))).filter(row => row.trades);
+}
+
+const OLD_PRICE = 5; // seconds, the time between two looks at the price
+
+/** How old prices were at each buy, as [average, oldest] seconds, and results with fresher and older stock prices; null without any. */
+export function byPriceAge(results) {
+  const known = results.filter(result => result.priceAge);
+  const trades = [...new Map(known.map(result => [result.tradeId, result.priceAge])).values()];
+  if (!trades.length) return null;
+  const ages = Object.fromEntries(['stock', 'stockFetched', 'option', 'optionFetched'].map(key => {
+    const list = trades.map(age => age[key]);
+    return [key, [Number((list.reduce((sum, age) => sum + age, 0) / list.length).toFixed(1)), Math.max(...list)]];
+  }));
+  const priced = known.filter(result => result.exit !== null);
+  const caps = sorted(priced.map(result => result.cap));
+  const groups = [false, true].map(old => ({ old, limit: OLD_PRICE, ...averagesOf(priced.filter(result => result.priceAge.stock > OLD_PRICE === old), caps) }));
+  return { ages, groups: groups.filter(group => group.trades) };
 }
 
 /** Totals for each loss cap. Results that never got a price are counted apart. */
