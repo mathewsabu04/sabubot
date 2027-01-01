@@ -1,6 +1,6 @@
 /** Plain-text recap of one day, or of every day so far. */
 import { clockText, easternClock } from './clock.mjs';
-import { byProfile, byReasons, summarize } from './paper.mjs';
+import { byPriceAge, byProfile, byReasons, summarize } from './paper.mjs';
 import { watchText } from './watch.mjs';
 
 const money = value => `${value < 0 ? '-' : '+'}$${Math.abs(value).toFixed(2)}`;
@@ -33,6 +33,14 @@ export function recapText({ title, results, events = [], watched = null }) {
   const profile = byProfile(results);
   if (profile.length) lines.push('', 'Average by anchored volume profile (recorded only, it changed no trade)');
   for (const row of profile) lines.push(`${PROFILE_TEXT[row.check][row.answer ? 0 : 1]}, ${averageText(row)}`);
+  const age = byPriceAge(results);
+  if (age) {
+    const text = ([average, oldest]) => `${average} seconds on average, ${oldest} at most`;
+    lines.push('', 'How old prices were at the buy',
+      `Stock price, by its last trade: ${text(age.ages.stock)}`, `Stock price, since it was fetched: ${text(age.ages.stockFetched)}`,
+      `Option price, by Robinhood's time: ${text(age.ages.option)}`, `Option price, since it was fetched: ${text(age.ages.optionFetched)}`);
+    for (const group of age.groups) lines.push(`Stock price ${group.old ? 'more than' : 'up to'} ${group.limit} seconds old, ${averageText(group)}`);
+  }
   if (events.length) {
     lines.push('', 'Trades');
     for (const result of results) {

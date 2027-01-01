@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { byProfile, byReasons, entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
+import { byPriceAge, byProfile, byReasons, entryProblem, isClosed, openTrade, summarize, updateTrade, watchCandle, watchLevel, worstLoss } from '../src/paper.mjs';
 import { Store } from '../src/store.mjs';
 
 const contract = { id: 'x', symbol: 'SPY', type: 'call', strike: 600, expiration: '2027-01-06' };
@@ -103,6 +103,15 @@ test('results are averaged by what the volume profile said, without older trades
     { check: 'thinAhead', answer: false, trades: 3, averages: [{ cap: 0.2, percent: 3.3 }] }
   ]);
   assert.deepEqual(byProfile(results.slice(3)), []);
+});
+
+test('price ages count each trade once, and older trades without them are left out', () => {
+  const result = (tradeId, cap, stock, percent) => ({ tradeId, cap, percent, exit: 1, priceAge: { stock, stockFetched: 1, option: 2, optionFetched: 0 } });
+  const { ages, groups } = byPriceAge([result('a', 0.2, 2, 20), result('a', 0.5, 2, 20), result('b', 0.2, 8, -10), { tradeId: 'c', cap: 0.2, exit: 1, percent: 90 }]);
+  assert.deepEqual(ages, { stock: [5, 8], stockFetched: [1, 1], option: [2, 2], optionFetched: [0, 0] });
+  assert.deepEqual(groups.map(group => [group.old, group.trades, group.averages]), [
+    [false, 1, [{ cap: 0.2, percent: 20 }, { cap: 0.5, percent: 20 }]], [true, 1, [{ cap: 0.2, percent: -10 }, { cap: 0.5, percent: null }]]]);
+  assert.equal(byPriceAge([{ tradeId: 'c', cap: 0.2, exit: 1, percent: 90 }]), null);
 });
 
 test('the store drops repeated results and lets only one copy run', async t => {

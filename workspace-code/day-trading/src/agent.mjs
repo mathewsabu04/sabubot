@@ -28,8 +28,8 @@ export class Agent {
   #lastTick = null;
   #said = new Map();
 
-  constructor({ feed, judge, store, config, say = () => {}, notify = () => {} }) {
-    Object.assign(this, { feed, judge, store, config, say, notify });
+  constructor({ feed, judge, store, config, say = () => {}, notify = () => {}, clock = Date.now }) {
+    Object.assign(this, { feed, judge, store, config, say, notify, clock });
     this.state = null;
     if (!config.symbols.includes(config.marketSymbol)) throw new Error(`symbols in config.json must include ${config.marketSymbol}, the market`);
   }
@@ -106,7 +106,7 @@ export class Agent {
         await this.store.addResult({
           tradeId: trade.id, symbol: trade.symbol, type: trade.contract.type, strike: trade.contract.strike,
           expiration: trade.contract.expiration, cap: exit.cap, entry: trade.entry, exit: null, why,
-          percent: null, dollars: null, openedAt: trade.openedAt, closedAt: now, setup: trade.setup
+          percent: null, dollars: null, openedAt: trade.openedAt, closedAt: now, setup: trade.setup, priceAge: trade.priceAge
         });
       }
       await this.#event(now, 'no price', `${trade.symbol} ${trade.contract.type} has no final result: ${why}`);
@@ -130,7 +130,7 @@ export class Agent {
       }
       const today = new MinuteBars();
       today.addOfficial((one.get(symbol) ?? []).filter(bar => easternClock(bar.t).date === day.date));
-      market.set(symbol, { past, lines, today, price: null, at: null });
+      market.set(symbol, { past, lines, today, price: null, at: null, fetchedAt: null });
     }
     this.#market = market;
     await this.#event(now, 'ready', `Loaded price history for ${symbols.join(' and ')}`);
@@ -145,6 +145,7 @@ export class Agent {
       await this.#problem(now, 'quotes', `Couldn't read stock prices: ${error.message}`);
       return;
     }
+    const fetchedAt = this.clock();
     for (const { symbol, price, at } of quotes) {
       const stock = this.#market.get(symbol);
       if (!stock) continue;
@@ -154,6 +155,7 @@ export class Agent {
       }
       stock.price = price;
       stock.at = at;
+      stock.fetchedAt = fetchedAt;
       stock.today.addQuote(price, at);
       for (const trade of this.state.trades) if (trade.symbol === symbol) watchLevel(trade, price);
     }
@@ -325,10 +327,11 @@ export class Agent {
         continue;
       }
       const quotes = await this.feed.optionQuotes(picks.map(pick => pick.id));
+      const fetchedAt = this.clock();
       for (const contract of picks) {
         const quote = quotes.get(contract.id);
         const problem = entryProblem(quote, { now, staleSeconds: polling.staleOptionSeconds, ...contracts, dollar });
-        if (!problem) return { contract, quote };
+        if (!problem) return { contract, quote, fetchedAt };
         problems.push(`$${contract.strike} ${type} expiring ${contract.expiration}: ${problem}`);
       }
     }
@@ -380,24 +383,28 @@ export class Agent {
 
   async #enter({ symbol, setup, target, trend, candleEnd }, answer, day, now) {
     const { entries, polling, contracts, lossCaps, takeProfit } = this.config;
-    const { price, at } = this.#market.get(symbol);
+    const { price, at, fetchedAt } = this.#market.get(symbol);
     if (now - at > polling.staleQuoteSeconds * 1000) throw new Error('the stock price is too old');
     const market = this.#marketFor(symbol, trend, day, now);
     if (market !== setup.move) throw new Error(`the market is now ${market}`);
     // Price moved while Claude was thinking, so the room is measured again.
     const room = roomProblem({ direction: setup.move, price, stopAt: setup.stopAt, target, minRewardToRisk: entries.minRewardToRisk });
     if (room) throw new Error(room);
-    const { contract, quote } = await this.#pickOption(symbol, setup.direction, price, day.untilClose, now);
+    const { contract, quote, fetchedAt: optionFetchedAt } = await this.#pickOption(symbol, setup.direction, price, day.untilClose, now);
+    // The real clock, not `now`: reading prices and contracts takes seconds of its own.
+    const bought = this.clock();
+    const seconds = since => Number(((bought - since) / 1000).toFixed(1));
+    const priceAge = { stock: seconds(at), stockFetched: seconds(fetchedAt), option: seconds(quote.at), optionFetched: seconds(optionFetchedAt) };
     const size = day.minutes < TEN ? contracts.perTradeBeforeTen : contracts.perTrade;
     const profile = await this.#profile(symbol, setup, price, day, now);
     this.state.count += 1;
-    const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, size, lossCaps, takeProfit, now, nextLevel: target,
+    const trade = openTrade({ id: `${this.state.date}-${this.state.count}`, symbol, contract, quote, size, lossCaps, takeProfit, now, nextLevel: target, priceAge,
       setup: { name: setup.name, score: setup.score, direction: setup.direction, stopAt: setup.stopAt, reasons: setup.reasons, profile }, reason: answer.reason });
     this.state.trades.push(trade);
     await this.store.saveState(this.state);
     const left = Math.ceil((candleEnd - now) / 1000);
     const text = `Paper buy${left > 0 ? `, ${left} seconds before the candle closes` : ''}: ${size} ${symbol} $${contract.strike} ${contract.type}, expires ${contract.expiration}, at $${trade.entry.toFixed(2)}. Target $${trade.target.toFixed(2)}${target === null ? '' : ` or ${symbol} at ${target.toFixed(2)}`}. Out if a 5-minute candle closes back past ${setup.stopAt.toFixed(2)}`;
-    await this.#event(now, 'buy', `${text}. ${answer.reason}`, { trade: trade.id });
+    await this.#event(now, 'buy', `${text}. ${answer.reason}`, { trade: trade.id, priceAge });
     this.notify(text);
   }
 
