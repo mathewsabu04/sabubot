@@ -12,7 +12,7 @@ function hours(now) {
   return { opened: midnight + OPEN_MINUTE * MINUTE, closes: midnight + closeMinute(date) * MINUTE };
 }
 
-/** Records that every stock had a fresh price at `now`, while the market is open. */
+/** Records that SPY and every stock with an open trade had a fresh price at `now`, while the market is open. */
 export function sawPrices(watch, now) {
   const since = watch.seenAt ?? hours(now).opened;
   if (now - since > GAP) watch.gaps.push([since, now]);

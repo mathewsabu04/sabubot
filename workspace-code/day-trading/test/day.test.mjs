@@ -33,7 +33,7 @@ async function play({ agent, feed }, from, to, seconds = 5) {
 }
 
 test('a whole simulated day: setups, entries, exits and a recap', async t => {
-  const world = await setUp(t);
+  const world = await setUp(t, { settings: { dailyLossLimit: 10_000 } });
   const status = await play(world, '09:20', '16:10');
   assert.equal(status, 'done');
   const events = await world.store.events(date);
@@ -116,6 +116,36 @@ test('same-day contracts first, the next day late or when they fail, and half si
   assert.ok(afternoon.some(([minutes]) => minutes >= 14 * 60));
   for (const [minutes, expiration] of [...morning, ...afternoon]) assert.equal(expiration, minutes < 14 * 60 ? date : '2027-01-06');
   for (const list of [thin, nextDay]) assert.ok(list.length > 0 && list.every(([, expiration]) => expiration === '2027-01-06'));
+});
+
+test('never more than 3 trades at once, even when all seven stocks set up together', async t => {
+  const world = await setUp(t);
+  let most = 0;
+  for (let now = at(date, '09:25'); now < at(date, '13:00'); now += 15_000) {
+    world.feed.now = now;
+    await world.agent.tick(now);
+    await world.agent.settle();
+    most = Math.max(most, world.agent.state.trades.length);
+  }
+  assert.equal(config.symbols.length, 7);
+  assert.equal(most, config.maxOpenTrades);
+});
+
+test('on a day without same-day contracts it uses the next expiration, and asks for it once', async t => {
+  const world = await setUp(t);
+  const contracts = world.feed.contracts.bind(world.feed);
+  world.feed.contracts = (symbol, type, price) => contracts(symbol, type, price, 1);
+  const asked = [];
+  const quotes = world.feed.optionQuotes.bind(world.feed);
+  world.feed.optionQuotes = async ids => {
+    asked.push(`${world.feed.now} ${ids}`);
+    return new Map([...await quotes(ids)].map(([id, quote]) => [id, { ...quote, volume: 10 }]));
+  };
+  await play(world, '09:25', '11:00', 15);
+  assert.ok(asked.length > 0);
+  assert.equal(new Set(asked).size, asked.length);
+  const skips = (await world.store.events(date)).filter(event => event.kind === 'skip');
+  assert.ok(skips.length > 0 && skips.every(event => /expiring 2027-01-06: only 10/.test(event.text)));
 });
 
 test('a candle that falls back before the buy opens nothing', async t => {
